@@ -25,6 +25,7 @@ The **payload** — the three directories an install copies into a project's `.c
   - `apply-claude-config` — converge the project to its Intent, check it read-only, or refresh drifted Managed Blocks.
   - `self-handoff` — persist a session to `SELF_HANDOFF.md` before `/clear`, resume after.
   - `one-by-one` — walk open decision points one multiple-choice prompt at a time.
+  - `review-fix` — work a code review's findings: auto-apply what needs no decision, walk the judgment calls one by one.
   - `install-mattpocock` — configure the `mattpocock-skills` plugin (which Apply installs from the official plugin marketplace) from its answers in the Intent.
 - `output-styles/` — e.g. `eli5`.
 - `scripts/` — Apply (the script that converges a project to its Intent), the shipped Managed Block contents, a statusline script, and opt-in git hooks.
