@@ -1,14 +1,12 @@
 // Typecheck target only (never run): a representative main file ported onto instrument().
-import { spawn } from "node:child_process";
+import { execFileSync, execSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { execFileSync, execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
-import { commitAuditLog, guardDirtyTree } from "@ylefoll/kastellan";
-import { instrument } from "@ylefoll/kastellan";
+import { commitAuditLog, guardDirtyTree, instrument } from "@ylefoll/kastellan";
 
 if (process.env.KASTELLAN_TYPECHECK_ONLY !== "run") {
   console.error("typecheck target — set KASTELLAN_TYPECHECK_ONLY=run to execute (runs real agents!)");
