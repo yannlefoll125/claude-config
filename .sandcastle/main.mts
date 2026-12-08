@@ -25,10 +25,12 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { execFileSync, execSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
+import { createAudit } from "./audit.mts";
 import { createRecorder, type Role, type AgentInfo } from "./recorder.mts";
 
 const dirty = execSync("git status --porcelain", { encoding: "utf8" }).trim();
@@ -142,6 +144,12 @@ const copyToWorktree = ["node_modules"];
 // Status recording for the board's Sandcastle tab (best-effort, never throws).
 const recorder = createRecorder(".sandcastle/status.json");
 recorder.startSession();
+// Durable audit log: one JSONL record per agent run, git-tracked (best-effort).
+const audit = createAudit(".sandcastle/audit.jsonl");
+audit.startSession({
+  sessionId: randomUUID(),
+  baseCommit: execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(),
+});
 // Logging option whose stream-event hook feeds the agent's heartbeat.
 const beat = (id: string) => ({
   type: "file" as const,
@@ -152,12 +160,15 @@ const beat = (id: string) => ({
 const tracked = async <T,>(name: string, role: Role, info: AgentInfo, fn: (id: string) => Promise<T>): Promise<T> => {
   const id = recorder.queue(name, role, info);
   recorder.start(id);
+  const auditId = audit.start(name, role, info);
   try {
     const result = await fn(id);
     recorder.finish(id);
+    audit.finish(auditId);
     return result;
   } catch (e) {
     recorder.fail(id);
+    audit.fail(auditId);
     throw e;
   }
 };
@@ -170,6 +181,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
 
   recorder.setCycle(iteration, MAX_ITERATIONS);
+  audit.setCycle(iteration);
   deleteStaleSandcastleBranches();
 
   // -------------------------------------------------------------------------
