@@ -218,34 +218,41 @@
     if (!recs.length) { box.replaceChildren(el("div", "empty", "No audit log yet. Run the Sandcastle loop and each agent run will be recorded here.")); return; }
     auditData = data;
     const byId = new Map(recs.filter((r) => r.recordId).map((r) => [r.recordId, r]));
-    const ts = (x) => { const n = Date.parse(x); return isNaN(n) ? 0 : n; };
-    const sessions = new Map();
-    for (const r of recs) { const k = r.sessionId ?? "?"; if (!sessions.has(k)) sessions.set(k, []); sessions.get(k).push(r); }
-    const list = [...sessions].map(([id, rs]) => {
-      rs.sort((x, y) => ts(x.startedAt) - ts(y.startedAt));
-      return { id, rs, start: Math.min(...rs.map((r) => ts(r.sessionStart ?? r.startedAt))) };
-    }).sort((x, y) => y.start - x.start);
+    const list = groupSessions(recs);
     box.replaceChildren(...list.map((s, i) => {
-      const first = s.rs[0];
       const collapsed = s.id in auditToggled ? auditToggled[s.id] : i > 0;
-      const sum = (f) => s.rs.reduce((n, r) => n + (Number(f(r)) || 0), 0);
-      const starts = s.rs.map((r) => ts(r.startedAt)).filter(Boolean), ends = s.rs.map((r) => ts(r.endedAt)).filter(Boolean);
-      const cycles = Math.max(0, ...s.rs.map((r) => Number(r.cycle) || 0));
-      const bits = ["started " + new Date(s.start).toLocaleString()];
-      if (first.baseCommit) bits.push("base " + String(first.baseCommit).slice(0, 7));
-      if (first.variant) bits.push("variant " + first.variant);
-      bits.push(cycles + (cycles === 1 ? " cycle" : " cycles"));
-      bits.push("$" + sum((r) => r.estimatedCost && r.estimatedCost.usd).toFixed(2));
-      bits.push(compact(sum((r) => r.tokens && r.tokens.input)) + " in / " + compact(sum((r) => r.tokens && r.tokens.output)) + " out");
-      if (starts.length && ends.length) bits.push(dur(Math.max(...ends) - Math.min(...starts)));
       const wrap = el("div", "asess");
-      const head = el("button", "colhead", (collapsed ? "▸ " : "▾ ") + bits.join(" · "));
+      const head = el("button", "colhead", (collapsed ? "▸ " : "▾ ") + sessionBits(s).join(" · "));
       head.onclick = () => { auditToggled[s.id] = !collapsed; renderAudit(auditData); };
       wrap.append(head);
       if (collapsed) return wrap;
       for (const r of s.rs) wrap.append(arecCard(r, byId));
       return wrap;
     }));
+  }
+  const ts = (x) => { const n = Date.parse(x); return isNaN(n) ? 0 : n; };
+  // Group records by sessionId; records oldest-first inside, newest session first.
+  function groupSessions(recs) {
+    const sessions = new Map();
+    for (const r of recs) { const k = r.sessionId ?? "?"; if (!sessions.has(k)) sessions.set(k, []); sessions.get(k).push(r); }
+    return [...sessions].map(([id, rs]) => {
+      rs.sort((x, y) => ts(x.startedAt) - ts(y.startedAt));
+      return { id, rs, start: Math.min(...rs.map((r) => ts(r.sessionStart ?? r.startedAt))) };
+    }).sort((x, y) => y.start - x.start);
+  }
+  function sessionBits(s) {
+    const first = s.rs[0];
+    const sum = (f) => s.rs.reduce((n, r) => n + (Number(f(r)) || 0), 0);
+    const starts = s.rs.map((r) => ts(r.startedAt)).filter(Boolean), ends = s.rs.map((r) => ts(r.endedAt)).filter(Boolean);
+    const cycles = Math.max(0, ...s.rs.map((r) => Number(r.cycle) || 0));
+    const bits = ["started " + new Date(s.start).toLocaleString()];
+    if (first.baseCommit) bits.push("base " + String(first.baseCommit).slice(0, 7));
+    if (first.variant) bits.push("variant " + first.variant);
+    bits.push(cycles + (cycles === 1 ? " cycle" : " cycles"));
+    bits.push("$" + sum((r) => r.estimatedCost && r.estimatedCost.usd).toFixed(2));
+    bits.push(compact(sum((r) => r.tokens && r.tokens.input)) + " in / " + compact(sum((r) => r.tokens && r.tokens.output)) + " out");
+    if (starts.length && ends.length) bits.push(dur(Math.max(...ends) - Math.min(...starts)));
+    return bits;
   }
   function arecCard(r, byId) {
     const failed = r.outcome === "failed";
