@@ -29,6 +29,13 @@ The five canonical triage roles, used verbatim (`needs-triage`, `needs-info`, `r
 Single-context — one `CONTEXT.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 <!-- claude-config:end agent-skills -->
 
+### Ticket publishing status
+
+`/to-tickets` publishes every ticket at `Status: ready-for-human`, never
+`ready-for-agent` — releasing to the AFK loop is the user's own gate, and only
+`/to-sandcastle` flips a ticket to `ready-for-agent` (see
+`docs/agents/issue-tracker.md`).
+
 <!-- claude-config:begin main-flow-handback e9b647966369 -->
 ### Main-flow handback
 
