@@ -1,7 +1,7 @@
 # 09: Recorder, audit, and audit-git move into the package
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md`.
 
@@ -23,3 +23,7 @@ that the wrapper (ticket 10) builds on.
       and are green
 - [ ] A full `npm run sandcastle` smoke (or the suite's existing sandcastle
       test) shows status and audit files written as before
+
+## Comments
+
+Completed by Sandcastle.

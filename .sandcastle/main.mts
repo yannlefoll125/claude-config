@@ -30,9 +30,11 @@ import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
-import { createAudit, type AuditFacts, type AuditIteration } from "./audit.mts";
-import { commitAuditLog, guardDirtyTree } from "./audit-git.mts";
-import { createRecorder, type Role, type AgentInfo } from "./recorder.mts";
+import {
+  createAudit, type AuditFacts, type AuditIteration,
+  commitAuditLog, guardDirtyTree,
+  createRecorder, type Role, type AgentInfo,
+} from "@ylefoll/kastellan";
 
 // Only a leftover dirty audit log is auto-committed; any other dirt refuses.
 const dirty = guardDirtyTree(".");
