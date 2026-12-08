@@ -13,9 +13,13 @@ endpoint serves it with the session start time.
 
 **Blocked by:** 01 (walking skeleton)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Recorder records cycle advances; seam test asserts session start and cycle number in the JSON
 - [ ] Session header shows started-at and cycle
 - [ ] A completed session (no running agents) reads as a record, not as live activity
 - [ ] Polished no-session empty state
+
+## Comments
+
+Completed by Sandcastle.
