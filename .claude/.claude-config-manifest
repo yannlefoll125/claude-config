@@ -1,4 +1,4 @@
-# claude-config c54f87f86d61
+# claude-config 3b0d9c0cee9a
 output-styles/eli5.md
 scripts/apply
 scripts/blocks/claude-config.md
@@ -10,8 +10,9 @@ skills/commit-plan/SKILL.md
 skills/commit/SKILL.md
 skills/doc-review-fix/SKILL.md
 skills/doc-review-gather/SKILL.md
-skills/install-mattpocock/issue-tracker-sub-efforts.md
 skills/install-mattpocock/SKILL.md
+skills/install-mattpocock/issue-tracker-sub-efforts.md
+skills/instrument-sandcastle-main/SKILL.md
 skills/one-by-one/SKILL.md
 skills/review-fix/SKILL.md
 skills/self-handoff/SKILL.md
