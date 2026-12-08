@@ -10,6 +10,7 @@
   .col.collapsed { flex: 0 0 auto; }
   .colhead { all: unset; cursor: pointer; font-weight: 600; font-size: 12px; display: block; margin-bottom: .3rem; }
   .card { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: .3rem; margin-bottom: .3rem; }
+  .card.blocked { opacity: .45; }
   .badge.type { background: #dde8ff; }
   .badge { background: #eee; border-radius: 4px; padding: 0 .4rem; font-size: 12px; margin-left: .4rem; }
 </style>
@@ -41,7 +42,8 @@
         col.append(head);
         if (isCollapsed) col.classList.add("collapsed");
         else for (const c of cards) {
-          const card = el("div", "card", c.title);
+          const card = el("div", "card" + (c.blocked ? " blocked" : ""), c.title);
+          if (c.blocked) card.title = "Blocked by unfinished tickets";
           if (c.type) card.append(el("span", "badge type", c.type));
           card.append(el("span", "badge", c.status ?? "(no status)"));
           col.append(card);

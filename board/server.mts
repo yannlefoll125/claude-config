@@ -31,14 +31,25 @@ function readCard(file: string) {
   return { id: relative(idBase, file), title, status, type, column: columnOf(status), body };
 }
 
+// "Blocked by: 02, 03 (note)" -> ["02","03"]; parenthetical notes are ignored.
+function blockerNums(body: string): string[] {
+  const line = body.match(/^\**Blocked by:\**\s*(.+?)\s*$/mi)?.[1] ?? "";
+  return line.replace(/\([^)]*\)/g, "").match(/\b\d+\b/g) ?? [];
+}
+
 function readLane(dir: string, name: string, parent: string | null) {
   const issues = join(dir, "issues");
   const cards = readdirSync(issues, { withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith(".md"))
     .map((e) => e.name).sort()
-    .map((f) => readCard(join(issues, f)));
+    .map((f) => ({ file: f, card: readCard(join(issues, f)) }));
+  // Blockers resolve by number within this issues/ dir only; a missing or
+  // unfinished one blocks (dangling references fail visible).
+  const byNum = new Map(cards.map(({ file, card }) => [file.match(/^(\d+)/)?.[1].replace(/^0+(?=\d)/, ""), card]));
+  const done = (n: string) => byNum.get(n.replace(/^0+(?=\d)/, ""))?.column === "done";
+  const out = cards.map(({ card }) => ({ ...card, blocked: blockerNums(card.body).some((n) => !done(n)) }));
   const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
-  return { name, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards };
+  return { name, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards: out };
 }
 
 function scan() {

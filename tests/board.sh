@@ -78,3 +78,24 @@ wf.md|claimed|ready-for-agent|research
 wontfix.md|wontfix|wontfix|null'
   [ "$got" = "$want" ] || fail "mapping was: $got"
 }
+
+test_board_flags_blocked_cards() {
+  local R="$TEST_TMP/fixture/.scratch"
+  mkdir -p "$R/e/issues" "$R/f/issues"
+  printf '# 01\n\nStatus: done\n' > "$R/e/issues/01-a.md"
+  printf '# 02\n\nStatus: ready-for-agent\n' > "$R/e/issues/02-b.md"
+  printf '# 03 blocked\n\n**Blocked by:** 02 (note 01)\n\nStatus: ready-for-agent\n' > "$R/e/issues/03-c.md"
+  printf '# 04 unblocked\n\n**Blocked by:** 01\n\nStatus: ready-for-agent\n' > "$R/e/issues/04-d.md"
+  printf '# 05 multi\n\n**Blocked by:** 01, 02\n\nStatus: ready-for-agent\n' > "$R/e/issues/05-e.md"
+  printf '# 06 dangling\n\n**Blocked by:** 99\n\nStatus: ready-for-agent\n' > "$R/e/issues/06-f.md"
+  printf '# 07 none\n\n**Blocked by:** None\n\nStatus: ready-for-agent\n' > "$R/e/issues/07-g.md"
+  printf '# 01 other lane\n\nStatus: ready-for-agent\n' > "$R/f/issues/01-x.md"
+  printf '# 02 cross\n\n**Blocked by:** 01\n\nStatus: ready-for-agent\n' > "$R/f/issues/02-y.md"
+  printf '# 03 cross-lane\n\n**Blocked by:** 02\n\nStatus: ready-for-agent\n' > "$R/f/issues/03-z.md"
+  start_board "$R"
+  run curl -fsS "$BOARD_URL/api/board"
+  local got
+  got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.flatMap(l=>l.cards.map(c=>l.name+c.id.split("/").pop().slice(0,2)+"="+c.blocked)).join(" "))')"
+  local want='e01=false e02=false e03=true e04=false e05=true e06=true e07=false f01=false f02=true f03=true'
+  [ "$got" = "$want" ] || fail "blocked was: $got"
+}
