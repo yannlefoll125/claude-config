@@ -78,3 +78,13 @@ wf.md|claimed|ready-for-agent|research
 wontfix.md|wontfix|wontfix|null'
   [ "$got" = "$want" ] || fail "mapping was: $got"
 }
+
+test_board_payload_carries_full_body_and_path_per_card() {
+  make_fixture
+  start_board "$FIX"
+  run curl -fsS "$BOARD_URL/api/board"
+  local got
+  got="$(printf '%s' "$output" | node -e 'const fs=require("fs");const b=JSON.parse(fs.readFileSync(0));const bad=[];for(const l of b.lanes)for(const c of l.cards){const f=process.argv[1]+"/"+c.id;if(c.body!==fs.readFileSync(f,"utf8")||!c.id.startsWith(".scratch/")||c.id.startsWith("/"))bad.push(c.id)}console.log(bad.join(",")||"ok")' "$(dirname "$FIX")")"
+  [ "$got" = "ok" ] || fail "cards with wrong body/path: $got"
+  case "$output" in *'## Comments'*'hello comment'*) ;; *) fail "comments section missing" ;; esac
+}

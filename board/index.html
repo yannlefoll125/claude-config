@@ -12,9 +12,16 @@
   .card { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: .3rem; margin-bottom: .3rem; }
   .badge.type { background: #dde8ff; }
   .badge { background: #eee; border-radius: 4px; padding: 0 .4rem; font-size: 12px; margin-left: .4rem; }
+  .card { cursor: pointer; }
+  #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(40rem, 90vw); background: #fff; border-left: 1px solid #aaa; box-shadow: -4px 0 12px #0003; padding: 1rem; overflow: auto; display: none; }
+  #panel.open { display: block; }
+  #panel .path { font-family: monospace; background: #f0f0f0; padding: .1rem .3rem; border-radius: 3px; word-break: break-all; }
+  #panel pre { background: #f6f6f6; padding: .5rem; overflow: auto; }
+  #panel code { background: #f0f0f0; }
 </style>
 <h1>Issue board</h1>
 <div id="board"></div>
+<aside id="panel"></aside>
 <script>
   let last = "";
   async function tick() {
@@ -27,7 +34,41 @@
   const DEFAULT_COLLAPSED = { done: true, wontfix: true };
   const toggled = {}; // "lane/column" -> collapsed; user toggles persist across polls
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // Minimal markdown renderer: escapes HTML first, then headings, fences, lists, bold, code, links, paragraphs.
+  function md(src) {
+    const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const inline = (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+    const out = []; let para = [], list = false, fence = null;
+    const flush = () => { if (para.length) out.push("<p>" + para.join(" ") + "</p>"); para = []; };
+    const endList = () => { if (list) out.push("</ul>"); list = false; };
+    for (const line of src.split("\n")) {
+      if (fence) { if (/^```/.test(line)) { out.push("<pre>" + esc(fence.join("\n")) + "</pre>"); fence = null; } else fence.push(line); continue; }
+      let m;
+      if (/^```/.test(line)) { flush(); endList(); fence = []; }
+      else if ((m = line.match(/^(#{1,6})\s+(.*)$/))) { flush(); endList(); out.push("<h" + m[1].length + ">" + inline(m[2]) + "</h" + m[1].length + ">"); }
+      else if ((m = line.match(/^\s*(?:[-*]|\d+\.)\s+(?:\[[ x]\]\s+)?(.*)$/))) { flush(); if (!list) out.push("<ul>"); list = true; out.push("<li>" + inline(m[1]) + "</li>"); }
+      else if (!line.trim()) { flush(); endList(); }
+      else { endList(); para.push(inline(line.trim())); }
+    }
+    if (fence) out.push("<pre>" + esc(fence.join("\n")) + "</pre>");
+    flush(); endList(); return out.join("\n");
+  }
+  let openId = null, current = null;
+  function showPanel() {
+    const panel = document.getElementById("panel");
+    const card = openId && current ? current.lanes.flatMap((l) => l.cards).find((c) => c.id === openId) : null;
+    if (!card) { openId = null; panel.className = ""; panel.replaceChildren(); return; }
+    const close = el("button", "", "Close"); close.onclick = () => { openId = null; showPanel(); };
+    const path = el("code", "path", card.id);
+    const copy = el("button", "", "Copy path");
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(card.id); copy.textContent = "Copied"; } catch (e) { getSelection().selectAllChildren(path); } };
+    const bar = el("div", ""); bar.append(close, " ", path, " ", copy);
+    const body = el("div", "md"); body.innerHTML = md(card.body);
+    panel.replaceChildren(bar, body); panel.className = "open";
+  }
   function render(board) {
+    current = board;
     document.getElementById("board").replaceChildren(...board.lanes.map((lane) => {
       const d = el("div", "lane"); d.append(el("h2", "", lane.name));
       const cols = el("div", "cols");
@@ -44,12 +85,14 @@
           const card = el("div", "card", c.title);
           if (c.type) card.append(el("span", "badge type", c.type));
           card.append(el("span", "badge", c.status ?? "(no status)"));
+          card.onclick = () => { openId = c.id; showPanel(); };
           col.append(card);
         }
         cols.append(col);
       }
       d.append(cols); return d;
     }));
+    showPanel();
   }
   tick(); setInterval(tick, 3000);
 </script>
