@@ -20,13 +20,13 @@ const read = () => ({
 const session = { sessionId: "s1", baseCommit: "deadbeef", variant: "v" };
 
 const cycleScript = () => createFake([
-    { name: "planner", output: { issues: [{ id: "B", branch: "b" }] } },
-    { name: "implementer", commits: [] },
-    { name: "implementer-escalated", commits: ["b1"], completionSignal: "<promise>COMPLETE</promise>" },
-    { name: "reviewer", commits: ["a2"] },
-    { name: "merger", commits: [] },
-  ]);
-  const runCycle = async (inst: ReturnType<typeof instrument>) => {
+  { name: "planner", output: { issues: [{ id: "B", branch: "b" }] } },
+  { name: "implementer", commits: [] },
+  { name: "implementer-escalated", commits: ["b1"], completionSignal: "<promise>COMPLETE</promise>" },
+  { name: "reviewer", commits: ["a2"] },
+  { name: "merger", commits: [] },
+]);
+const runCycle = async (inst: ReturnType<typeof instrument>) => {
   inst.setCycle(1, 10);
   const plan = await inst.run({
     ...base, name: "planner",
@@ -58,8 +58,7 @@ if (mode === "cycle") {
   const fake = createFake([{ name: "solo", commits: [] }]);
   const inst = instrument(fake, { session, statusFile, auditFile, logsDir });
   await inst.run({ ...base, name: "solo", logging: { type: "stdout" } });
-}
-if (mode === "dropin") {
+} else if (mode === "dropin") {
   // Same cycle, caller-side difference is only where run/createSandbox come from; env drives config.
   const env = { KASTELLAN_VARIANT: "dv", KASTELLAN_PATHS_STATUS: statusFile, KASTELLAN_PATHS_AUDIT: auditFile, KASTELLAN_PATHS_LOGS: logsDir };
   await runCycle(createDropin(cycleScript(), { env, linesChanged: () => 42 }));
