@@ -1,7 +1,7 @@
 # 11: Config file + `KASTELLAN_*` env scheme + drop-in module
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md` (Implementation Decisions: config, env overrides, drop-in
 module).
@@ -30,3 +30,7 @@ the `instrument()` factory stays exported for advanced use.
 - [ ] Recorder/audit toggles from config reach the drop-in (off-modes write
       nothing, no caller change)
 - [ ] `tsc --strict` stays clean through the drop-in's surface
+
+## Comments
+
+Completed by Sandcastle.
