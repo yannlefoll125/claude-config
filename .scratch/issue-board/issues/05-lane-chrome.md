@@ -10,7 +10,7 @@ stable across polls.
 **Blocked by:** 02 (status columns — all-done detection), 04 (sub-effort
 lanes — ordering and chrome apply to them too).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Any lane can be collapsed/expanded; all-done lanes start collapsed.
 - [ ] Lane headers show per-column counts and a spec/map link when the effort
@@ -19,3 +19,7 @@ lanes — ordering and chrome apply to them too).
       doesn't jump between polls.
 - [ ] Bash-harness tests at the JSON seam cover the all-done flag, per-column
       counts, spec/map reference presence, and lane ordering.
+
+## Comments
+
+Completed by Sandcastle.
