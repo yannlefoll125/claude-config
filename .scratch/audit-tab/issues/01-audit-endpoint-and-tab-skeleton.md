@@ -18,7 +18,7 @@ for the log path (same pattern as the Sandcastle status file).
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The board page shows an "Audit Records" tab beside "Board" and
       "Sandcastle"; the existing tabs and endpoints are untouched.
@@ -41,3 +41,7 @@ for the log path (same pattern as the Sandcastle status file).
       link, variant, pointers), records from multiple sessions
       distinguishable by session id, malformed-line skip, missing file,
       and read-only behavior.
+
+## Comments
+
+Completed by Sandcastle.
