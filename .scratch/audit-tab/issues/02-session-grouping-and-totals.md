@@ -13,7 +13,7 @@ per-ticket, per-model, or cross-session rollups.
 
 **Blocked by:** 01 (endpoint and tab skeleton).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Cards are grouped by session id, sessions ordered newest first by
       session start, records chronological within a session.
@@ -26,3 +26,7 @@ per-ticket, per-model, or cross-session rollups.
       default; user toggles persist across the 3-second polls.
 - [ ] The endpoint is unchanged: grouping and totals are computed
       client-side from verbatim records.
+
+## Comments
+
+Completed by Sandcastle.
