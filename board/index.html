@@ -4,6 +4,7 @@
 <style>
   body { font: 14px system-ui, sans-serif; margin: 1rem; }
   .lane { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1rem; padding: .5rem 1rem; }
+  .lane .counts { font-weight: 400; font-size: 12px; margin: 0 .8rem; color: #555; }
   .lane h2 { margin: 0 0 .5rem; font-size: 1rem; }
   .cols { display: flex; gap: .5rem; align-items: flex-start; }
   .col { flex: 1 1 0; min-width: 0; background: #f6f6f6; border-radius: 4px; padding: .3rem; }
@@ -32,6 +33,7 @@
   }
   const COLS = [["inbox", "Inbox"], ["ready-for-human", "Ready for human"], ["ready-for-agent", "Ready for agent"], ["done", "Done"], ["wontfix", "Wontfix"]];
   const DEFAULT_COLLAPSED = { done: true, wontfix: true };
+  const laneToggled = {}; // lane name -> collapsed (overrides all-done default)
   const toggled = {}; // "lane/column" -> collapsed; user toggles persist across polls
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   // Minimal markdown renderer: escapes HTML first, then headings, fences, lists, bold, code, links, paragraphs.
@@ -57,7 +59,10 @@
   let openId = null, current = null;
   function showPanel() {
     const panel = document.getElementById("panel");
-    const card = openId && current ? current.lanes.flatMap((l) => l.cards).find((c) => c.id === openId) : null;
+    const card = openId && current
+      ? current.lanes.flatMap((l) => l.cards).find((c) => c.id === openId)
+        ?? current.lanes.filter((l) => l.spec === openId).map((l) => ({ id: l.spec, body: l.specBody }))[0]
+      : null;
     if (!card) { openId = null; panel.className = ""; panel.replaceChildren(); return; }
     const close = el("button", "", "Close"); close.onclick = () => { openId = null; showPanel(); };
     const path = el("code", "path", card.id);
@@ -70,7 +75,19 @@
   function render(board) {
     current = board;
     document.getElementById("board").replaceChildren(...board.lanes.map((lane) => {
-      const d = el("div", "lane"); d.append(el("h2", "", lane.label ?? lane.name));
+      const d = el("div", "lane");
+      const laneCollapsed = lane.name in laneToggled ? laneToggled[lane.name] : !!lane.allDone;
+      const h = el("h2", "");
+      const lt = el("button", "colhead", (laneCollapsed ? "▸ " : "▾ ") + (lane.label ?? lane.name));
+      lt.onclick = () => { laneToggled[lane.name] = !laneCollapsed; render(board); };
+      h.append(lt, el("span", "counts", COLS.map(([k, l]) => l + " " + (lane.counts?.[k] ?? 0)).join(" · ")));
+      if (lane.spec) {
+        const a = el("a", "", lane.spec.split("/").pop()); a.href = "#"; a.title = lane.spec;
+        a.onclick = (ev) => { ev.preventDefault(); openId = lane.spec; showPanel(); };
+        h.append(a);
+      }
+      d.append(h);
+      if (laneCollapsed) return d;
       const cols = el("div", "cols");
       for (const [key, label] of COLS) {
         const cards = lane.cards.filter((c) => c.column === key);

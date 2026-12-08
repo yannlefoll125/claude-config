@@ -113,9 +113,9 @@ test_board_sub_effort_lanes_are_scoped_and_labeled() {
   run curl -fsS "$BOARD_URL/api/board"
   local got
   got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.label+"|"+l.parent+"|"+l.cards.map(c=>c.id.replace(".scratch/","")).join(",")).join("\n"))')"
-  local want='umb|null|umb/issues/01-p.md
-umb / one|umb|umb/one/issues/01-a.md,umb/one/issues/02-b.md
-umb / two|umb|umb/two/issues/01-c.md'
+  local want='umb / one|umb|umb/one/issues/01-a.md,umb/one/issues/02-b.md
+umb / two|umb|umb/two/issues/01-c.md
+umb|null|umb/issues/01-p.md'
   [ "$got" = "$want" ] || fail "lanes were: $got"
 }
 
@@ -127,4 +127,29 @@ test_board_payload_carries_full_body_and_path_per_card() {
   got="$(printf '%s' "$output" | node -e 'const fs=require("fs");const b=JSON.parse(fs.readFileSync(0));const bad=[];for(const l of b.lanes)for(const c of l.cards){const f=process.argv[1]+"/"+c.id;if(c.body!==fs.readFileSync(f,"utf8")||!c.id.startsWith(".scratch/")||c.id.startsWith("/"))bad.push(c.id)}console.log(bad.join(",")||"ok")' "$(dirname "$FIX")")"
   [ "$got" = "ok" ] || fail "cards with wrong body/path: $got"
   case "$output" in *'## Comments'*'hello comment'*) ;; *) fail "comments section missing" ;; esac
+}
+
+test_board_lane_chrome_flags_counts_spec_and_order() {
+  local R="$TEST_TMP/fixture/.scratch"
+  mkdir -p "$R/zed/issues" "$R/amy/issues" "$R/bob/issues" "$R/cat/issues" "$R/emp/issues"
+  printf '# 1\n\nStatus: done\n' > "$R/amy/issues/01.md"
+  printf '# 2\n\nStatus: wontfix\n' > "$R/amy/issues/02.md"
+  printf '# M\n' > "$R/amy/map.md"
+  printf '# 1\n\nStatus: done\n' > "$R/bob/issues/01.md"
+  printf '# 2\n\nStatus: ready-for-agent\n' > "$R/bob/issues/02.md"
+  printf '# 3\n\nStatus: claimed\n' > "$R/bob/issues/03.md"
+  printf '# S\n' > "$R/bob/spec.md"
+  printf '# 1\n\nStatus: needs-info\n' > "$R/zed/issues/01.md"
+  printf '# 1\n\nStatus: done\n' > "$R/cat/issues/01.md"
+  start_board "$R"
+  local want got
+  for want in 1 2; do
+    run curl -fsS "$BOARD_URL/api/board"
+    got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.name+"|"+l.allDone+"|"+Object.values(l.counts).join("")+"|"+l.spec).join("\n"))')"
+    [ "$got" = "bob|false|00210|.scratch/bob/spec.md
+emp|false|00000|null
+zed|false|10000|null
+amy|true|00011|.scratch/amy/map.md
+cat|true|00010|null" ] || fail "lanes were: $got"
+  done
 }

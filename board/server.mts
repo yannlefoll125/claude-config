@@ -55,7 +55,13 @@ function readLane(dir: string, name: string, parent: string | null) {
   const out = cards.map(({ card }) => ({ ...card, blocked: blockerNums(card.body).some((n) => !isDone(n)) }));
   const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
   const label = parent ? `${parent} / ${basename(dir)}` : name;
-  return { name, label, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards: out };
+  const counts: Record<string, number> = {};
+  for (const c of ["inbox", "ready-for-human", "ready-for-agent", "done", "wontfix"]) counts[c] = 0;
+  for (const c of out) counts[c.column]++;
+  const allDone = out.length > 0 && out.every((c) => c.column === "done" || c.column === "wontfix");
+  const spec = ref ? relative(idBase, join(dir, ref)) : null;
+  const specBody = ref ? readFileSync(join(dir, ref), "utf8") : null;
+  return { name, label, parent, spec, specBody, allDone, counts, cards: out };
 }
 
 function scan() {
@@ -71,6 +77,8 @@ function scan() {
       if (hasIssues(sub)) lanes.push(readLane(sub, `${d}/${s}`, d));
     }
   }
+  // Active efforts first, then all-done; alphabetical by name within each group.
+  lanes.sort((a, b) => Number(a.allDone) - Number(b.allDone) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return { root, lanes };
 }
 
