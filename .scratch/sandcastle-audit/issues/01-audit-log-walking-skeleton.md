@@ -17,7 +17,7 @@ Spec: `.scratch/sandcastle-audit/spec.md`; decisions:
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A real `npm run sandcastle` session appends one JSONL line per agent
       run to a git-tracked audit log in the Sandcastle working directory
@@ -31,3 +31,7 @@ Spec: `.scratch/sandcastle-audit/spec.md`; decisions:
       sessions, a write failure is swallowed.
 - [ ] The entrypoint stays thin wiring; the status recorder and board are
       untouched.
+
+## Comments
+
+Completed by Sandcastle.
