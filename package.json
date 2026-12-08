@@ -1,4 +1,9 @@
 {
+  "name": "claude-config",
+  "private": true,
+  "workspaces": [
+    "kastellan"
+  ],
   "scripts": {
     "sandcastle": "npx tsx .sandcastle/main.mts",
     "board": "tsx watch board/server.mts"
@@ -10,10 +15,5 @@
   "dependencies": {
     "@ylefoll/kastellan": "*",
     "zod": "^4.6.7"
-  },
-  "name": "claude-config",
-  "private": true,
-  "workspaces": [
-    "kastellan"
-  ]
+  }
 }
