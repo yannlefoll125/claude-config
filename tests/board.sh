@@ -182,3 +182,36 @@ test_board_lanes_ordered_by_recency() {
   lane_order
   [ "$got" = "aa,bb,dd,cc" ] || fail "after touching spec, order was: $got"
 }
+
+# Watch smoke test: run the npm `board` script's command against a temp copy of
+# the server, edit the copy, and expect the live process to serve the new code.
+test_board_script_restarts_server_on_code_change() {
+  local copy="$TEST_TMP/copy" cmd log="$TEST_TMP/watch.log" url i code
+  # Each restart prints a fresh URL (PORT=0), so always take the last one.
+  latest_url() { grep -o 'http://localhost:[0-9]*' "$log" | tail -1 || true; }
+  mkdir -p "$copy/board" "$copy/.scratch"
+  cp "$REPO/board/server.mts" "$REPO/board/index.html" "$copy/board/"
+  cmd="$(node -e 'console.log(require(process.argv[1]).scripts.board)' "$REPO/package.json")"
+  cmd="${cmd//board\/server.mts/$copy/board/server.mts}"
+  cd "$REPO"
+  PATH="$REPO/node_modules/.bin:$PATH" PORT=0 setsid bash -c "exec $cmd $copy/.scratch" >"$log" 2>&1 &
+  WATCH_PID=$!
+  trap 'kill -- -"$WATCH_PID" 2>/dev/null; teardown_test' EXIT
+  for i in $(seq 100); do
+    url="$(latest_url)"
+    [ -n "$url" ] && break
+    sleep 0.1
+  done
+  [ -n "$url" ] || { cat "$log" >&2; fail "watched server did not start"; }
+  run curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/board"
+  assert_eq 405 "$output"
+  sed -i 's/writeHead(405,/writeHead(418,/' "$copy/board/server.mts"
+  for i in $(seq 100); do
+    url="$(latest_url)"
+    code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/board" 2>/dev/null || true)"
+    [ "$code" = 418 ] && return 0
+    sleep 0.1
+  done
+  cat "$log" >&2
+  fail "server did not pick up the code change (last status $code)"
+}
