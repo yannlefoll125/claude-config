@@ -59,3 +59,13 @@ test_sandcastle_recorder_failure_is_swallowed() {
   SC_STATUS="$TEST_TMP/f/blocker/status.json" # parent is a file: writes fail
   record "r.startSession(); const a = r.queue('x','planner'); r.start(a); r.finish(a); r.fail(a);"
 }
+
+test_sandcastle_model_ticket_branch_pass_through_verbatim() {
+  SC_STATUS="$TEST_TMP/sc/status.json"
+  start_sc_board
+  record "r.startSession();
+          const a = r.queue('implementer','implementer',{model:'claude-opus-5-5',ticket:'.scratch/x/issues/02-a.md',branch:'sandcastle/x-02'});
+          r.queue('planner','planner',{model:'claude-fable-5'});"
+  assert_eq "claude-opus-5-5|.scratch/x/issues/02-a.md|sandcastle/x-02" "$(sc_json 'd.agents[0].model+"|"+d.agents[0].ticket+"|"+d.agents[0].branch')"
+  assert_eq "claude-fable-5|null|null" "$(sc_json 'd.agents[1].model+"|"+d.agents[1].ticket+"|"+d.agents[1].branch')"
+}

@@ -134,10 +134,18 @@
     const box = document.getElementById("sandcastle");
     if (!data.session) { box.replaceChildren(el("p", "empty", "No Sandcastle session recorded.")); return; }
     const table = el("table", "");
-    const head = el("tr", ""); for (const h of ["Agent", "Role", "Status"]) head.append(el("th", "", h));
+    const head = el("tr", ""); for (const h of ["Agent", "Role", "Status", "Ticket", "Model", "Branch"]) head.append(el("th", "", h));
     table.append(head);
     for (const a of data.agents) {
       const tr = el("tr", ""); for (const v of [a.name, a.role, a.status]) tr.append(el("td", "", v));
+      const tt = el("td", "");
+      if (a.ticket) {
+        const l = el("a", "", a.ticket.split("/").pop()); l.href = "#"; l.title = a.ticket;
+        l.onclick = (ev) => { ev.preventDefault(); openId = a.ticket; showPanel(); };
+        tt.append(l);
+      }
+      tr.append(tt);
+      for (const v of [a.model, a.branch]) tr.append(el("td", "", v ?? ""));
       table.append(tr);
     }
     box.replaceChildren(el("p", "", "Session started " + data.session.startedAt + " · cycle " + data.session.cycle), table);

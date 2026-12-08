@@ -8,7 +8,10 @@ export type Role = "planner" | "implementer" | "reviewer" | "merger";
 type Agent = {
   id: string; name: string; role: Role; status: "queued" | "running" | "finished" | "failed";
   startedAt: string | null; endedAt: string | null;
+  model: string | null; ticket: string | null; branch: string | null;
 };
+// Facts passed straight from the plan/config — never inferred.
+export type AgentInfo = { model?: string; ticket?: string; branch?: string };
 
 export function createRecorder(file: string, now: () => Date = () => new Date()) {
   let session: { startedAt: string; cycle: number } | null = null;
@@ -34,9 +37,10 @@ export function createRecorder(file: string, now: () => Date = () => new Date())
     // A new session replaces any previous status file.
     startSession: safe(() => { session = { startedAt: now().toISOString(), cycle: 0 }; agents = []; save(); }, undefined),
     setCycle: safe((cycle: number) => { if (session) session.cycle = cycle; save(); }, undefined),
-    queue: safe((name: string, role: Role) => {
+    queue: safe((name: string, role: Role, info: AgentInfo = {}) => {
       const id = `${name}#${++seq}`;
-      agents.push({ id, name, role, status: "queued", startedAt: null, endedAt: null });
+      agents.push({ id, name, role, status: "queued", startedAt: null, endedAt: null,
+        model: info.model ?? null, ticket: info.ticket ?? null, branch: info.branch ?? null });
       save();
       return id;
     }, ""),

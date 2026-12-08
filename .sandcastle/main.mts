@@ -29,7 +29,7 @@ import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
-import { createRecorder, type Role } from "./recorder.mts";
+import { createRecorder, type Role, type AgentInfo } from "./recorder.mts";
 
 const dirty = execSync("git status --porcelain", { encoding: "utf8" }).trim();
 if (dirty) {
@@ -143,8 +143,8 @@ const copyToWorktree = ["node_modules"];
 const recorder = createRecorder(".sandcastle/status.json");
 recorder.startSession();
 // Runs `fn` as a recorded agent: queued -> running -> finished/failed.
-const tracked = async <T,>(name: string, role: Role, fn: () => Promise<T>): Promise<T> => {
-  const id = recorder.queue(name, role);
+const tracked = async <T,>(name: string, role: Role, info: AgentInfo, fn: () => Promise<T>): Promise<T> => {
+  const id = recorder.queue(name, role, info);
   recorder.start(id);
   try {
     const result = await fn();
@@ -175,7 +175,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   //
   // It outputs a <plan> JSON block — Output.object parses and validates it.
   // -------------------------------------------------------------------------
-  const plan = await tracked("planner", "planner", () => sandcastle.run({
+  const plan = await tracked("planner", "planner", { model: PLAN_MODEL }, () => sandcastle.run({
     sandbox: bwrap(),
     name: "planner",
     // One iteration is enough: the planner just needs to read and reason,
@@ -226,7 +226,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
 
       try {
         const runImplementer = (name: string, model: string) =>
-          tracked(name, "implementer", () =>
+          tracked(name, "implementer", { model, ticket: issue.id, branch: issue.branch }, () =>
             sandbox.run({
               name,
               maxIterations: 100,
@@ -264,7 +264,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         // and then failed before or during its review; the merge phase picks
         // that branch up (see isAheadOfHead), so it must be reviewed here first.
         if (await isAheadOfHead(issue.branch)) {
-          const review = await tracked("reviewer", "reviewer", () =>
+          const review = await tracked("reviewer", "reviewer", { model: FAST_MODEL, ticket: issue.id, branch: issue.branch }, () =>
             sandbox.run({
               name: "reviewer",
               maxIterations: 1,
@@ -335,7 +335,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // The {{BRANCHES}} and {{ISSUES}} prompt arguments are lists that the agent
   // uses to know which branches to merge and which issues to close.
   // -------------------------------------------------------------------------
-  await tracked("merger", "merger", () => sandcastle.run({
+  await tracked("merger", "merger", { model: FAST_MODEL }, () => sandcastle.run({
     sandbox: bwrap(),
     name: "merger",
     maxIterations: 1,
