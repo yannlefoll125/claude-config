@@ -1,7 +1,7 @@
 # 15: Payload instrumentation skill for custom main files
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md` (Implementation Decisions: Payload skill scope). This
 repo's rules apply: author under the root skills directory, sync the
@@ -29,3 +29,7 @@ idiom well enough for the skill to cite.
 - [ ] Package API documentation exists for everything the skill references
 - [ ] Both copies (source and installed) land in one commit; skill lint is
       green
+
+## Comments
+
+Completed by Sandcastle.

@@ -1,7 +1,7 @@
 # 13: Board served from the package
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md` (Implementation Decisions: tracker interface, board-facing
 half; config).
@@ -28,3 +28,7 @@ unknown roles render generically.
 - [ ] Unknown role strings in records render generically without error
 - [ ] This repo can run its board from the package (final switchover of the
       npm script may land here or in ticket 16, but must work here)
+
+## Comments
+
+Completed by Sandcastle.
