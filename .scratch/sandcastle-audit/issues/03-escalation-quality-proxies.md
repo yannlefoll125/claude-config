@@ -15,7 +15,7 @@ Spec: `.scratch/sandcastle-audit/spec.md`.
 
 **Blocked by:** 01 (Audit log walking skeleton).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] An escalated ticket yields a failed fast-leg record and an escalated
       record linked to it, each with its own model, tokens, and timing.
@@ -29,3 +29,5 @@ Spec: `.scratch/sandcastle-audit/spec.md`.
 ## Comments
 
 - Done: records carry `recordId`, `escalatesFrom` (audit id of fast leg), `completion` (signaled|exhausted), `innerIterations`, `commits`, reviewer `linesChanged`. Fast leg with no commits is written `failed` via entrypoint `assess` callback. Seam tests in tests/audit.sh. Entrypoint wiring untested (by spec); reviewer lines via `git diff --numstat first^ last`.
+
+Completed by Sandcastle.
