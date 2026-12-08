@@ -187,6 +187,8 @@ test_board_lanes_ordered_by_recency() {
 # the server, edit the copy, and expect the live process to serve the new code.
 test_board_script_restarts_server_on_code_change() {
   local copy="$TEST_TMP/copy" cmd log="$TEST_TMP/watch.log" url i code
+  # Each restart prints a fresh URL (PORT=0), so always take the last one.
+  latest_url() { grep -o 'http://localhost:[0-9]*' "$log" | tail -1 || true; }
   mkdir -p "$copy/board" "$copy/.scratch"
   cp "$REPO/board/server.mts" "$REPO/board/index.html" "$copy/board/"
   cmd="$(node -e 'console.log(require(process.argv[1]).scripts.board)' "$REPO/package.json")"
@@ -196,7 +198,7 @@ test_board_script_restarts_server_on_code_change() {
   WATCH_PID=$!
   trap 'kill -- -"$WATCH_PID" 2>/dev/null; teardown_test' EXIT
   for i in $(seq 100); do
-    url="$(grep -o 'http://localhost:[0-9]*' "$log" | tail -1 || true)"
+    url="$(latest_url)"
     [ -n "$url" ] && break
     sleep 0.1
   done
@@ -205,7 +207,7 @@ test_board_script_restarts_server_on_code_change() {
   assert_eq 405 "$output"
   sed -i 's/writeHead(405,/writeHead(418,/' "$copy/board/server.mts"
   for i in $(seq 100); do
-    url="$(grep -o 'http://localhost:[0-9]*' "$log" | tail -1 || true)"
+    url="$(latest_url)"
     code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/board" 2>/dev/null || true)"
     [ "$code" = 418 ] && return 0
     sleep 0.1
