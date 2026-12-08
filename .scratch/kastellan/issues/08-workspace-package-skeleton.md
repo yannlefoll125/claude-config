@@ -1,7 +1,7 @@
 # 08: Workspace root + kastellan package skeleton
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md` (read it first; decisions ledger `../decisions.md` is the
 authority behind it).
@@ -22,3 +22,7 @@ stays a Host-only manual step — nothing here publishes.
 - [ ] The existing bash test suite (`tests/run`) is green
 - [ ] Package metadata is publish-ready for a public scoped package
       (`access public`), but no publish step is added anywhere
+
+## Comments
+
+Completed by Sandcastle.
