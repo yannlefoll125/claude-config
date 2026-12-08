@@ -10,7 +10,7 @@ hash-headed seeded files), so from then on drift is check-visible and refresh me
 
 **Blocked by:** 07 (Managed Blocks), 08 (Setup decide step).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] The skill reads every option from the Intent; its inline standard answers are gone
 - [x] Interactive mode still works and records its outcomes back into the Intent

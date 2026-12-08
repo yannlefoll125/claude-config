@@ -10,7 +10,7 @@ fake-bin directory prepended to PATH. A Makefile target runs the suite.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Apply ships in the Payload and is runnable from a Target in both Host and Sandbox (relative resolution per ADR-0009, no absolute paths persisted anywhere)
 - [x] In a Target with no Intent, Apply exits cleanly, changes nothing on disk, and reports a one-line pointer to Setup

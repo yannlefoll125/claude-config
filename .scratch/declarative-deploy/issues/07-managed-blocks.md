@@ -10,7 +10,7 @@ of management: refresh and check both ignore it thereafter.
 
 **Blocked by:** 03 (check mode, staleness hook, apply skill).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Marker format defined (block id + content hash) for inline blocks and whole seeded files
 - [x] Normal Apply run never modifies a tracked file, even when drift exists

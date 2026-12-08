@@ -12,7 +12,7 @@ no absolute path is persisted.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Superseding ADR exists, marks ADR-0005 superseded, and records the decide/apply trade-off with the considered alternatives from the decision log
 - [x] ADR-0006 amended with Apply-time, monotone gate evaluation

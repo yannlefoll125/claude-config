@@ -11,7 +11,7 @@ Prose-verified per the superseding ADR; demoable end-to-end in a scratch project
 
 **Blocked by:** 04 (settings), 05 (git hooks), 06 (plugins), 07 (Managed Blocks).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Setup writes a valid full-scope Intent (policies, never outcomes) and invokes Apply for every mechanical step
 - [x] Tracked-versus-excluded handled per the rule; neither state is assumed anywhere

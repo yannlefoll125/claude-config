@@ -10,7 +10,7 @@ Intent wants but that aren't armed, and vice versa.
 
 **Blocked by:** 03 (check mode, staleness hook, apply skill).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Intent-listed hooks are armed as relative symlinks; re-run changes nothing
 - [x] Dropping a hook from the Intent removes the suite's symlink

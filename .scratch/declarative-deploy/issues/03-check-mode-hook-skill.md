@@ -11,7 +11,7 @@ runs the check at session start so a stale Target greets the user with the sugge
 
 **Blocked by:** 01 (Apply walking skeleton and CLI-seam test harness).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Check mode is read-only (byte-identical Target before and after) and its exit codes distinguish drift / clean / no-Intent
 - [x] Manifest-stamp staleness (installed Payload older than what the stamp records) is detected from day one

@@ -11,7 +11,7 @@ indistinguishable from the suite's (stateless-removal decision).
 
 **Blocked by:** 03 (check mode, staleness hook, apply skill).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Intent-listed plugin converges via the stubbed plugin CLI at project scope; already-installed is a reported no-op
 - [x] CLI unavailable → skip with reason, nonzero-free exit, rest of Apply unaffected

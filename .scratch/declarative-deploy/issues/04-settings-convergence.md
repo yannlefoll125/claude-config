@@ -11,7 +11,7 @@ it. Check mode reports drift for each owned key.
 
 **Blocked by:** 03 (check mode, staleness hook, apply skill).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] Each owned key converges from its Intent policy; a key absent from the Intent is removed only if Apply owns it
 - [x] Keys outside the known set survive convergence byte-for-byte

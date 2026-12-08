@@ -11,7 +11,7 @@ retired enable-script flow.
 
 **Blocked by:** 08 (Setup decide step), 09 (install-mattpocock intent-driven).
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] This repo has a tracked, converged Intent; check mode reports clean in a fresh session
 - [x] The tracked-Intent branch is thereby exercised in real use (exclude rule correctly skipped)
