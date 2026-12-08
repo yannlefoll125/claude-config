@@ -52,3 +52,26 @@ test_audit_write_failure_is_swallowed() {
   AUDIT_LOG="$TEST_TMP/f/blocker/audit.jsonl" # parent is a file: writes fail
   audit "a.startSession({sessionId:'s1', baseCommit:'abc'}); a.fail(a.start('x','planner',{})); a.finish('nope');"
 }
+
+R1='{"type":"result","session_id":"c1","version":"2.1.9","total_cost_usd":0.5,"usage":{"input_tokens":10,"output_tokens":20,"cache_read_input_tokens":30,"cache_creation_input_tokens":40},"modelUsage":{"claude-sonnet-5-5":{"inputTokens":10,"outputTokens":20,"cacheReadInputTokens":30,"cacheCreationInputTokens":40}}}'
+R2='{"type":"result","session_id":"c2","version":"2.1.9","total_cost_usd":0.25,"usage":{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":4},"modelUsage":{"claude-sonnet-5-5":{"inputTokens":1,"outputTokens":2,"cacheReadInputTokens":3,"cacheCreationInputTokens":4},"claude-haiku-5-5":{"inputTokens":5,"outputTokens":6,"cacheReadInputTokens":7,"cacheCreationInputTokens":8}}}'
+
+test_audit_sums_tokens_cost_version_and_pointers() {
+  AUDIT_LOG="$TEST_TMP/a/audit.jsonl"
+  export R1 R2
+  audit "a.startSession({sessionId:'s1', baseCommit:'abc'}); const id = a.start('implementer','implementer',{});
+         a.raw(id,'not json'); a.raw(id,'{\"type\":\"assistant\"}'); a.raw(id, process.env.R1); a.raw(id, process.env.R2);
+         a.finish(id,[{sessionId:'c2',sessionFilePath:'/t/c2.jsonl'},{sessionId:'c1',sessionFilePath:'/t/c1.jsonl'}]);"
+  assert_eq "11,22,33,44" "$(audit_lines 'Object.values(L[0].tokens)')"
+  assert_eq '{"claude-sonnet-5-5":[11,22,33,44],"claude-haiku-5-5":[5,6,7,8]}' \
+    "$(audit_lines 'JSON.stringify(Object.fromEntries(Object.entries(L[0].tokensByModel).map(([k,v])=>[k,Object.values(v)])))')"
+  assert_eq "0.75|claude-code-reported-estimate|2.1.9" "$(audit_lines 'L[0].estimatedCost.usd+"|"+L[0].estimatedCost.basis+"|"+L[0].claudeCodeVersion')"
+  assert_eq "c1:/t/c1.jsonl,c2:/t/c2.jsonl" "$(audit_lines 'L[0].iterations.map(p=>p.sessionId+":"+p.transcriptPath)')"
+}
+
+test_audit_missing_or_malformed_result_degrades() {
+  AUDIT_LOG="$TEST_TMP/a/audit.jsonl"
+  audit "a.startSession({sessionId:'s1', baseCommit:'abc'}); const id = a.start('x','reviewer',{});
+         a.raw(id,'{\"type\":\"result\",\"usage\":5,\"modelUsage\":[1],\"total_cost_usd\":\"x\"}'); a.raw('nope','{\"type\":\"result\"}'); a.raw(id,'{\"type\":\"result\"'); a.finish(id);"
+  assert_eq "finished|undefined|undefined" "$(audit_lines 'L[0].outcome+"|"+L[0].estimatedCost+"|"+L[0].tokensByModel')"
+}

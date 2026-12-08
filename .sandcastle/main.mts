@@ -30,7 +30,7 @@ import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
-import { createAudit } from "./audit.mts";
+import { createAudit, type AuditIteration } from "./audit.mts";
 import { createRecorder, type Role, type AgentInfo } from "./recorder.mts";
 
 const dirty = execSync("git status --porcelain", { encoding: "utf8" }).trim();
@@ -151,20 +151,23 @@ audit.startSession({
   baseCommit: execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(),
 });
 // Logging option whose stream-event hook feeds the agent's heartbeat.
-const beat = (id: string) => ({
+const beat = (id: string, auditId: string) => ({
   type: "file" as const,
   path: `.sandcastle/logs/${id.replace(/\W+/g, "-")}.log`,
-  onAgentStreamEvent: () => recorder.heartbeat(id),
+  onAgentStreamEvent: (e: { type: string; line?: string }) => {
+    recorder.heartbeat(id);
+    if (e.type === "raw" && e.line) audit.raw(auditId, e.line);
+  },
 });
 // Runs `fn` as a recorded agent: queued -> running -> finished/failed.
-const tracked = async <T,>(name: string, role: Role, info: AgentInfo, fn: (id: string) => Promise<T>): Promise<T> => {
+const tracked = async <T,>(name: string, role: Role, info: AgentInfo, fn: (id: string, auditId: string) => Promise<T>): Promise<T> => {
   const id = recorder.queue(name, role, info);
   recorder.start(id);
   const auditId = audit.start(name, role, info);
   try {
-    const result = await fn(id);
+    const result = await fn(id, auditId);
     recorder.finish(id);
-    audit.finish(auditId);
+    audit.finish(auditId, (result as { iterations?: AuditIteration[] } | undefined)?.iterations);
     return result;
   } catch (e) {
     recorder.fail(id);
@@ -193,8 +196,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   //
   // It outputs a <plan> JSON block — Output.object parses and validates it.
   // -------------------------------------------------------------------------
-  const plan = await tracked("planner", "planner", { model: PLAN_MODEL }, (id) => sandcastle.run({
-    logging: beat(id),
+  const plan = await tracked("planner", "planner", { model: PLAN_MODEL }, (id, auditId) => sandcastle.run({
+    logging: beat(id, auditId),
     sandbox: bwrap(),
     name: "planner",
     // One iteration is enough: the planner just needs to read and reason,
@@ -246,10 +249,10 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       try {
         let fastId = "";
         const runImplementer = (name: string, model: string, escalatesFrom?: string) =>
-          tracked(name, "implementer", { model, ticket: issue.id, branch: issue.branch, escalatesFrom }, (id) => {
+          tracked(name, "implementer", { model, ticket: issue.id, branch: issue.branch, escalatesFrom }, (id, auditId) => {
             if (!escalatesFrom) fastId = id;
             return sandbox.run({
-              logging: beat(id),
+              logging: beat(id, auditId),
               name,
               maxIterations: 100,
               agent: sandcastle.claudeCode(model),
@@ -288,9 +291,9 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         // and then failed before or during its review; the merge phase picks
         // that branch up (see isAheadOfHead), so it must be reviewed here first.
         if (await isAheadOfHead(issue.branch)) {
-          const review = await tracked("reviewer", "reviewer", { model: FAST_MODEL, ticket: issue.id, branch: issue.branch }, (id) =>
+          const review = await tracked("reviewer", "reviewer", { model: FAST_MODEL, ticket: issue.id, branch: issue.branch }, (id, auditId) =>
             sandbox.run({
-              logging: beat(id),
+              logging: beat(id, auditId),
               name: "reviewer",
               maxIterations: 1,
               agent: sandcastle.claudeCode(FAST_MODEL),
@@ -360,8 +363,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // The {{BRANCHES}} and {{ISSUES}} prompt arguments are lists that the agent
   // uses to know which branches to merge and which issues to close.
   // -------------------------------------------------------------------------
-  await tracked("merger", "merger", { model: FAST_MODEL }, (id) => sandcastle.run({
-    logging: beat(id),
+  await tracked("merger", "merger", { model: FAST_MODEL }, (id, auditId) => sandcastle.run({
+    logging: beat(id, auditId),
     sandbox: bwrap(),
     name: "merger",
     maxIterations: 1,
