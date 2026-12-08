@@ -20,7 +20,7 @@ expand, and the session headers.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Every card title renders its fields in fixed-width columns; the same
       field is vertically aligned across all cards in a session and across
@@ -33,3 +33,7 @@ expand, and the session headers.
       figures down the column.
 - [ ] Failed/escalated styling, ticket links, card expansion, and session
       headers behave exactly as before.
+
+## Comments
+
+Completed by Sandcastle.
