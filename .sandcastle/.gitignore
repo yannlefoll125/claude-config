@@ -3,3 +3,4 @@ logs/
 worktrees/
 status.json
 status.json.*.tmp
+prototype-instrument/
