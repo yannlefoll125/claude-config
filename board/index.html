@@ -30,7 +30,7 @@
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function render(board) {
     document.getElementById("board").replaceChildren(...board.lanes.map((lane) => {
-      const d = el("div", "lane"); d.append(el("h2", "", lane.name));
+      const d = el("div", "lane"); d.append(el("h2", "", lane.label ?? lane.name));
       const cols = el("div", "cols");
       for (const [key, label] of COLS) {
         const cards = lane.cards.filter((c) => c.column === key);

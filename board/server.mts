@@ -37,6 +37,8 @@ function blockerNums(body: string): string[] {
   return line.replace(/\([^)]*\)/g, "").match(/\b\d+\b/g) ?? [];
 }
 
+const hasIssues = (d: string) => existsSync(join(d, "issues")) && statSync(join(d, "issues")).isDirectory();
+
 function readLane(dir: string, name: string, parent: string | null) {
   const issues = join(dir, "issues");
   const cards = readdirSync(issues, { withFileTypes: true })
@@ -52,7 +54,8 @@ function readLane(dir: string, name: string, parent: string | null) {
   const isDone = (n: string) => columnByNum.get(stripZeros(n)) === "done";
   const out = cards.map(({ card }) => ({ ...card, blocked: blockerNums(card.body).some((n) => !isDone(n)) }));
   const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
-  return { name, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards: out };
+  const label = parent ? `${parent} / ${basename(dir)}` : name;
+  return { name, label, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards: out };
 }
 
 function scan() {
@@ -60,12 +63,12 @@ function scan() {
   if (!existsSync(root)) return { root, lanes };
   for (const d of dirs(root)) {
     const dir = join(root, d);
-    if (existsSync(join(dir, "issues")) && statSync(join(dir, "issues")).isDirectory())
+    if (hasIssues(dir))
       lanes.push(readLane(dir, d, null));
     for (const s of dirs(dir)) {
       if (s === "issues") continue;
       const sub = join(dir, s);
-      if (existsSync(join(sub, "issues"))) lanes.push(readLane(sub, `${d}/${s}`, d));
+      if (hasIssues(sub)) lanes.push(readLane(sub, `${d}/${s}`, d));
     }
   }
   return { root, lanes };

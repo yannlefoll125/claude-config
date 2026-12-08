@@ -99,3 +99,22 @@ test_board_flags_blocked_cards() {
   local want='e01=false e02=false e03=true e04=false e05=true e06=true e07=false f01=false f02=true f03=true'
   [ "$got" = "$want" ] || fail "blocked was: $got"
 }
+
+test_board_sub_effort_lanes_are_scoped_and_labeled() {
+  local R="$TEST_TMP/fixture/.scratch"
+  mkdir -p "$R/umb/issues" "$R/umb/one/issues" "$R/umb/two/issues" "$R/umb/plain" "$R/umb/one/deep/issues" "$R/solo/notes"
+  printf '# 01: P\n\nStatus: done\n' > "$R/umb/issues/01-p.md"
+  printf '# 01: A\n\nStatus: ready-for-human\nBlocked by: 02\n' > "$R/umb/one/issues/01-a.md"
+  printf '# 02: B\n\nStatus: done\n' > "$R/umb/one/issues/02-b.md"
+  printf '# 01: C\n\nStatus: needs-triage\nBlocked by: 01\n' > "$R/umb/two/issues/01-c.md"
+  printf '# 01: D\n\nStatus: done\n' > "$R/umb/one/deep/issues/01-d.md"
+  printf '# X\n' > "$R/umb/plain/x.md"
+  start_board "$R"
+  run curl -fsS "$BOARD_URL/api/board"
+  local got
+  got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.label+"|"+l.parent+"|"+l.cards.map(c=>c.id.replace(".scratch/","")).join(",")).join("\n"))')"
+  local want='umb|null|umb/issues/01-p.md
+umb / one|umb|umb/one/issues/01-a.md,umb/one/issues/02-b.md
+umb / two|umb|umb/two/issues/01-c.md'
+  [ "$got" = "$want" ] || fail "lanes were: $got"
+}
