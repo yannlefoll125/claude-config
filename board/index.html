@@ -24,7 +24,8 @@
     } catch (e) { /* server down; retry */ }
   }
   const COLS = [["inbox", "Inbox"], ["ready-for-human", "Ready for human"], ["ready-for-agent", "Ready for agent"], ["done", "Done"], ["wontfix", "Wontfix"]];
-  const collapsed = { done: true, wontfix: true }; // default; user toggles persist across polls
+  const DEFAULT_COLLAPSED = { done: true, wontfix: true };
+  const toggled = {}; // "lane/column" -> collapsed; user toggles persist across polls
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function render(board) {
     document.getElementById("board").replaceChildren(...board.lanes.map((lane) => {
@@ -33,10 +34,10 @@
       for (const [key, label] of COLS) {
         const cards = lane.cards.filter((c) => c.column === key);
         const col = el("div", "col " + key);
-        const key2 = lane.name + "/" + key;
-        const isCollapsed = key2 in collapsed ? collapsed[key2] : !!collapsed[key];
+        const toggleKey = lane.name + "/" + key;
+        const isCollapsed = toggleKey in toggled ? toggled[toggleKey] : !!DEFAULT_COLLAPSED[key];
         const head = el("button", "colhead", (isCollapsed ? "▸ " : "▾ ") + label + " (" + cards.length + ")");
-        head.onclick = () => { collapsed[key2] = !isCollapsed; render(board); };
+        head.onclick = () => { toggled[toggleKey] = !isCollapsed; render(board); };
         col.append(head);
         if (isCollapsed) col.classList.add("collapsed");
         else for (const c of cards) {
