@@ -65,7 +65,27 @@ const deleteStaleSandcastleBranches = (): void => {
   )
     .split("\n")
     .filter(Boolean);
+  if (stale.length === 0) return;
+
+  // sandbox.close() can leave the worktree directory and its registration
+  // behind, which prune won't clear and which blocks `git branch -D`.
+  // Map branch → worktree path so each stale branch's worktree goes first.
+  const worktreeFor = new Map<string, string>();
+  let path = "";
+  for (const line of execSync("git worktree list --porcelain", {
+    encoding: "utf8",
+  }).split("\n")) {
+    if (line.startsWith("worktree ")) path = line.slice("worktree ".length);
+    else if (line.startsWith("branch refs/heads/"))
+      worktreeFor.set(line.slice("branch refs/heads/".length), path);
+  }
+
   for (const branch of stale) {
+    const worktree = worktreeFor.get(branch);
+    if (worktree) {
+      console.log(`Removing leftover worktree ${worktree}`);
+      execFileSync("git", ["worktree", "remove", "--force", worktree]);
+    }
     console.log(`Deleting stale branch ${branch} (at or behind HEAD)`);
     execFileSync("git", ["branch", "-D", branch]);
   }
