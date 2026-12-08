@@ -64,7 +64,10 @@ function readLane(dir: string, name: string, parent: string | null) {
   const allDone = out.length > 0 && out.every((c) => c.column === "done" || c.column === "wontfix");
   const spec = ref ? relative(idBase, join(dir, ref)) : null;
   const specBody = ref ? readFileSync(join(dir, ref), "utf8") : null;
-  return { name, label, parent, spec, specBody, allDone, counts, cards: out };
+  // Activity = newest mtime over ticket files and spec/map (no git calls).
+  const files = [...cards.map(({ file }) => join(issues, file)), ...(ref ? [join(dir, ref)] : [])];
+  const activity = Math.max(0, ...files.map((f) => statSync(f).mtimeMs));
+  return { name, label, parent, spec, specBody, allDone, counts, activity, cards: out };
 }
 
 function scan() {
@@ -80,8 +83,9 @@ function scan() {
       if (hasIssues(sub)) lanes.push(readLane(sub, `${d}/${s}`, d));
     }
   }
-  // Active efforts first, then all-done; alphabetical by name within each group.
-  lanes.sort((a, b) => Number(a.allDone) - Number(b.allDone) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  // Active efforts first, then all-done; newest activity first within each
+  // group, name order as tie-break.
+  lanes.sort((a, b) => Number(a.allDone) - Number(b.allDone) || b.activity - a.activity || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return { root, lanes };
 }
 

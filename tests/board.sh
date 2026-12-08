@@ -141,15 +141,44 @@ test_board_lane_chrome_flags_counts_spec_and_order() {
   printf '# S\n' > "$R/bob/spec.md"
   printf '# 1\n\nStatus: needs-info\n' > "$R/zed/issues/01.md"
   printf '# 1\n\nStatus: done\n' > "$R/cat/issues/01.md"
+  # equal mtimes everywhere: ties fall back to name order
+  find "$R" -exec touch -d '2026-01-01 00:00:00' {} +
   start_board "$R"
   local want got
   for want in 1 2; do
     run curl -fsS "$BOARD_URL/api/board"
     got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.name+"|"+l.allDone+"|"+Object.values(l.counts).join("")+"|"+l.spec).join("\n"))')"
     [ "$got" = "bob|false|00210|.scratch/bob/spec.md
-emp|false|00000|null
 zed|false|10000|null
+emp|false|00000|null
 amy|true|00011|.scratch/amy/map.md
 cat|true|00010|null" ] || fail "lanes were: $got"
   done
+}
+
+test_board_lanes_ordered_by_recency() {
+  local R="$TEST_TMP/fixture/.scratch" got
+  mkdir -p "$R/aa/issues" "$R/bb/issues" "$R/cc/issues" "$R/dd/issues"
+  printf '# 1\n\nStatus: ready-for-agent\n' > "$R/aa/issues/01.md"
+  printf '# 1\n\nStatus: ready-for-agent\n' > "$R/bb/issues/01.md"
+  printf '# 1\n\nStatus: done\n' > "$R/cc/issues/01.md"
+  printf '# 1\n\nStatus: done\n' > "$R/dd/issues/01.md"
+  printf '# S\n' > "$R/aa/spec.md"
+  touch -d '2026-01-04' "$R/aa/issues/01.md"; touch -d '2026-01-01' "$R/aa/spec.md"
+  touch -d '2026-01-02' "$R/bb/issues/01.md"
+  touch -d '2026-01-09' "$R/cc/issues/01.md"
+  touch -d '2026-01-03' "$R/dd/issues/01.md"
+  start_board "$R"
+  lane_order() { run curl -fsS "$BOARD_URL/api/board"; got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.name).join(","))')"; }
+  lane_order
+  [ "$got" = "aa,bb,cc,dd" ] || fail "order was: $got"
+  touch -d '2026-02-01' "$R/bb/issues/01.md"
+  lane_order
+  [ "$got" = "bb,aa,cc,dd" ] || fail "after touching ticket, order was: $got"
+  touch -d '2026-03-01' "$R/dd/issues/01.md"
+  lane_order
+  [ "$got" = "bb,aa,dd,cc" ] || fail "done group order was: $got"
+  touch -d '2026-04-01' "$R/aa/spec.md"
+  lane_order
+  [ "$got" = "aa,bb,dd,cc" ] || fail "after touching spec, order was: $got"
 }
