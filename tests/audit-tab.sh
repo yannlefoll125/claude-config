@@ -69,3 +69,8 @@ test_audit_tab_page_has_tab_button() {
   run grep -c 'Audit Records' "$REPO/board/index.html"
   assert_status 0
 }
+
+test_audit_tab_card_title_uses_fixed_columns() {
+  run grep -c 'grid-template-columns' "$REPO/board/index.html"
+  assert_status 0
+}

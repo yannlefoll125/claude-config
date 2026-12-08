@@ -28,6 +28,9 @@
   #sandcastle .record { color: #555; font-weight: 400; }
   #audit .empty { color: #555; border: 1px dashed #bbb; border-radius: 6px; padding: 2rem; text-align: center; max-width: 30rem; }
   #audit .arec { border: 1px solid #ddd; border-radius: 4px; padding: .3rem .6rem; margin-bottom: .3rem; }
+  #audit .atitle { display: grid; grid-template-columns: 7rem 11rem 9rem 6.5rem 5rem 5rem 12rem; column-gap: .6rem; align-items: baseline; }
+  #audit .atitle > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #audit .atitle .num { text-align: right; font-variant-numeric: tabular-nums; }
   #audit .arec.failed { border-color: #c33; background: #fdecec; }
   #audit .arec.escalated { background: #fff4e0; }
   #audit .arec.failed.escalated { background: #fdecec; }
@@ -303,17 +306,19 @@
   function arecCard(r, byId, key) {
     const failed = r.outcome === "failed";
     const d = el("div", "arec" + (failed ? " failed" : "") + (r.escalatesFrom ? " escalated" : ""));
-    const t = el("div", "", "");
-    t.append(el("b", "", r.role ?? "?"));
+    const t = el("div", "atitle", "");
+    const col = (tag, text, cls) => { const c = el(tag, cls || "", text); c.title = text; return c; };
+    t.append(col("b", r.role ?? "?"));
     if (r.ticket) {
-      const link = el("a", "", " " + String(r.ticket).split("/").pop()); link.href = "#"; link.title = r.ticket;
+      const name = String(r.ticket).split("/").pop();
+      const link = el("a", "", name); link.href = "#"; link.title = r.ticket;
       link.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); openId = r.ticket; showPanel(); };
       t.append(link);
-    }
-    const bits = [r.model ?? "?", (failed ? "✗ " : "") + (r.outcome ?? "?"), r.durationMs != null ? dur(r.durationMs) : "?",
-      r.estimatedCost && r.estimatedCost.usd != null ? "$" + Number(r.estimatedCost.usd).toFixed(2) : "$?",
-      r.tokens ? compact(r.tokens.input) + " in / " + compact(r.tokens.output) + " out" : "? in / ? out"];
-    t.append(el("span", "", " · " + bits.join(" · ")));
+    } else t.append(el("span", "", ""));
+    t.append(col("span", r.model ?? "?"), col("span", (failed ? "✗ " : "") + (r.outcome ?? "?")),
+      col("span", r.durationMs != null ? dur(r.durationMs) : "?", "num"),
+      col("span", r.estimatedCost && r.estimatedCost.usd != null ? "$" + Number(r.estimatedCost.usd).toFixed(2) : "$?", "num"),
+      col("span", r.tokens ? compact(r.tokens.input) + " in / " + compact(r.tokens.output) + " out" : "? in / ? out", "num"));
     d.append(t);
     if (r.escalatesFrom) {
       const prev = byId.get(r.escalatesFrom);
