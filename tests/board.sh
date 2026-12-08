@@ -182,3 +182,19 @@ test_board_lanes_ordered_by_recency() {
   lane_order
   [ "$got" = "aa,bb,dd,cc" ] || fail "after touching spec, order was: $got"
 }
+
+test_board_poll_carries_page_hash_that_tracks_page_file() {
+  make_fixture
+  cp "$REPO/board/index.html" "$TEST_TMP/page.html"
+  BOARD_PAGE="$TEST_TMP/page.html" start_board "$FIX"
+  local h1 h2 h3
+  hash_of() { curl -fsS "$BOARD_URL/api/board" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).pageHash||"")'; }
+  h1="$(hash_of)"
+  [ -n "$h1" ] || fail "no pageHash in poll"
+  printf '<!-- x -->' >> "$TEST_TMP/page.html"
+  h2="$(hash_of)"
+  [ "$h1" != "$h2" ] || fail "hash unchanged after page edit"
+  printf '# 01: First\n\nStatus: done\n' > "$FIX/alpha/issues/01-first.md"
+  h3="$(hash_of)"
+  assert_eq "$h2" "$h3"
+}
