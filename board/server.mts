@@ -45,9 +45,12 @@ function readLane(dir: string, name: string, parent: string | null) {
     .map((f) => ({ file: f, card: readCard(join(issues, f)) }));
   // Blockers resolve by number within this issues/ dir only; a missing or
   // unfinished one blocks (dangling references fail visible).
-  const byNum = new Map(cards.map(({ file, card }) => [file.match(/^(\d+)/)?.[1].replace(/^0+(?=\d)/, ""), card]));
-  const done = (n: string) => byNum.get(n.replace(/^0+(?=\d)/, ""))?.column === "done";
-  const out = cards.map(({ card }) => ({ ...card, blocked: blockerNums(card.body).some((n) => !done(n)) }));
+  const stripZeros = (n: string) => n.replace(/^0+(?=\d)/, "");
+  const columnByNum = new Map(
+    cards.map(({ file, card }) => [stripZeros(file.match(/^\d+/)?.[0] ?? ""), card.column]),
+  );
+  const isDone = (n: string) => columnByNum.get(stripZeros(n)) === "done";
+  const out = cards.map(({ card }) => ({ ...card, blocked: blockerNums(card.body).some((n) => !isDone(n)) }));
   const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
   return { name, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards: out };
 }
