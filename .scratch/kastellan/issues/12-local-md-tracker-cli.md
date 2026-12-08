@@ -1,7 +1,7 @@
 # 12: local-md tracker CLI (list / view / close)
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md` (Implementation Decisions: tracker interface, agent-facing
 half). Conventions it reads: the local markdown tracker described in this
@@ -29,3 +29,7 @@ These are the exact strings `kastellan init` later substitutes into prompts
       the board test's fixture) and assert on JSON output and file mutations,
       including bold-vs-plain status lines
 - [ ] Tracker root is overridable via config/env (`KASTELLAN_TRACKER_ROOT`)
+
+## Comments
+
+Completed by Sandcastle.
