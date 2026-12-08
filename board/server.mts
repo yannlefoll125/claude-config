@@ -11,6 +11,8 @@ const repoRoot = resolve(here, "..");
 const root = resolve(process.argv[2] ?? process.env.BOARD_ROOT ?? join(repoRoot, ".scratch"));
 // Card ids and spec paths are relative to the tracker root's parent.
 const idBase = dirname(root);
+// Sandcastle status file written by .sandcastle/recorder.mts.
+const statusFile = resolve(process.env.SANDCASTLE_STATUS ?? join(repoRoot, ".sandcastle", "status.json"));
 const port = Number(process.env.PORT ?? 4173);
 
 const dirs = (p: string) =>
@@ -83,6 +85,14 @@ function scan() {
   return { root, lanes };
 }
 
+function readStatus() {
+  try {
+    return JSON.parse(readFileSync(statusFile, "utf8"));
+  } catch {
+    return { session: null, agents: [] }; // no session recorded (or unreadable)
+  }
+}
+
 const server = createServer((req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405, { Allow: "GET, HEAD" }).end();
@@ -92,6 +102,9 @@ const server = createServer((req, res) => {
   if (path === "/api/board") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(scan()));
+  } else if (path === "/api/sandcastle") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(readStatus()));
   } else if (path === "/") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(readFileSync(join(here, "index.html")));

@@ -14,6 +14,12 @@
   .card.blocked { opacity: .45; }
   .badge.type { background: #dde8ff; }
   .badge { background: #eee; border-radius: 4px; padding: 0 .4rem; font-size: 12px; margin-left: .4rem; }
+  .tabs { margin-bottom: 1rem; }
+  .tabs button { font: inherit; padding: .3rem .8rem; border: 1px solid #ccc; background: #f6f6f6; cursor: pointer; }
+  .tabs button.active { background: #fff; font-weight: 600; border-bottom-color: #fff; }
+  #sandcastle table { border-collapse: collapse; }
+  #sandcastle td, #sandcastle th { border: 1px solid #ddd; padding: .2rem .6rem; text-align: left; }
+  #sandcastle .empty { color: #555; }
   #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(40rem, 90vw); background: #fff; border-left: 1px solid #aaa; box-shadow: -4px 0 12px #0003; padding: 1rem; overflow: auto; display: none; }
   #panel.open { display: block; }
   #panel .path { font-family: monospace; background: #f0f0f0; padding: .1rem .3rem; border-radius: 3px; word-break: break-all; }
@@ -21,7 +27,12 @@
   #panel code { background: #f0f0f0; }
 </style>
 <h1>Issue board</h1>
+<div class="tabs">
+  <button id="tab-board" class="active">Board</button>
+  <button id="tab-sandcastle">Sandcastle</button>
+</div>
 <div id="board"></div>
+<div id="sandcastle" hidden></div>
 <aside id="panel"></aside>
 <script>
   let last = "";
@@ -112,5 +123,33 @@
     }));
     showPanel();
   }
-  tick(); setInterval(tick, 3000);
+  let lastSc = "";
+  async function tickSc() {
+    try {
+      const text = await (await fetch("/api/sandcastle", { cache: "no-store" })).text();
+      if (text !== lastSc) { lastSc = text; renderSc(JSON.parse(text)); }
+    } catch (e) { /* server down; retry */ }
+  }
+  function renderSc(data) {
+    const box = document.getElementById("sandcastle");
+    if (!data.session) { box.replaceChildren(el("p", "empty", "No Sandcastle session recorded.")); return; }
+    const table = el("table", "");
+    const head = el("tr", ""); for (const h of ["Agent", "Role", "Status"]) head.append(el("th", "", h));
+    table.append(head);
+    for (const a of data.agents) {
+      const tr = el("tr", ""); for (const v of [a.name, a.role, a.status]) tr.append(el("td", "", v));
+      table.append(tr);
+    }
+    box.replaceChildren(el("p", "", "Session started " + data.session.startedAt + " · cycle " + data.session.cycle), table);
+  }
+  function selectTab(name) {
+    const sc = name === "sandcastle";
+    document.getElementById("board").hidden = sc;
+    document.getElementById("sandcastle").hidden = !sc;
+    document.getElementById("tab-board").classList.toggle("active", !sc);
+    document.getElementById("tab-sandcastle").classList.toggle("active", sc);
+  }
+  document.getElementById("tab-board").onclick = () => selectTab("board");
+  document.getElementById("tab-sandcastle").onclick = () => selectTab("sandcastle");
+  tick(); tickSc(); setInterval(tick, 3000); setInterval(tickSc, 3000);
 </script>

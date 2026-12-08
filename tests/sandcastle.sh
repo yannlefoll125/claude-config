@@ -1,0 +1,61 @@
+# Sandcastle tab seam: synthetic lifecycle events -> recorder -> real board
+# server -> JSON from /api/sandcastle. Needs start_board from board.sh.
+source "$TESTS_DIR/board.sh"
+
+# start_sc_board — board on an empty tracker, serving $SC_STATUS.
+start_sc_board() {
+  mkdir -p "$TEST_TMP/empty/.scratch"
+  SANDCASTLE_STATUS="$SC_STATUS" start_board "$TEST_TMP/empty/.scratch"
+}
+
+# record <js> — run JS against the recorder; `r` is a recorder on $SC_STATUS.
+record() {
+  node --import "$REPO/node_modules/tsx/dist/loader.mjs" --input-type=module -e \
+    "import { createRecorder } from '$REPO/.sandcastle/recorder.mts'; const r = createRecorder('$SC_STATUS'); $1"
+}
+
+# sc_json <node expr over d> — fetch the endpoint and print the expression.
+sc_json() {
+  run curl -fsS "$BOARD_URL/api/sandcastle"
+  assert_status 0
+  printf '%s' "$output" | node -e "const d=JSON.parse(require('fs').readFileSync(0));console.log(String($1))"
+}
+
+test_sandcastle_empty_payload_when_no_status_file() {
+  SC_STATUS="$TEST_TMP/none/status.json"
+  start_sc_board
+  assert_eq "null|0" "$(sc_json 'd.session+"|"+d.agents.length')"
+}
+
+test_sandcastle_agent_lifecycle() {
+  SC_STATUS="$TEST_TMP/sc/status.json"
+  start_sc_board
+  record "r.startSession(); r.setCycle(2); const a = r.queue('planner','planner');"
+  assert_eq "2|planner/planner/queued" "$(sc_json 'd.session.cycle+"|"+d.agents.map(a=>a.name+"/"+a.role+"/"+a.status)')"
+  record "r.startSession(); const a = r.queue('planner','planner'); r.start(a);"
+  assert_eq "planner/running" "$(sc_json 'd.agents.map(a=>a.name+"/"+a.status)')"
+  record "r.startSession(); const a = r.queue('planner','planner'); r.start(a); r.finish(a);
+          const b = r.queue('implementer','implementer'); r.start(b); r.fail(b);"
+  assert_eq "planner/finished,implementer/failed" "$(sc_json 'd.agents.map(a=>a.name+"/"+a.status)')"
+}
+
+test_sandcastle_new_session_replaces_old() {
+  SC_STATUS="$TEST_TMP/sc/status.json"
+  start_sc_board
+  record "r.startSession(); r.queue('old','merger');"
+  record "r.startSession(); r.queue('new','reviewer');"
+  assert_eq "new" "$(sc_json 'd.agents.map(a=>a.name)')"
+}
+
+test_sandcastle_endpoint_is_read_only() {
+  SC_STATUS="$TEST_TMP/none/status.json"
+  start_sc_board
+  run curl -sS -o /dev/null -w '%{http_code}' -X POST "$BOARD_URL/api/sandcastle"
+  assert_eq 405 "$output"
+}
+
+test_sandcastle_recorder_failure_is_swallowed() {
+  mkdir -p "$TEST_TMP/f"; : > "$TEST_TMP/f/blocker"
+  SC_STATUS="$TEST_TMP/f/blocker/status.json" # parent is a file: writes fail
+  record "r.startSession(); const a = r.queue('x','planner'); r.start(a); r.finish(a); r.fail(a);"
+}

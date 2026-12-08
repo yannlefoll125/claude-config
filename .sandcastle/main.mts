@@ -29,6 +29,7 @@ import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
+import { createRecorder, type Role } from "./recorder.mts";
 
 const dirty = execSync("git status --porcelain", { encoding: "utf8" }).trim();
 if (dirty) {
@@ -138,6 +139,23 @@ const installHooks = {
 // copy. Safe only with a worktree — never pair this with a head bind-mount.
 const copyToWorktree = ["node_modules"];
 
+// Status recording for the board's Sandcastle tab (best-effort, never throws).
+const recorder = createRecorder(".sandcastle/status.json");
+recorder.startSession();
+// Runs `fn` as a recorded agent: queued -> running -> finished/failed.
+const tracked = async <T,>(name: string, role: Role, fn: () => Promise<T>): Promise<T> => {
+  const id = recorder.queue(name, role);
+  recorder.start(id);
+  try {
+    const result = await fn();
+    recorder.finish(id);
+    return result;
+  } catch (e) {
+    recorder.fail(id);
+    throw e;
+  }
+};
+
 // ---------------------------------------------------------------------------
 // Main loop
 // ---------------------------------------------------------------------------
@@ -145,6 +163,7 @@ const copyToWorktree = ["node_modules"];
 for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
 
+  recorder.setCycle(iteration);
   deleteStaleSandcastleBranches();
 
   // -------------------------------------------------------------------------
@@ -156,7 +175,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   //
   // It outputs a <plan> JSON block — Output.object parses and validates it.
   // -------------------------------------------------------------------------
-  const plan = await sandcastle.run({
+  const plan = await tracked("planner", "planner", () => sandcastle.run({
     sandbox: bwrap(),
     name: "planner",
     // One iteration is enough: the planner just needs to read and reason,
@@ -168,7 +187,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
     // validation fails — which aborts the loop.
     output: sandcastle.Output.object({ tag: "plan", schema: planSchema }),
-  });
+  }));
 
   const issues = plan.output.issues;
 
@@ -207,17 +226,19 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
 
       try {
         const runImplementer = (name: string, model: string) =>
-          sandbox.run({
-            name,
-            maxIterations: 100,
-            agent: sandcastle.claudeCode(model),
-            promptFile: "./.sandcastle/implement-prompt.md",
-            promptArgs: {
-              TASK_ID: issue.id,
-              ISSUE_TITLE: issue.title,
-              BRANCH: issue.branch,
-            },
-          });
+          tracked(name, "implementer", () =>
+            sandbox.run({
+              name,
+              maxIterations: 100,
+              agent: sandcastle.claudeCode(model),
+              promptFile: "./.sandcastle/implement-prompt.md",
+              promptArgs: {
+                TASK_ID: issue.id,
+                ISSUE_TITLE: issue.title,
+                BRANCH: issue.branch,
+              },
+            }),
+          );
 
         // Fast attempt first. Escalate when it throws or commits nothing —
         // unless the branch is already ahead from an earlier cycle, where a
@@ -243,15 +264,17 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         // and then failed before or during its review; the merge phase picks
         // that branch up (see isAheadOfHead), so it must be reviewed here first.
         if (await isAheadOfHead(issue.branch)) {
-          const review = await sandbox.run({
-            name: "reviewer",
-            maxIterations: 1,
-            agent: sandcastle.claudeCode(FAST_MODEL),
-            promptFile: "./.sandcastle/review-prompt.md",
-            promptArgs: {
-              BRANCH: issue.branch,
-            },
-          });
+          const review = await tracked("reviewer", "reviewer", () =>
+            sandbox.run({
+              name: "reviewer",
+              maxIterations: 1,
+              agent: sandcastle.claudeCode(FAST_MODEL),
+              promptFile: "./.sandcastle/review-prompt.md",
+              promptArgs: {
+                BRANCH: issue.branch,
+              },
+            }),
+          );
 
           // Merge commits from both runs so the merge phase sees all of them.
           // Each sandbox.run() only returns commits from its own run.
@@ -312,7 +335,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // The {{BRANCHES}} and {{ISSUES}} prompt arguments are lists that the agent
   // uses to know which branches to merge and which issues to close.
   // -------------------------------------------------------------------------
-  await sandcastle.run({
+  await tracked("merger", "merger", () => sandcastle.run({
     sandbox: bwrap(),
     name: "merger",
     maxIterations: 1,
@@ -324,7 +347,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       // A markdown list of issue IDs and titles, one per line.
       ISSUES: completedIssues.map((i) => `- ${i.id}: ${i.title}`).join("\n"),
     },
-  });
+  }));
 
   console.log("\nBranches merged.");
 }

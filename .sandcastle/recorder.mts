@@ -1,0 +1,47 @@
+// Status recorder: writes the current Sandcastle session's agents to a JSON
+// file the board serves. Best-effort — every failure is swallowed so recording
+// can never fail the run. Never reads process argv or environment.
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+export type Role = "planner" | "implementer" | "reviewer" | "merger";
+type Agent = {
+  id: string; name: string; role: Role; status: "queued" | "running" | "finished" | "failed";
+  startedAt: string | null; endedAt: string | null;
+};
+
+export function createRecorder(file: string, now: () => Date = () => new Date()) {
+  let session: { startedAt: string; cycle: number } | null = null;
+  let agents: Agent[] = [];
+  let seq = 0;
+  const save = () => {
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.tmp`;
+      writeFileSync(tmp, JSON.stringify({ session, agents }));
+      renameSync(tmp, file); // atomic: readers never see a torn file
+    } catch { /* recording must never fail the run */ }
+  };
+  const safe = <A extends unknown[], R>(fn: (...a: A) => R, fallback: R) => (...a: A): R => {
+    try { return fn(...a); } catch { return fallback; }
+  };
+  const update = (id: string, patch: Partial<Agent>) => {
+    const a = agents.find((x) => x.id === id);
+    if (a) Object.assign(a, patch);
+    save();
+  };
+  return {
+    // A new session replaces any previous status file.
+    startSession: safe(() => { session = { startedAt: now().toISOString(), cycle: 0 }; agents = []; save(); }, undefined),
+    setCycle: safe((cycle: number) => { if (session) session.cycle = cycle; save(); }, undefined),
+    queue: safe((name: string, role: Role) => {
+      const id = `${name}#${++seq}`;
+      agents.push({ id, name, role, status: "queued", startedAt: null, endedAt: null });
+      save();
+      return id;
+    }, ""),
+    start: safe((id: string) => update(id, { status: "running", startedAt: now().toISOString() }), undefined),
+    finish: safe((id: string) => update(id, { status: "finished", endedAt: now().toISOString() }), undefined),
+    fail: safe((id: string) => update(id, { status: "failed", endedAt: now().toISOString() }), undefined),
+  };
+}

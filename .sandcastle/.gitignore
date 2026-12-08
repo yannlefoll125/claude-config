@@ -1,3 +1,5 @@
 .env
 logs/
 worktrees/
+status.json
+status.json.*.tmp
