@@ -29,7 +29,7 @@ argv or environment anywhere in this feature (live tokens are visible in
 **Blocked by:** None within this effort — but sequence after the in-flight
 issue-board tickets land, since this touches the same server and page.
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Recorder records session start and agent lifecycle to the status file; a new session replaces the old file; writes are atomic
 - [ ] Orchestrator entrypoint feeds the recorder; a recorder failure cannot fail or block the run
@@ -37,3 +37,7 @@ issue-board tickets land, since this touches the same server and page.
 - [ ] Tab chrome with board as default; Sandcastle tab lists agents with role and status, polling and re-rendering on change
 - [ ] "No session recorded" state renders clearly
 - [ ] End-to-end seam test: synthetic events → recorder → real server → JSON assertions, covering agent-appears, running → finished, failed, session replacement, and the empty payload
+
+## Comments
+
+Completed by Sandcastle.
