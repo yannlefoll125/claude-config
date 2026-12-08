@@ -123,18 +123,25 @@
     }));
     showPanel();
   }
-  let lastSc = "";
+  let lastSc = "", scData = null;
+  // Raw timestamps in, human durations out; computed at render time.
+  function dur(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 60) return s + "s";
+    if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s";
+    return Math.floor(s / 3600) + "h " + Math.floor(s % 3600 / 60) + "m";
+  }
   async function tickSc() {
     try {
       const text = await (await fetch("/api/sandcastle", { cache: "no-store" })).text();
-      if (text !== lastSc) { lastSc = text; renderSc(JSON.parse(text)); }
+      if (text !== lastSc) { lastSc = text; scData = JSON.parse(text); renderSc(scData); }
     } catch (e) { /* server down; retry */ }
   }
   function renderSc(data) {
     const box = document.getElementById("sandcastle");
     if (!data.session) { box.replaceChildren(el("p", "empty", "No Sandcastle session recorded.")); return; }
     const table = el("table", "");
-    const head = el("tr", ""); for (const h of ["Agent", "Role", "Status", "Ticket", "Model", "Branch"]) head.append(el("th", "", h));
+    const head = el("tr", ""); for (const h of ["Agent", "Role", "Status", "Ticket", "Model", "Branch", "Started", "Elapsed", "Last activity"]) head.append(el("th", "", h));
     table.append(head);
     for (const a of data.agents) {
       const tr = el("tr", ""); for (const v of [a.name, a.role, a.status]) tr.append(el("td", "", v));
@@ -146,6 +153,12 @@
       }
       tr.append(ticketCell);
       for (const v of [a.model, a.branch]) tr.append(el("td", "", v ?? ""));
+      const t = Date.now();
+      const started = a.startedAt ? Date.parse(a.startedAt) : null;
+      const end = a.endedAt ? Date.parse(a.endedAt) : t;
+      tr.append(el("td", "", started ? new Date(started).toLocaleTimeString() : ""));
+      tr.append(el("td", "", started ? dur(end - started) : ""));
+      tr.append(el("td", "", a.lastActivityAt ? "updated " + dur(t - Date.parse(a.lastActivityAt)) + " ago" : ""));
       table.append(tr);
     }
     box.replaceChildren(el("p", "", "Session started " + data.session.startedAt + " · cycle " + data.session.cycle), table);
@@ -160,4 +173,5 @@
   document.getElementById("tab-board").onclick = () => selectTab("board");
   document.getElementById("tab-sandcastle").onclick = () => selectTab("sandcastle");
   tick(); tickSc(); setInterval(tick, 3000); setInterval(tickSc, 3000);
+  setInterval(() => { if (scData) renderSc(scData); }, 1000); // live elapsed + ages
 </script>

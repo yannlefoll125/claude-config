@@ -7,11 +7,13 @@ import { dirname } from "node:path";
 export type Role = "planner" | "implementer" | "reviewer" | "merger";
 type Agent = {
   id: string; name: string; role: Role; status: "queued" | "running" | "finished" | "failed";
-  startedAt: string | null; endedAt: string | null;
+  startedAt: string | null; endedAt: string | null; lastActivityAt: string | null;
   model: string | null; ticket: string | null; branch: string | null;
 };
 // Facts passed straight from the plan/config — never inferred.
 export type AgentInfo = { model?: string; ticket?: string; branch?: string };
+
+const HEARTBEAT_THROTTLE_MS = 1000;
 
 export function createRecorder(file: string, now: () => Date = () => new Date()) {
   let session: { startedAt: string; cycle: number } | null = null;
@@ -39,12 +41,21 @@ export function createRecorder(file: string, now: () => Date = () => new Date())
     setCycle: safe((cycle: number) => { if (session) session.cycle = cycle; save(); }, undefined),
     queue: safe((name: string, role: Role, info: AgentInfo = {}) => {
       const id = `${name}#${++seq}`;
-      agents.push({ id, name, role, status: "queued", startedAt: null, endedAt: null,
+      agents.push({ id, name, role, status: "queued", startedAt: null, endedAt: null, lastActivityAt: null,
         model: info.model ?? null, ticket: info.ticket ?? null, branch: info.branch ?? null });
       save();
       return id;
     }, ""),
-    start: safe((id: string) => update(id, { status: "running", startedAt: now().toISOString() }), undefined),
+    start: safe((id: string) => { const t = now().toISOString(); update(id, { status: "running", startedAt: t, lastActivityAt: t }); }, undefined),
+    // Called per stream event; writes are throttled but the timestamp keeps
+    // moving while events keep coming. Only running agents have activity.
+    heartbeat: safe((id: string) => {
+      const a = agents.find((x) => x.id === id);
+      if (!a || a.status !== "running") return;
+      const t = now();
+      if (a.lastActivityAt && t.getTime() - Date.parse(a.lastActivityAt) < HEARTBEAT_THROTTLE_MS) return;
+      update(id, { lastActivityAt: t.toISOString() });
+    }, undefined),
     finish: safe((id: string) => update(id, { status: "finished", endedAt: now().toISOString() }), undefined),
     fail: safe((id: string) => update(id, { status: "failed", endedAt: now().toISOString() }), undefined),
   };

@@ -69,3 +69,40 @@ test_sandcastle_model_ticket_branch_pass_through_verbatim() {
   assert_eq "claude-opus-5-5|.scratch/x/issues/02-a.md|sandcastle/x-02" "$(sc_json 'd.agents[0].model+"|"+d.agents[0].ticket+"|"+d.agents[0].branch')"
   assert_eq "claude-fable-5|null|null" "$(sc_json 'd.agents[1].model+"|"+d.agents[1].ticket+"|"+d.agents[1].branch')"
 }
+
+# clocked <js> — like record, but `r` uses a fake clock: t(ms) sets the time.
+clocked() {
+  node --import "$REPO/node_modules/tsx/dist/loader.mjs" --input-type=module -e \
+    "import { createRecorder } from '$REPO/.sandcastle/recorder.mts'; let T = Date.UTC(2026,0,1); const t = (ms) => { T = Date.UTC(2026,0,1) + ms; }; const r = createRecorder('$SC_STATUS', () => new Date(T)); $1"
+}
+
+test_sandcastle_heartbeat_moves_last_activity() {
+  SC_STATUS="$TEST_TMP/sc/status.json"
+  start_sc_board
+  clocked "r.startSession(); const a = r.queue('x','implementer'); r.start(a);
+           t(5000); r.heartbeat(a); t(10000); r.heartbeat(a);"
+  assert_eq "2026-01-01T00:00:10.000Z" "$(sc_json 'd.agents[0].lastActivityAt')"
+}
+
+test_sandcastle_heartbeat_is_throttled_but_keeps_moving() {
+  SC_STATUS="$TEST_TMP/sc/status.json"
+  start_sc_board
+  clocked "r.startSession(); const a = r.queue('x','implementer'); r.start(a);
+           t(100); r.heartbeat(a);"
+  assert_eq "2026-01-01T00:00:00.000Z" "$(sc_json 'd.agents[0].lastActivityAt')"
+  clocked "r.startSession(); const a = r.queue('x','implementer'); r.start(a);
+           t(100); r.heartbeat(a); t(2000); r.heartbeat(a);"
+  assert_eq "2026-01-01T00:00:02.000Z" "$(sc_json 'd.agents[0].lastActivityAt')"
+}
+
+test_sandcastle_queued_agent_has_no_activity() {
+  SC_STATUS="$TEST_TMP/sc/status.json"
+  start_sc_board
+  clocked "r.startSession(); const a = r.queue('x','implementer'); r.heartbeat(a);"
+  assert_eq "null" "$(sc_json 'd.agents[0].lastActivityAt')"
+}
+
+test_sandcastle_page_has_no_dead_flagging() {
+  run grep -n -i -E "dead|stuck|wedged|stalled" "$REPO/board/index.html"
+  assert_status 1
+}
