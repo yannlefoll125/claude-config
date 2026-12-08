@@ -1,7 +1,7 @@
 # 10: The `instrument()` wrapper with judgment bags (seam-2 test)
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md` (Implementation Decisions: instrumentation wrapper).
 Reference implementation: branch `prototype/instrument-wrapper` (throwaway —
@@ -38,3 +38,7 @@ by hand; `Sandbox` is delegated member-by-member.
       typing and preserved `resume`/`fork` closures
 - [ ] Stream-callback degradation is honored: a caller choosing stdout
       logging loses heartbeat/token capture without error
+
+## Comments
+
+Completed by Sandcastle.
