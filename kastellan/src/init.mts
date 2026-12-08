@@ -37,14 +37,7 @@ const LIST_SENTINEL = /echo 'No issue tracker configured[^\n`]*?' >&2; exit 1/g;
 const VIEW_MARKER = /<view command [^>\n]*>/g;
 const CLOSE_MARKER = /<close command [^>\n]*>/g;
 
-const parseVersion = (v: string): [number, number, number] | null => {
-  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v);
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-};
-export const isSupported = (v: string): boolean => {
-  const p = parseVersion(v);
-  return !!p && p[0] === 0 && p[1] === 19;
-};
+export const isSupported = (v: string): boolean => /^0\.19\.\d+/.test(v);
 
 function findUpstream(from: string): string | null {
   for (let dir = resolve(from); ; dir = dirname(dir)) {
@@ -104,9 +97,7 @@ export function init(opts: InitOptions): { dir: string; mainFile: string; files:
     rmSync(join(dir, "SETUP_ISSUE_TRACKER.md"), { force: true });
 
     const mainPath = join(dir, mainFile);
-    const mainSrc = readFileSync(mainPath, "utf8");
-    const swapped = swapMain(mainSrc, opts.template);
-    writeFileSync(mainPath, swapped);
+    writeFileSync(mainPath, swapMain(readFileSync(mainPath, "utf8"), opts.template));
 
     writeFileSync(join(dir, "kastellan.json"), JSON.stringify(nonDefaults(opts), null, 2) + "\n");
 
@@ -119,14 +110,14 @@ export function init(opts: InitOptions): { dir: string; mainFile: string; files:
 
 function nonDefaults(o: InitOptions): Record<string, unknown> {
   const d = defaultConfig();
-  const out: Record<string, Record<string, unknown> | unknown> = {};
+  const out: Record<string, unknown> = {};
   if (o.recorder !== undefined && o.recorder !== d.recorder) out.recorder = o.recorder;
   const audit: Record<string, unknown> = {};
   if (o.audit !== undefined && o.audit !== d.audit.enabled) audit.enabled = o.audit;
   if (o.auditCommit !== undefined && o.auditCommit !== d.audit.commit) audit.commit = o.auditCommit;
   if (Object.keys(audit).length) out.audit = audit;
   if (o.boardPort !== undefined && o.boardPort !== d.board.port) out.board = { port: o.boardPort };
-  return out as Record<string, unknown>;
+  return out;
 }
 
 export function swapMain(src: string, template: string): string {
@@ -139,8 +130,8 @@ export function swapMain(src: string, template: string): string {
       .replace(new RegExp(`\\b${id}\\.(run|createSandbox)\\(`, "g"), "kastellan.$1(");
   } else if (named) {
     const names = named[1].split(",").map((s) => s.trim()).filter(Boolean);
-    const moved: string[] = names.filter((n: string) => n === "run" || n === "createSandbox");
-    const kept = names.filter((n: string) => !moved.includes(n));
+    const moved: string[] = names.filter((n) => n === "run" || n === "createSandbox");
+    const kept = names.filter((n) => !moved.includes(n));
     if (moved.length === 0) throw new Error("kastellan init: main file imports nothing to swap; unknown template shape; nothing written");
     out = out.replace(named[0], [
       kept.length ? `import { ${kept.join(", ")} } from "@ai-hero/sandcastle";` : "",
