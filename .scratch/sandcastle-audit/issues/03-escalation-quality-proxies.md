@@ -25,3 +25,7 @@ Spec: `.scratch/sandcastle-audit/spec.md`.
       changed.
 - [ ] Seam test covers the escalation pair linkage, both completion
       outcomes, and each proxy field, all from synthetic events and values.
+
+## Comments
+
+- Done: records carry `recordId`, `escalatesFrom` (audit id of fast leg), `completion` (signaled|exhausted), `innerIterations`, `commits`, reviewer `linesChanged`. Fast leg with no commits is written `failed` via entrypoint `assess` callback. Seam tests in tests/audit.sh. Entrypoint wiring untested (by spec); reviewer lines via `git diff --numstat first^ last`.

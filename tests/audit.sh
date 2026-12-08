@@ -75,3 +75,37 @@ test_audit_missing_or_malformed_result_degrades() {
          a.raw(id,'{\"type\":\"result\",\"usage\":5,\"modelUsage\":[1],\"total_cost_usd\":\"x\"}'); a.raw('nope','{\"type\":\"result\"}'); a.raw(id,'{\"type\":\"result\"'); a.finish(id);"
   assert_eq "finished|undefined|undefined" "$(audit_lines 'L[0].outcome+"|"+L[0].estimatedCost+"|"+L[0].tokensByModel')"
 }
+
+test_audit_escalation_pair_is_linked() {
+  AUDIT_LOG="$TEST_TMP/a/audit.jsonl"
+  export R1 R2
+  audit "a.startSession({sessionId:'s1', baseCommit:'abc'});
+         t(0); const f = a.start('implementer','implementer',{model:'fast',ticket:'x.md'});
+         a.raw(f, process.env.R1); t(100); a.finish(f,[{sessionId:'c1'}],{outcome:'failed'});
+         t(200); const e = a.start('implementer-escalated','implementer',{model:'big',ticket:'x.md',escalatesFrom:f});
+         a.raw(e, process.env.R2); t(900); a.finish(e,[{sessionId:'c2'}]);"
+  assert_eq "failed|finished" "$(audit_lines 'L[0].outcome+"|"+L[1].outcome')"
+  assert_eq "null|$(audit_lines 'L[0].recordId')" "$(audit_lines 'L[0].escalatesFrom+"|"+L[1].escalatesFrom')"
+  assert_eq "fast|big|100|700|10|1" "$(audit_lines 'L[0].model+"|"+L[1].model+"|"+L[0].durationMs+"|"+L[1].durationMs+"|"+L[0].tokens.input+"|"+L[1].tokens.input')"
+}
+
+test_audit_completion_signal_and_iterations() {
+  AUDIT_LOG="$TEST_TMP/a/audit.jsonl"
+  audit "a.startSession({sessionId:'s1', baseCommit:'abc'});
+         a.finish(a.start('i','implementer',{}),[{sessionId:'a'},{sessionId:'b'},{sessionId:'c'}],{completionSignal:'<promise>COMPLETE</promise>'});
+         a.finish(a.start('i','implementer',{}),[{sessionId:'a'}],{});
+         a.fail(a.start('i','implementer',{}));"
+  assert_eq "signaled:3,exhausted:1,undefined:undefined" \
+    "$(audit_lines 'L.map(r=>r.completion+":"+r.innerIterations)')"
+}
+
+test_audit_commits_and_lines_changed() {
+  AUDIT_LOG="$TEST_TMP/a/audit.jsonl"
+  audit "a.startSession({sessionId:'s1', baseCommit:'abc'});
+         a.finish(a.start('i','implementer',{}),[],{commits:['aaa','bbb']});
+         a.finish(a.start('r','reviewer',{}),[],{commits:['ccc'],linesChanged:42});
+         a.finish(a.start('r','reviewer',{}),[],{commits:[],linesChanged:0});
+         a.finish(a.start('i','implementer',{}),[],{linesChanged:9});"
+  assert_eq '[["aaa","bbb"],["ccc"],[],null]' "$(audit_lines 'JSON.stringify(L.map(r=>r.commits??null))')"
+  assert_eq ',42,0,' "$(audit_lines 'L.map(r=>r.linesChanged)')"
+}

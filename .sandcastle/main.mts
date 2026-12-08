@@ -30,7 +30,7 @@ import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
-import { createAudit, type AuditIteration } from "./audit.mts";
+import { createAudit, type AuditFacts, type AuditIteration } from "./audit.mts";
 import { createRecorder, type Role, type AgentInfo } from "./recorder.mts";
 
 const dirty = execSync("git status --porcelain", { encoding: "utf8" }).trim();
@@ -150,6 +150,17 @@ audit.startSession({
   sessionId: randomUUID(),
   baseCommit: execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(),
 });
+// Lines added+deleted across a run's commits (reviewer findings proxy); 0 if none.
+const linesChangedBy = (shas: string[]): number => {
+  const first = shas[0], last = shas[shas.length - 1];
+  if (!first || !last) return 0;
+  let total = 0;
+  for (const l of execFileSync("git", ["diff", "--numstat", `${first}^`, last], { encoding: "utf8" }).split("\n")) {
+    const [a, d] = l.split("\t");
+    total += (Number(a) || 0) + (Number(d) || 0);
+  }
+  return total;
+};
 // Logging option whose stream-event hook feeds the agent's heartbeat.
 const beat = (id: string, auditId: string) => ({
   type: "file" as const,
@@ -160,14 +171,19 @@ const beat = (id: string, auditId: string) => ({
   },
 });
 // Runs `fn` as a recorded agent: queued -> running -> finished/failed.
-const tracked = async <T,>(name: string, role: Role, info: AgentInfo, fn: (id: string, auditId: string) => Promise<T>): Promise<T> => {
+// `assess` turns the result into audit facts (git-derived values, outcome override).
+type RunLike = { iterations?: AuditIteration[]; completionSignal?: string; commits?: { sha: string }[] };
+const tracked = async <T,>(name: string, role: Role, info: AgentInfo & { escalatesFromAudit?: string }, fn: (id: string, auditId: string) => Promise<T>, assess?: (r: T) => Promise<AuditFacts> | AuditFacts): Promise<T> => {
   const id = recorder.queue(name, role, info);
   recorder.start(id);
-  const auditId = audit.start(name, role, info);
+  const auditId = audit.start(name, role, { ...info, escalatesFrom: info.escalatesFromAudit });
   try {
     const result = await fn(id, auditId);
     recorder.finish(id);
-    audit.finish(auditId, (result as { iterations?: AuditIteration[] } | undefined)?.iterations);
+    let facts: AuditFacts = {};
+    try { facts = (await assess?.(result)) ?? {}; } catch { /* best-effort */ }
+    const r = result as RunLike | undefined;
+    audit.finish(auditId, r?.iterations, { completionSignal: r?.completionSignal, commits: r?.commits?.map((c) => c.sha), ...facts });
     return result;
   } catch (e) {
     recorder.fail(id);
@@ -248,9 +264,10 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
 
       try {
         let fastId = "";
+        let fastAuditId = "";
         const runImplementer = (name: string, model: string, escalatesFrom?: string) =>
-          tracked(name, "implementer", { model, ticket: issue.id, branch: issue.branch, escalatesFrom }, (id, auditId) => {
-            if (!escalatesFrom) fastId = id;
+          tracked(name, "implementer", { model, ticket: issue.id, branch: issue.branch, escalatesFrom, escalatesFromAudit: escalatesFrom ? fastAuditId : undefined }, (id, auditId) => {
+            if (!escalatesFrom) { fastId = id; fastAuditId = auditId; }
             return sandbox.run({
               logging: beat(id, auditId),
               name,
@@ -263,7 +280,10 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
                 BRANCH: issue.branch,
               },
             });
-          });
+          }, async (r) => ({
+            // The fast leg that produced nothing (and escalates) is a failed record.
+            ...(!escalatesFrom && r.commits.length === 0 && !(await isAheadOfHead(issue.branch)) ? { outcome: "failed" as const } : {}),
+          }));
 
         // Fast attempt first. Escalate when it throws or commits nothing —
         // unless the branch is already ahead from an earlier cycle, where a
@@ -302,6 +322,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
                 BRANCH: issue.branch,
               },
             }),
+            (r) => ({ linesChanged: linesChangedBy(r.commits.map((c) => c.sha)) }),
           );
 
           // Merge commits from both runs so the merge phase sees all of them.
