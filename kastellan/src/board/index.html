@@ -329,13 +329,22 @@
     return d;
   }
   const TABS = ["board", "sandcastle", "audit"];
+  const enabled = { board: true, sandcastle: true, audit: true };
   function selectTab(name) {
     for (const t of TABS) {
-      document.getElementById(t).hidden = t !== name;
+      document.getElementById(t).hidden = t !== name || !enabled[t];
       document.getElementById("tab-" + t).classList.toggle("active", t === name);
     }
   }
   for (const t of TABS) document.getElementById("tab-" + t).onclick = () => selectTab(t);
-  tick(); tickSc(); tickAudit(); setInterval(tick, 3000); setInterval(tickSc, 3000); setInterval(tickAudit, 3000);
-  setInterval(() => { if (scData) renderSc(scData); }, 1000); // live elapsed + ages
+  // Tabs render only for enabled sources (config recorder / audit.enabled); /api/board reports them.
+  async function init() {
+    try { Object.assign(enabled, (await (await fetch("/api/board", { cache: "no-store" })).json()).tabs ?? {}); } catch (e) { /* keep all */ }
+    for (const t of TABS) if (!enabled[t]) { document.getElementById("tab-" + t).hidden = true; document.getElementById(t).hidden = true; }
+    tick();
+    if (enabled.sandcastle) { tickSc(); setInterval(tickSc, 3000); setInterval(() => { if (scData) renderSc(scData); }, 1000); }
+    if (enabled.audit) { tickAudit(); setInterval(tickAudit, 3000); }
+    setInterval(tick, 3000);
+  }
+  init();
 </script>

@@ -5,7 +5,7 @@ source "$TESTS_DIR/board.sh"
 # start_sc_board — board on an empty tracker, serving $SC_STATUS.
 start_sc_board() {
   mkdir -p "$TEST_TMP/empty/.scratch"
-  SANDCASTLE_STATUS="$SC_STATUS" start_board "$TEST_TMP/empty/.scratch"
+  KASTELLAN_PATHS_STATUS="$SC_STATUS" start_board "$TEST_TMP/empty/.scratch"
 }
 
 # record <js> — run JS against the recorder; `r` is a recorder on $SC_STATUS.
@@ -103,7 +103,7 @@ test_sandcastle_queued_agent_has_no_activity() {
 }
 
 test_sandcastle_page_has_no_dead_flagging() {
-  run grep -n -i -E "dead|stuck|wedged|stalled" "$REPO/board/index.html"
+  run grep -n -i -E "dead|stuck|wedged|stalled" "$REPO/kastellan/src/board/index.html"
   assert_status 1
 }
 

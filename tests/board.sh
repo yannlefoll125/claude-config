@@ -4,7 +4,7 @@
 # start_board <root> — sets BOARD_URL; server is killed on test exit.
 start_board() {
   BOARD_LOG="$TEST_TMP/board.log"
-  PORT=0 npx --prefix "$REPO" tsx "$REPO/board/server.mts" "$1" >"$BOARD_LOG" 2>&1 &
+  (cd "$(dirname "$1")" && KASTELLAN_BOARD_PORT=0 npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" board "$1") >"$BOARD_LOG" 2>&1 &
   BOARD_PID=$!
   trap 'kill "$BOARD_PID" 2>/dev/null; teardown_test' EXIT
   local i
@@ -187,14 +187,15 @@ test_board_lanes_ordered_by_recency() {
 # the server, edit the copy, and expect the live process to serve the new code.
 test_board_script_restarts_server_on_code_change() {
   local copy="$TEST_TMP/copy" cmd log="$TEST_TMP/watch.log" url i code
-  # Each restart prints a fresh URL (PORT=0), so always take the last one.
+  # Each restart prints a fresh URL (port 0), so always take the last one.
   latest_url() { grep -o 'http://localhost:[0-9]*' "$log" | tail -1 || true; }
-  mkdir -p "$copy/board" "$copy/.scratch"
-  cp "$REPO/board/server.mts" "$REPO/board/index.html" "$copy/board/"
+  mkdir -p "$copy/.scratch"
+  cp -r "$REPO/kastellan/src" "$copy/src"
+  echo '{"type":"module"}' > "$copy/package.json"
   cmd="$(node -e 'console.log(require(process.argv[1]).scripts.board)' "$REPO/package.json")"
-  cmd="${cmd//board\/server.mts/$copy/board/server.mts}"
+  cmd="${cmd//kastellan\/src\/cli.ts/$copy/src/cli.ts}"
   cd "$REPO"
-  PATH="$REPO/node_modules/.bin:$PATH" PORT=0 setsid bash -c "exec $cmd $copy/.scratch" >"$log" 2>&1 &
+  PATH="$REPO/node_modules/.bin:$PATH" KASTELLAN_BOARD_PORT=0 setsid bash -c "exec $cmd $copy/.scratch" >"$log" 2>&1 &
   WATCH_PID=$!
   trap 'kill -- -"$WATCH_PID" 2>/dev/null; teardown_test' EXIT
   for i in $(seq 100); do
@@ -205,7 +206,7 @@ test_board_script_restarts_server_on_code_change() {
   [ -n "$url" ] || { cat "$log" >&2; fail "watched server did not start"; }
   run curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/board"
   assert_eq 405 "$output"
-  sed -i 's/writeHead(405,/writeHead(418,/' "$copy/board/server.mts"
+  sed -i 's/writeHead(405,/writeHead(418,/' "$copy/src/board/server.mts"
   for i in $(seq 100); do
     url="$(latest_url)"
     code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/board" 2>/dev/null || true)"
@@ -218,7 +219,7 @@ test_board_script_restarts_server_on_code_change() {
 
 test_board_poll_carries_page_hash_that_tracks_page_file() {
   make_fixture
-  cp "$REPO/board/index.html" "$TEST_TMP/page.html"
+  cp "$REPO/kastellan/src/board/index.html" "$TEST_TMP/page.html"
   BOARD_PAGE="$TEST_TMP/page.html" start_board "$FIX"
   local h1 h2 h3
   hash_of() { curl -fsS "$BOARD_URL/api/board" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).pageHash||"")'; }
@@ -230,4 +231,33 @@ test_board_poll_carries_page_hash_that_tracks_page_file() {
   printf '# 01: First\n\nStatus: done\n' > "$FIX/alpha/issues/01-first.md"
   h3="$(hash_of)"
   assert_eq "$h2" "$h3"
+}
+
+test_board_tabs_follow_config_toggles() {
+  make_fixture
+  start_board "$FIX"
+  run curl -fsS "$BOARD_URL/api/board"
+  case "$output" in *'"tabs":{"sandcastle":true,"audit":true}'*) ;; *) fail "default tabs: $output" ;; esac
+  kill "$BOARD_PID"
+  KASTELLAN_AUDIT_ENABLED=0 KASTELLAN_RECORDER=false start_board "$FIX"
+  run curl -fsS "$BOARD_URL/api/board"
+  case "$output" in *'"tabs":{"sandcastle":false,"audit":false}'*) ;; *) fail "off tabs: $output" ;; esac
+  run curl -sS -o /dev/null -w '%{http_code}' "$BOARD_URL/api/audit"
+  assert_eq 404 "$output"
+  run curl -sS -o /dev/null -w '%{http_code}' "$BOARD_URL/api/sandcastle"
+  assert_eq 404 "$output"
+}
+
+test_board_reads_shared_config_file_for_port_and_root() {
+  make_fixture
+  mkdir -p "$TEST_TMP/fixture/.sandcastle"
+  printf '{"tracker":{"root":".scratch"},"audit":{"enabled":false}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  start_board "$FIX"
+  run curl -fsS "$BOARD_URL/api/board"
+  case "$output" in *'"audit":false'*) ;; *) fail "config file ignored: $output" ;; esac
+}
+
+test_board_page_renders_unknown_roles_generically() {
+  run grep -c 'r.role ?? "?"' "$REPO/kastellan/src/board/index.html"
+  assert_eq 1 "$output"
 }

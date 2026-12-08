@@ -3,7 +3,7 @@ source "$TESTS_DIR/board.sh"
 
 start_audit_board() {
   mkdir -p "$TEST_TMP/empty/.scratch"
-  SANDCASTLE_AUDIT="$AUDIT_LOG" start_board "$TEST_TMP/empty/.scratch"
+  KASTELLAN_PATHS_AUDIT="$AUDIT_LOG" start_board "$TEST_TMP/empty/.scratch"
 }
 
 audit() {
@@ -66,11 +66,11 @@ test_audit_tab_endpoint_is_read_only() {
 }
 
 test_audit_tab_page_has_tab_button() {
-  run grep -c 'Audit Records' "$REPO/board/index.html"
+  run grep -c 'Audit Records' "$REPO/kastellan/src/board/index.html"
   assert_status 0
 }
 
 test_audit_tab_card_title_uses_fixed_columns() {
-  run grep -c 'grid-template-columns' "$REPO/board/index.html"
+  run grep -c 'grid-template-columns' "$REPO/kastellan/src/board/index.html"
   assert_status 0
 }

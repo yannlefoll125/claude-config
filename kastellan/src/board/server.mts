@@ -1,25 +1,40 @@
 // Read-only issue board: scans a tracker root and serves the board as JSON
 // plus one static page. No mutating endpoint exists (non-GET/HEAD → 405).
-// Usage: tsx board/server.mts [trackerRoot]   env: BOARD_ROOT, PORT, SANDCASTLE_STATUS, SANDCASTLE_AUDIT, BOARD_PAGE (0 = ephemeral)
-import { createServer } from "node:http";
+// Config (shared loader): tracker.root, paths.status, paths.audit, board.port, recorder, audit.enabled;
+// KASTELLAN_* env overrides apply. Disabled sources have no tab and their endpoint 404s.
+import { createServer, type Server } from "node:http";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join, relative, resolve, dirname, basename } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { loadConfig, type KastellanConfig } from "../config.mts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(here, "..");
-const root = resolve(process.argv[2] ?? process.env.BOARD_ROOT ?? join(repoRoot, ".scratch"));
+
+export type BoardOptions = {
+  /** Project directory; config file and relative paths resolve against it. Default: process.cwd(). */
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+  /** Tracker root override (else config tracker.root). */
+  root?: string;
+  /** Page file override (else the packaged index.html). */
+  page?: string;
+  config?: KastellanConfig;
+};
+
+export function startBoard(opts: BoardOptions = {}): Promise<{ server: Server; port: number; url: string }> {
+const cwd = resolve(opts.cwd ?? process.cwd());
+const cfg = opts.config ?? loadConfig({ cwd, env: opts.env });
+const root = resolve(cwd, opts.root ?? cfg.tracker.root);
 // Card ids and spec paths are relative to the tracker root's parent.
 const idBase = dirname(root);
-// Sandcastle status file written by kastellan/src/recorder.mts.
-const statusFile = resolve(process.env.SANDCASTLE_STATUS ?? join(repoRoot, ".sandcastle", "status.json"));
-// Audit log written by kastellan/src/audit.mts (JSONL, one record per agent run).
-const auditFile = resolve(process.env.SANDCASTLE_AUDIT ?? join(repoRoot, ".sandcastle", "audit.jsonl"));
+const statusFile = resolve(cwd, cfg.paths.status);
+const auditFile = resolve(cwd, cfg.paths.audit);
+const tabs = { sandcastle: cfg.recorder, audit: cfg.audit.enabled };
 // Page file served at "/"; its content hash rides the board poll so open tabs can self-reload.
-const pageFile = resolve(process.env.BOARD_PAGE ?? join(here, "index.html"));
+const pageFile = resolve(opts.page ?? (opts.env ?? process.env).BOARD_PAGE ?? join(here, "index.html"));
 const pageHash = () => createHash("sha256").update(readFileSync(pageFile)).digest("hex").slice(0, 16);
-const port = Number(process.env.PORT ?? 4173);
+const port = cfg.board.port;
 
 const dirs = (p: string) =>
   readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
@@ -77,7 +92,7 @@ function readLane(dir: string, name: string, parent: string | null) {
 }
 
 function scan() {
-  const lanes = [];
+  const lanes: ReturnType<typeof readLane>[] = [];
   if (!existsSync(root)) return { root, lanes };
   for (const d of dirs(root)) {
     const dir = join(root, d);
@@ -123,11 +138,11 @@ const server = createServer((req, res) => {
   const path = new URL(req.url ?? "/", "http://x").pathname;
   if (path === "/api/board") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    res.end(JSON.stringify({ ...scan(), pageHash: pageHash() }));
-  } else if (path === "/api/sandcastle") {
+    res.end(JSON.stringify({ ...scan(), tabs, pageHash: pageHash() }));
+  } else if (path === "/api/sandcastle" && tabs.sandcastle) {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(readStatus()));
-  } else if (path === "/api/audit") {
+  } else if (path === "/api/audit" && tabs.audit) {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(readAudit()));
   } else if (path === "/") {
@@ -138,7 +153,9 @@ const server = createServer((req, res) => {
   }
 });
 
-server.listen(port, "127.0.0.1", () => {
+return new Promise((ok) => server.listen(port, "127.0.0.1", () => {
   const addr = server.address();
-  console.log(`Board listening on http://localhost:${typeof addr === "object" && addr ? addr.port : port}`);
-});
+  const p = typeof addr === "object" && addr ? addr.port : port;
+  ok({ server, port: p, url: `http://localhost:${p}` });
+}));
+}
