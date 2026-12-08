@@ -31,9 +31,11 @@ import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
 import { createAudit, type AuditFacts, type AuditIteration } from "./audit.mts";
+import { commitAuditLog, guardDirtyTree } from "./audit-git.mts";
 import { createRecorder, type Role, type AgentInfo } from "./recorder.mts";
 
-const dirty = execSync("git status --porcelain", { encoding: "utf8" }).trim();
+// Only a leftover dirty audit log is auto-committed; any other dirt refuses.
+const dirty = guardDirtyTree(".");
 if (dirty) {
   console.error("Working tree is dirty — commit or stash before running Sandcastle:\n" + dirty);
   process.exit(1);
@@ -149,6 +151,8 @@ const audit = createAudit(".sandcastle/audit.jsonl");
 audit.startSession({
   sessionId: randomUUID(),
   baseCommit: execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(),
+  // Optional experiment label, read once here (the writer never reads env).
+  variant: process.env.SANDCASTLE_VARIANT || undefined,
 });
 // Lines added+deleted across a run's commits (reviewer findings proxy); 0 if none.
 const linesChangedBy = (shas: string[]): number => {
@@ -402,4 +406,5 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log("\nBranches merged.");
 }
 
+try { commitAuditLog("."); } catch (e) { console.error("audit: commit failed", e instanceof Error ? e.message : e); }
 console.log("\nAll done.");

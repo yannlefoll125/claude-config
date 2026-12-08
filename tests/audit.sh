@@ -109,3 +109,47 @@ test_audit_commits_and_lines_changed() {
   assert_eq '[["aaa","bbb"],["ccc"],[],null]' "$(audit_lines 'JSON.stringify(L.map(r=>r.commits??null))')"
   assert_eq ',42,0,' "$(audit_lines 'L.map(r=>r.linesChanged)')"
 }
+
+test_audit_variant_label_passes_through_or_is_absent() {
+  AUDIT_LOG="$TEST_TMP/a/audit.jsonl"
+  audit "a.startSession({sessionId:'s1', baseCommit:'abc', variant:'opus-reviewer'}); a.finish(a.start('p','planner',{})); a.finish(a.start('r','reviewer',{}));"
+  audit "a.startSession({sessionId:'s2', baseCommit:'abc'}); a.finish(a.start('p','planner',{}));"
+  assert_eq "opus-reviewer,opus-reviewer," "$(audit_lines 'L.map(r=>r.variant)')"
+  assert_eq "false" "$(audit_lines '"variant" in L[2]')"
+}
+
+# guard <js> — run JS against the git helpers in the scratch repo $G.
+guard() {
+  node --import "$REPO/node_modules/tsx/dist/loader.mjs" --input-type=module -e \
+    "import { guardDirtyTree, commitAuditLog } from '$REPO/.sandcastle/audit-git.mts'; $1"
+}
+
+new_scratch_repo() {
+  G="$TEST_TMP/g"; mkdir -p "$G/.sandcastle"
+  git -C "$G" init -q; git -C "$G" config user.email t@t; git -C "$G" config user.name t
+  echo x > "$G/a"; echo '{}' > "$G/.sandcastle/audit.jsonl"
+  git -C "$G" add -A; git -C "$G" commit -qm init
+}
+
+test_guard_commits_leftover_audit_log_alone() {
+  new_scratch_repo
+  echo '{"n":1}' >> "$G/.sandcastle/audit.jsonl"
+  assert_eq "" "$(guard "console.log(guardDirtyTree('$G'))")"
+  assert_eq "" "$(git -C "$G" status --porcelain)"
+  assert_eq "2" "$(git -C "$G" rev-list --count HEAD)"
+}
+
+test_guard_refuses_other_dirt_even_with_audit_log() {
+  new_scratch_repo
+  echo '{"n":1}' >> "$G/.sandcastle/audit.jsonl"; echo y >> "$G/a"
+  assert_eq "2" "$(guard "console.log(guardDirtyTree('$G').split('\n').length)")"
+  assert_eq "1" "$(git -C "$G" rev-list --count HEAD)"
+}
+
+test_commit_audit_log_noop_when_clean_and_commits_when_dirty() {
+  new_scratch_repo
+  assert_eq "false" "$(guard "console.log(commitAuditLog('$G'))")"
+  echo '{"n":1}' >> "$G/.sandcastle/audit.jsonl"
+  assert_eq "true" "$(guard "console.log(commitAuditLog('$G'))")"
+  assert_eq "" "$(git -C "$G" status --porcelain)"
+}

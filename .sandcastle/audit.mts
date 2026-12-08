@@ -12,7 +12,7 @@ export const COST_BASIS = "claude-code-reported-estimate";
 export type AuditAgentInfo = { model?: string; ticket?: string; branch?: string; escalatesFrom?: string };
 // Outcome-time facts from the entrypoint (git-derived values passed in, never computed here).
 export type AuditFacts = { outcome?: "finished" | "failed"; completionSignal?: string; commits?: string[]; linesChanged?: number };
-export type AuditSession = { sessionId: string; baseCommit: string };
+export type AuditSession = { sessionId: string; baseCommit: string; variant?: string };
 type Counts = { input: number; output: number; cacheRead: number; cacheWrite: number };
 type Open = {
   id: string; name: string; role: Role; info: AuditAgentInfo; startedAt: Date;
@@ -60,6 +60,7 @@ export function createAudit(file: string, now: () => Date = () => new Date()) {
       ticket: o.role === "planner" || o.role === "merger" ? null : (o.info.ticket ?? null),
       branch: o.info.branch ?? null,
       baseCommit: session.baseCommit,
+      ...(session.variant ? { variant: session.variant } : {}),
       startedAt: o.startedAt.toISOString(),
       endedAt: endedAt.toISOString(),
       durationMs: endedAt.getTime() - o.startedAt.getTime(),
