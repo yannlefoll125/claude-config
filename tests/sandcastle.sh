@@ -106,3 +106,14 @@ test_sandcastle_page_has_no_dead_flagging() {
   run grep -n -i -E "dead|stuck|wedged|stalled" "$REPO/board/index.html"
   assert_status 1
 }
+
+test_sandcastle_escalation_chain_links_legs() {
+  SC_STATUS="$TEST_TMP/sc/status.json"
+  start_sc_board
+  record "r.startSession(); const i={ticket:'.scratch/x/issues/04-a.md',branch:'sandcastle/x-04'};
+          const a = r.queue('implementer','implementer',{...i,model:'claude-sonnet-5-5'}); r.start(a); r.fail(a);
+          const b = r.queue('implementer-escalated','implementer',{...i,model:'claude-opus-5-5',escalatesFrom:a}); r.start(b);
+          r.queue('reviewer','reviewer',{...i});"
+  assert_eq "implementer/claude-sonnet-5-5/failed/null,implementer-escalated/claude-opus-5-5/running/implementer#1,reviewer/null/queued/null" \
+    "$(sc_json 'd.agents.map(a=>a.name+"/"+a.model+"/"+a.status+"/"+a.escalatesFrom)')"
+}

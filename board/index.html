@@ -19,6 +19,7 @@
   .tabs button.active { background: #fff; font-weight: 600; border-bottom-color: #fff; }
   #sandcastle table { border-collapse: collapse; }
   #sandcastle td, #sandcastle th { border: 1px solid #ddd; padding: .2rem .6rem; text-align: left; }
+  #sandcastle tr.escalated td { background: #fff4e0; }
   #sandcastle .empty { color: #555; }
   #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(40rem, 90vw); background: #fff; border-left: 1px solid #aaa; box-shadow: -4px 0 12px #0003; padding: 1rem; overflow: auto; display: none; }
   #panel.open { display: block; }
@@ -144,7 +145,10 @@
     const head = el("tr", ""); for (const h of ["Agent", "Role", "Status", "Ticket", "Model", "Branch", "Started", "Elapsed", "Last activity"]) head.append(el("th", "", h));
     table.append(head);
     for (const a of data.agents) {
-      const tr = el("tr", ""); for (const v of [a.name, a.role, a.status]) tr.append(el("td", "", v));
+      const prev = a.escalatesFrom ? data.agents.find((x) => x.id === a.escalatesFrom) : null;
+      const tr = el("tr", a.escalatesFrom ? "escalated" : "");
+      for (const v of [a.name, a.role, a.status]) tr.append(el("td", "", v));
+      if (a.escalatesFrom) tr.firstChild.append(el("div", "", "↳ escalation of " + (prev ? prev.name + " (" + (prev.model ?? "?") + ", " + prev.status + ")" : "failed attempt")));
       const ticketCell = el("td", "");
       if (a.ticket) {
         const link = el("a", "", a.ticket.split("/").pop()); link.href = "#"; link.title = a.ticket;

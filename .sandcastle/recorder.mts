@@ -9,9 +9,10 @@ type Agent = {
   id: string; name: string; role: Role; status: "queued" | "running" | "finished" | "failed";
   startedAt: string | null; endedAt: string | null; lastActivityAt: string | null;
   model: string | null; ticket: string | null; branch: string | null;
+  escalatesFrom: string | null; // id of the failed entry this run replaces
 };
 // Facts passed straight from the plan/config — never inferred.
-export type AgentInfo = { model?: string; ticket?: string; branch?: string };
+export type AgentInfo = { model?: string; ticket?: string; branch?: string; escalatesFrom?: string };
 
 const HEARTBEAT_THROTTLE_MS = 1000;
 
@@ -42,7 +43,7 @@ export function createRecorder(file: string, now: () => Date = () => new Date())
     queue: safe((name: string, role: Role, info: AgentInfo = {}) => {
       const id = `${name}#${++seq}`;
       agents.push({ id, name, role, status: "queued", startedAt: null, endedAt: null, lastActivityAt: null,
-        model: info.model ?? null, ticket: info.ticket ?? null, branch: info.branch ?? null });
+        model: info.model ?? null, ticket: info.ticket ?? null, branch: info.branch ?? null, escalatesFrom: info.escalatesFrom ?? null });
       save();
       return id;
     }, ""),

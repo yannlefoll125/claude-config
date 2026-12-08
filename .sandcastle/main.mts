@@ -232,9 +232,11 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       });
 
       try {
-        const runImplementer = (name: string, model: string) =>
-          tracked(name, "implementer", { model, ticket: issue.id, branch: issue.branch }, (id) =>
-            sandbox.run({
+        let fastId = "";
+        const runImplementer = (name: string, model: string, escalatesFrom?: string) =>
+          tracked(name, "implementer", { model, ticket: issue.id, branch: issue.branch, escalatesFrom }, (id) => {
+            if (!escalatesFrom) fastId = id;
+            return sandbox.run({
               logging: beat(id),
               name,
               maxIterations: 100,
@@ -245,8 +247,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
                 ISSUE_TITLE: issue.title,
                 BRANCH: issue.branch,
               },
-            }),
-          );
+            });
+          });
 
         // Fast attempt first. Escalate when it throws or commits nothing —
         // unless the branch is already ahead from an earlier cycle, where a
@@ -261,9 +263,11 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           console.log(
             `  ${issue.id}: fast attempt produced nothing — escalating to ${ESCALATION_MODEL}`,
           );
+          recorder.fail(fastId); // produced nothing: mark the fast leg failed
           implement = await runImplementer(
             "implementer-escalated",
             ESCALATION_MODEL,
+            fastId,
           );
         }
 
