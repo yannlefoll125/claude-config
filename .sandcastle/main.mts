@@ -24,7 +24,7 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
@@ -45,6 +45,31 @@ const planSchema = z.object({
     z.object({ id: z.string(), title: z.string(), branch: z.string() }),
   ),
 });
+
+// createSandbox() reuses an existing branch of the requested name, so a
+// leftover sandcastle/* branch at or behind HEAD (merged last cycle, or
+// abandoned before its first commit) would check out a stale tree — missing
+// package.json or other branches' merged work. Delete those; a branch ahead
+// of HEAD carries unmerged work and is kept for isAheadOfHead to pick up.
+const deleteStaleSandcastleBranches = (): void => {
+  execSync("git worktree prune");
+  const stale = execFileSync(
+    "git",
+    [
+      "for-each-ref",
+      "--format=%(refname:short)",
+      "--merged=HEAD",
+      "refs/heads/sandcastle/",
+    ],
+    { encoding: "utf8" },
+  )
+    .split("\n")
+    .filter(Boolean);
+  for (const branch of stale) {
+    console.log(`Deleting stale branch ${branch} (at or behind HEAD)`);
+    execFileSync("git", ["branch", "-D", branch]);
+  }
+};
 
 // True when `branch` has commits the current branch doesn't. The review and
 // merge phases ask git rather than trusting this cycle's `commits`: a branch
@@ -92,6 +117,8 @@ const copyToWorktree = ["node_modules"];
 
 for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
+
+  deleteStaleSandcastleBranches();
 
   // -------------------------------------------------------------------------
   // Phase 1: Plan
