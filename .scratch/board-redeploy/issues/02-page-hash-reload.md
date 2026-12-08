@@ -11,7 +11,7 @@ never reloads, a missing hash field never reloads, and data-only changes
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The board poll response carries a content hash of the page file; the
       rest of the API contract is unchanged (GET/HEAD only, 405 otherwise,
@@ -22,3 +22,7 @@ never reloads, a missing hash field never reloads, and data-only changes
 - [ ] The page reloads itself on a hash change and never on first load or on
       data-only updates (client-side reload itself stays untested, consistent
       with the suite's treatment of the page's inline JS).
+
+## Comments
+
+Completed by Sandcastle.

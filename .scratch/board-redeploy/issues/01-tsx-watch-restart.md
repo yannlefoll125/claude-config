@@ -10,7 +10,7 @@ proxy, no loop coupling, and starting the board stays a manual npm script.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The npm board script runs the server under the tsx file watcher; plain
       single-run invocation is no longer how the script starts the server.
@@ -20,3 +20,7 @@ proxy, no loop coupling, and starting the board stays a manual npm script.
 - [ ] Data-only changes (tickets, sandcastle status, audit log, the page file)
       cause no restart — existing board tests still pass unchanged.
 - [ ] Blunt restart: no draining, no graceful shutdown, no new UI state.
+
+## Comments
+
+Completed by Sandcastle.
