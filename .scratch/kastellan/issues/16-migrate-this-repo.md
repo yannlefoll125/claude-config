@@ -1,7 +1,7 @@
 # 16: Migrate this repo onto the package (acceptance)
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md` — this ticket is the spec's acceptance constraint
 (decision 15): this repo runs on the package.
@@ -50,3 +50,5 @@ Migration done on `sandcastle/kastellan-16` (not closed; Status unchanged).
 - Smoke: `tsc --strict` on the new main is clean; `tests/run` 194 passed, 1 failed (pre-existing
   statusline test, unrelated). A real `npm run sandcastle` run was NOT done (it launches real
   agents); the drop-in fake-cycle and board tests cover record/audit/escalation/assess.
+
+Completed by Sandcastle.

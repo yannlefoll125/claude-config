@@ -1,7 +1,7 @@
 # 14: `kastellan init` — mechanical scaffold on top of upstream
 
 Type: task
-Status: ready-for-agent
+Status: done
 
 Spec: `../spec.md` (Implementation Decisions: init). Upstream facts —
 non-interactive flags, custom-tracker seam, five templates, template-file
@@ -35,3 +35,7 @@ story.
 - [ ] Bash-suite tests cover the happy path, at least one planner-family
       template, and the version-pin failure
 - [ ] Init never prompts when flags are complete (Sandbox-safe, no TTY)
+
+## Comments
+
+Completed by Sandcastle.
