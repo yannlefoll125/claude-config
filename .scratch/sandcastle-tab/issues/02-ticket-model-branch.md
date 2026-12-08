@@ -15,8 +15,12 @@ single ticket, render without one.
 
 **Blocked by:** 01 (walking skeleton)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Recorder records model, ticket path, and branch per agent; seam test asserts all three pass through the endpoint verbatim
 - [ ] Rows display ticket, model, and branch; agents without a ticket (planner, merger) render cleanly
 - [ ] The ticket on a row links to the board's ticket view
+
+## Comments
+
+Completed by Sandcastle.
