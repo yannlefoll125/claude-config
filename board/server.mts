@@ -16,11 +16,19 @@ const port = Number(process.env.PORT ?? 4173);
 const dirs = (p: string) =>
   readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
 
+const COLUMNS: Record<string, string> = {
+  "ready-for-human": "ready-for-human", "ready-for-agent": "ready-for-agent", claimed: "ready-for-agent",
+  done: "done", resolved: "done", wontfix: "wontfix",
+};
+// needs-triage, needs-info, missing and unknown statuses all land in inbox.
+const columnOf = (status: string | null) => (status && COLUMNS[status]) || "inbox";
+
 function readCard(file: string) {
   const body = readFileSync(file, "utf8");
   const title = body.match(/^#\s+(.+)$/m)?.[1].trim() ?? basename(file);
   const status = body.match(/^\**Status:\**\s*(.+?)\s*$/m)?.[1].replace(/\*+/g, "").trim() ?? null;
-  return { id: relative(idBase, file), title, status, body };
+  const type = body.match(/^\**Type:\**\s*(.+?)\s*$/m)?.[1].replace(/\*+/g, "").trim() ?? null;
+  return { id: relative(idBase, file), title, status, type, column: columnOf(status), body };
 }
 
 function readLane(dir: string, name: string, parent: string | null) {

@@ -52,3 +52,29 @@ test_board_reflects_edits_and_is_read_only() {
   run curl -fsS "$BOARD_URL/"
   case "$output" in *"Issue board"*) ;; *) fail "page not served" ;; esac
 }
+
+test_board_maps_statuses_to_columns() {
+  local R="$TEST_TMP/fixture/.scratch" s
+  mkdir -p "$R/e/issues"
+  for s in needs-triage needs-info ready-for-human ready-for-agent claimed done resolved wontfix bogus-status; do
+    printf '# T %s\n\nStatus: %s\n' "$s" "$s" > "$R/e/issues/$s.md"
+  done
+  printf '# T nostatus\n\nno status line here\n' > "$R/e/issues/nostatus.md"
+  printf '# W\n\nType: research\nStatus: claimed\n' > "$R/e/issues/wf.md"
+  start_board "$R"
+  run curl -fsS "$BOARD_URL/api/board"
+  local got
+  got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.flatMap(l=>l.cards.map(c=>c.id.split("/").pop()+"|"+c.status+"|"+c.column+"|"+c.type)).join("\n"))')"
+  local want='bogus-status.md|bogus-status|inbox|null
+claimed.md|claimed|ready-for-agent|null
+done.md|done|done|null
+needs-info.md|needs-info|inbox|null
+needs-triage.md|needs-triage|inbox|null
+nostatus.md|null|inbox|null
+ready-for-agent.md|ready-for-agent|ready-for-agent|null
+ready-for-human.md|ready-for-human|ready-for-human|null
+resolved.md|resolved|done|null
+wf.md|claimed|ready-for-agent|research
+wontfix.md|wontfix|wontfix|null'
+  [ "$got" = "$want" ] || fail "mapping was: $got"
+}

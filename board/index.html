@@ -5,7 +5,12 @@
   body { font: 14px system-ui, sans-serif; margin: 1rem; }
   .lane { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1rem; padding: .5rem 1rem; }
   .lane h2 { margin: 0 0 .5rem; font-size: 1rem; }
-  ul { margin: 0; padding-left: 1.2rem; }
+  .cols { display: flex; gap: .5rem; align-items: flex-start; }
+  .col { flex: 1 1 0; min-width: 0; background: #f6f6f6; border-radius: 4px; padding: .3rem; }
+  .col.collapsed { flex: 0 0 auto; }
+  .colhead { all: unset; cursor: pointer; font-weight: 600; font-size: 12px; display: block; margin-bottom: .3rem; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: .3rem; margin-bottom: .3rem; }
+  .badge.type { background: #dde8ff; }
   .badge { background: #eee; border-radius: 4px; padding: 0 .4rem; font-size: 12px; margin-left: .4rem; }
 </style>
 <h1>Issue board</h1>
@@ -18,19 +23,31 @@
       if (text !== last) { last = text; render(JSON.parse(text)); }
     } catch (e) { /* server down; retry */ }
   }
+  const COLS = [["inbox", "Inbox"], ["ready-for-human", "Ready for human"], ["ready-for-agent", "Ready for agent"], ["done", "Done"], ["wontfix", "Wontfix"]];
+  const collapsed = { done: true, wontfix: true }; // default; user toggles persist across polls
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function render(board) {
-    const el = document.getElementById("board");
-    el.replaceChildren(...board.lanes.map((lane) => {
-      const d = document.createElement("div"); d.className = "lane";
-      const h = document.createElement("h2"); h.textContent = lane.name; d.append(h);
-      const ul = document.createElement("ul");
-      for (const c of lane.cards) {
-        const li = document.createElement("li");
-        li.append(c.title);
-        const b = document.createElement("span"); b.className = "badge"; b.textContent = c.status ?? "(no status)";
-        li.append(b); ul.append(li);
+    document.getElementById("board").replaceChildren(...board.lanes.map((lane) => {
+      const d = el("div", "lane"); d.append(el("h2", "", lane.name));
+      const cols = el("div", "cols");
+      for (const [key, label] of COLS) {
+        const cards = lane.cards.filter((c) => c.column === key);
+        const col = el("div", "col " + key);
+        const key2 = lane.name + "/" + key;
+        const isCollapsed = key2 in collapsed ? collapsed[key2] : !!collapsed[key];
+        const head = el("button", "colhead", (isCollapsed ? "▸ " : "▾ ") + label + " (" + cards.length + ")");
+        head.onclick = () => { collapsed[key2] = !isCollapsed; render(board); };
+        col.append(head);
+        if (isCollapsed) col.classList.add("collapsed");
+        else for (const c of cards) {
+          const card = el("div", "card", c.title);
+          if (c.type) card.append(el("span", "badge type", c.type));
+          card.append(el("span", "badge", c.status ?? "(no status)"));
+          col.append(card);
+        }
+        cols.append(col);
       }
-      d.append(ul); return d;
+      d.append(cols); return d;
     }));
   }
   tick(); setInterval(tick, 3000);
