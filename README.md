@@ -95,6 +95,10 @@ This is a non-collaborative repo by design: it tracks one person's preferences, 
 
 Issues stay open for one thing: the design itself. If you spot a flaw, or your fork found a better shape for some part, an issue is a way to send that upstream — whatever it improves lands back here in public, where every fork (yours included) can pull from it. "How do I…" questions don't have that effect, so they'll be closed without reply.
 
+## Implemented issues
+
+- Issue #1 (Test task) — implemented.
+
 ## License
 
 [MIT](LICENSE) — fork and modify without limitation.
