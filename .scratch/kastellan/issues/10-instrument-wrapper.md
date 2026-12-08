@@ -1,7 +1,7 @@
 # 10: The `instrument()` wrapper with judgment bags (seam-2 test)
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md` (Implementation Decisions: instrumentation wrapper).
 Reference implementation: branch `prototype/instrument-wrapper` (throwaway —

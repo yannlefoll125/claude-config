@@ -1,7 +1,7 @@
 # 08: Workspace root + kastellan package skeleton
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md` (read it first; decisions ledger `../decisions.md` is the
 authority behind it).

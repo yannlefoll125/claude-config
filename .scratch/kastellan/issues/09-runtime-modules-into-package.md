@@ -1,7 +1,7 @@
 # 09: Recorder, audit, and audit-git move into the package
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md`.
 

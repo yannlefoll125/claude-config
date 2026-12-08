@@ -1,7 +1,7 @@
 # 11: Config file + `KASTELLAN_*` env scheme + drop-in module
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md` (Implementation Decisions: config, env overrides, drop-in
 module).

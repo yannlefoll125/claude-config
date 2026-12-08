@@ -1,7 +1,7 @@
 # 16: Migrate this repo onto the package (acceptance)
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md` — this ticket is the spec's acceptance constraint
 (decision 15): this repo runs on the package.

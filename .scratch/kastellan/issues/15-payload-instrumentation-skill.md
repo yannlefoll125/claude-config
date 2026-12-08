@@ -1,7 +1,7 @@
 # 15: Payload instrumentation skill for custom main files
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md` (Implementation Decisions: Payload skill scope). This
 repo's rules apply: author under the root skills directory, sync the

@@ -1,7 +1,7 @@
 # 13: Board served from the package
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md` (Implementation Decisions: tracker interface, board-facing
 half; config).

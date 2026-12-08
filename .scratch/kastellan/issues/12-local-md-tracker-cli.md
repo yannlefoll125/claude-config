@@ -1,7 +1,7 @@
 # 12: local-md tracker CLI (list / view / close)
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md` (Implementation Decisions: tracker interface, agent-facing
 half). Conventions it reads: the local markdown tracker described in this

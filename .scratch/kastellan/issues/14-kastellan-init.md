@@ -1,7 +1,7 @@
 # 14: `kastellan init` — mechanical scaffold on top of upstream
 
 Type: task
-Status: ready-for-human
+Status: ready-for-agent
 
 Spec: `../spec.md` (Implementation Decisions: init). Upstream facts —
 non-interactive flags, custom-tracker seam, five templates, template-file
