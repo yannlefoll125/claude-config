@@ -32,7 +32,7 @@ export function startBoard(opts: BoardOptions = {}): Promise<{ server: Server; p
   const auditFile = resolve(cwd, cfg.paths.audit);
   const tabs = { sandcastle: cfg.recorder, audit: cfg.audit.enabled };
   // Page file served at "/"; its content hash rides the board poll so open tabs can self-reload.
-  const pageFile = resolve(opts.page ?? (opts.env ?? process.env).BOARD_PAGE ?? join(here, "index.html"));
+  const pageFile = resolve(opts.page ?? (opts.env ?? process.env).KASTELLAN_BOARD_PAGE ?? join(here, "index.html"));
   const pageHash = () => createHash("sha256").update(readFileSync(pageFile)).digest("hex").slice(0, 16);
   const port = cfg.board.port;
 

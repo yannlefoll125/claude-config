@@ -66,7 +66,7 @@ const inst = instrument(sandcastle, {
   session: {
     sessionId: randomUUID(),
     baseCommit: execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(),
-    variant: process.env.SANDCASTLE_VARIANT || undefined,
+    variant: process.env.KASTELLAN_VARIANT || undefined,
   },
 });
 
