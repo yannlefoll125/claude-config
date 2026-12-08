@@ -3,22 +3,24 @@
 // Usage: tsx board/server.mts [trackerRoot]   env: BOARD_ROOT, PORT (0 = ephemeral)
 import { createServer } from "node:http";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
-import { join, relative, resolve, dirname } from "node:path";
+import { join, relative, resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const root = resolve(process.argv[2] ?? process.env.BOARD_ROOT ?? join(repoRoot, ".scratch"));
+// Card ids and spec paths are relative to the tracker root's parent.
+const idBase = dirname(root);
 const port = Number(process.env.PORT ?? 4173);
 
 const dirs = (p: string) =>
   readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
 
-function readCard(file: string, base: string) {
+function readCard(file: string) {
   const body = readFileSync(file, "utf8");
-  const title = body.match(/^#\s+(.+)$/m)?.[1].trim() ?? file.split("/").pop()!;
+  const title = body.match(/^#\s+(.+)$/m)?.[1].trim() ?? basename(file);
   const status = body.match(/^\**Status:\**\s*(.+?)\s*$/m)?.[1].replace(/\*+/g, "").trim() ?? null;
-  return { id: relative(base, file), title, status, body };
+  return { id: relative(idBase, file), title, status, body };
 }
 
 function readLane(dir: string, name: string, parent: string | null) {
@@ -26,9 +28,9 @@ function readLane(dir: string, name: string, parent: string | null) {
   const cards = readdirSync(issues, { withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith(".md"))
     .map((e) => e.name).sort()
-    .map((f) => readCard(join(issues, f), dirname(root)));
+    .map((f) => readCard(join(issues, f)));
   const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
-  return { name, parent, spec: ref ? relative(dirname(root), join(dir, ref)) : null, cards };
+  return { name, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards };
 }
 
 function scan() {
