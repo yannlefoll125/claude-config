@@ -13,8 +13,12 @@ render time.
 
 **Blocked by:** 01 (walking skeleton)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Recorder updates last-activity from stream events; seam test asserts a synthetic event moves the timestamp
 - [ ] Rows show start time, elapsed (live-updating while running), and last-activity age
 - [ ] No "possibly dead" flagging anywhere; ages only
+
+## Comments
+
+Completed by Sandcastle.
