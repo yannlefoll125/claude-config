@@ -169,7 +169,7 @@ const tracked = async <T,>(name: string, role: Role, info: AgentInfo, fn: (id: s
 for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
 
-  recorder.setCycle(iteration);
+  recorder.setCycle(iteration, MAX_ITERATIONS);
   deleteStaleSandcastleBranches();
 
   // -------------------------------------------------------------------------

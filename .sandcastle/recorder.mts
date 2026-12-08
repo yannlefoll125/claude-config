@@ -17,7 +17,7 @@ export type AgentInfo = { model?: string; ticket?: string; branch?: string; esca
 const HEARTBEAT_THROTTLE_MS = 1000;
 
 export function createRecorder(file: string, now: () => Date = () => new Date()) {
-  let session: { startedAt: string; cycle: number } | null = null;
+  let session: { startedAt: string; cycle: number; maxCycles: number | null } | null = null;
   let agents: Agent[] = [];
   let seq = 0;
   const save = () => {
@@ -38,8 +38,8 @@ export function createRecorder(file: string, now: () => Date = () => new Date())
   };
   return {
     // A new session replaces any previous status file.
-    startSession: safe(() => { session = { startedAt: now().toISOString(), cycle: 0 }; agents = []; save(); }, undefined),
-    setCycle: safe((cycle: number) => { if (session) session.cycle = cycle; save(); }, undefined),
+    startSession: safe(() => { session = { startedAt: now().toISOString(), cycle: 0, maxCycles: null }; agents = []; save(); }, undefined),
+    setCycle: safe((cycle: number, max?: number) => { if (session) { session.cycle = cycle; session.maxCycles = max ?? session.maxCycles; } save(); }, undefined),
     queue: safe((name: string, role: Role, info: AgentInfo = {}) => {
       const id = `${name}#${++seq}`;
       agents.push({ id, name, role, status: "queued", startedAt: null, endedAt: null, lastActivityAt: null,

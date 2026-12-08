@@ -20,7 +20,9 @@
   #sandcastle table { border-collapse: collapse; }
   #sandcastle td, #sandcastle th { border: 1px solid #ddd; padding: .2rem .6rem; text-align: left; }
   #sandcastle tr.escalated td { background: #fff4e0; }
-  #sandcastle .empty { color: #555; }
+  #sandcastle .empty { color: #555; border: 1px dashed #bbb; border-radius: 6px; padding: 2rem; text-align: center; max-width: 30rem; }
+  #sandcastle .sess { font-weight: 600; }
+  #sandcastle .record { color: #555; font-weight: 400; }
   #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(40rem, 90vw); background: #fff; border-left: 1px solid #aaa; box-shadow: -4px 0 12px #0003; padding: 1rem; overflow: auto; display: none; }
   #panel.open { display: block; }
   #panel .path { font-family: monospace; background: #f0f0f0; padding: .1rem .3rem; border-radius: 3px; word-break: break-all; }
@@ -140,7 +142,7 @@
   }
   function renderSc(data) {
     const box = document.getElementById("sandcastle");
-    if (!data.session) { box.replaceChildren(el("p", "empty", "No Sandcastle session recorded.")); return; }
+    if (!data.session) { box.replaceChildren(el("div", "empty", "No Sandcastle session recorded yet. Start the loop and its agents will show up here.")); return; }
     const table = el("table", "");
     const head = el("tr", ""); for (const h of ["Agent", "Role", "Status", "Ticket", "Model", "Branch", "Started", "Elapsed", "Last activity"]) head.append(el("th", "", h));
     table.append(head);
@@ -162,10 +164,14 @@
       const end = a.endedAt ? Date.parse(a.endedAt) : t;
       tr.append(el("td", "", started ? new Date(started).toLocaleTimeString() : ""));
       tr.append(el("td", "", started ? dur(end - started) : ""));
-      tr.append(el("td", "", a.lastActivityAt ? "updated " + dur(t - Date.parse(a.lastActivityAt)) + " ago" : ""));
+      tr.append(el("td", "", a.lastActivityAt ? (a.status === "running" ? "updated " + dur(t - Date.parse(a.lastActivityAt)) + " ago" : "last event " + new Date(a.lastActivityAt).toLocaleTimeString()) : ""));
       table.append(tr);
     }
-    box.replaceChildren(el("p", "", "Session started " + data.session.startedAt + " · cycle " + data.session.cycle), table);
+    const live = data.agents.some((a) => a.status === "running");
+    const s = data.session;
+    const head2 = el("p", "sess", "Session started " + new Date(s.startedAt).toLocaleString() + " · cycle " + s.cycle + (s.maxCycles ? "/" + s.maxCycles : ""));
+    if (!live) head2.append(el("span", "record", " — no agents running; record of the most recent session"));
+    box.replaceChildren(head2, table);
   }
   function selectTab(name) {
     const sc = name === "sandcastle";

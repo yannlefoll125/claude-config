@@ -117,3 +117,10 @@ test_sandcastle_escalation_chain_links_legs() {
   assert_eq "implementer/claude-sonnet-5-5/failed/null,implementer-escalated/claude-opus-5-5/running/implementer#1,reviewer/null/queued/null" \
     "$(sc_json 'd.agents.map(a=>a.name+"/"+a.model+"/"+a.status+"/"+a.escalatesFrom)')"
 }
+
+test_sandcastle_session_start_and_cycle_in_json() {
+  SC_STATUS="$TEST_TMP/sc/status.json"
+  start_sc_board
+  clocked "r.startSession(); r.setCycle(2, 10);"
+  assert_eq "2026-01-01T00:00:00.000Z|2|10" "$(sc_json 'd.session.startedAt+"|"+d.session.cycle+"|"+d.session.maxCycles')"
+}
