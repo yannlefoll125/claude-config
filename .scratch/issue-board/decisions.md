@@ -15,3 +15,14 @@ Decisions from the grilling walk, one per line:
 10. **Card face & detail**: face shows NN, title, status badge, `Type:` badge for wayfinder tickets, dimmed when a `Blocked by:` reference is unresolved. Click opens a side panel rendering the full ticket markdown (incl. `## Comments`) plus the ticket's repo-relative path (its id) for copy-paste.
 
 Next step: user invokes `/to-spec` to turn this into `.scratch/issue-board/spec.md`.
+
+## Improvements round (2026-12-08)
+
+Decisions from the grilling + one-by-one walk on board improvements:
+
+11. **Lane order**: most recent activity first, replacing alphabetical — but the existing grouping stays: active lanes before all-done lanes, recency applied within each group.
+12. **Activity source**: max file mtime across the lane's `issues/*.md` and `spec.md`/`map.md` (no git subprocesses; accepted that a fresh checkout resets mtimes and degrades order until work resumes).
+13. **Lane expand**: expanding a lane opens all its columns, including the default-collapsed Done/Wontfix (clears that lane's per-column collapsed state); manual per-column collapse still works afterwards.
+14. **In progress**: no new column and no new `Status:` value — an icon/badge on the card, which keeps its triage column.
+15. **In-progress signal**: icon shows when a running Sandcastle agent's `ticket` path (from `.sandcastle/status.json`, already served at `/api/sandcastle`) matches the card id, OR the ticket's status is `claimed`.
+16. **Icon style**: same glyph in two states — animated/pulsing while a Sandcastle agent is actually running, static when merely claimed.
