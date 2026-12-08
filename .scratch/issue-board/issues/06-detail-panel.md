@@ -10,7 +10,7 @@ renderer dependency or a minimal built-in renderer.
 
 **Blocked by:** 01 (walking skeleton).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Clicking a card opens the panel with the whole ticket rendered,
       comments included; closing it returns to the board.
@@ -19,3 +19,7 @@ renderer dependency or a minimal built-in renderer.
 - [ ] A bash-harness test at the JSON seam asserts the payload carries the
       full body (including the comments section) and the repo-relative path
       for each card.
+
+## Comments
+
+Completed by Sandcastle.

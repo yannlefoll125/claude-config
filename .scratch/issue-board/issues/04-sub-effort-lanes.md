@@ -9,7 +9,7 @@ conventions. Nesting does not recurse further.
 
 **Blocked by:** 01 (walking skeleton).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A fixture with an umbrella effort holding two sub-efforts renders three
       potential lanes: the parent (if it has its own `issues/`) and one per
@@ -18,3 +18,7 @@ conventions. Nesting does not recurse further.
       without an `issues/` dir produce no lane.
 - [ ] Bash-harness tests at the JSON seam cover sub-effort discovery, lane
       labeling, and scoping.
+
+## Comments
+
+Completed by Sandcastle.

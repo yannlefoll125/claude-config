@@ -9,7 +9,7 @@ silent).
 
 **Blocked by:** 02 (status columns — defines the done-status set).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A card with an unfinished blocker renders dimmed; once every blocker is
       `done`/`resolved` it renders normally.
@@ -17,3 +17,7 @@ silent).
 - [ ] Bash-harness tests at the JSON seam cover: blocked, unblocked after all
       blockers done, multiple blockers with one open, and a dangling blocker
       reference.
+
+## Comments
+
+Completed by Sandcastle.
