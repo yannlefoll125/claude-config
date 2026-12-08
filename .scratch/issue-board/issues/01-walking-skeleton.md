@@ -11,7 +11,7 @@ static vanilla page from the same process on a configurable port.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] An npm script starts the server and prints the localhost URL; the page
       renders a lane per effort with its tickets' titles and raw statuses.
@@ -24,3 +24,7 @@ static vanilla page from the same process on a configurable port.
       tracker tree, starts the server on an ephemeral port pointed at it,
       curls the JSON endpoint, and asserts lanes, cards, and ticket bodies;
       the server is torn down with the test.
+
+## Comments
+
+Completed by Sandcastle.
