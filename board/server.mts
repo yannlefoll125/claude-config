@@ -1,0 +1,70 @@
+// Read-only issue board: scans a tracker root and serves the board as JSON
+// plus one static page. No mutating endpoint exists (non-GET/HEAD → 405).
+// Usage: tsx board/server.mts [trackerRoot]   env: BOARD_ROOT, PORT (0 = ephemeral)
+import { createServer } from "node:http";
+import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+import { join, relative, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, "..");
+const root = resolve(process.argv[2] ?? process.env.BOARD_ROOT ?? join(repoRoot, ".scratch"));
+const port = Number(process.env.PORT ?? 4173);
+
+const dirs = (p: string) =>
+  readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+
+function readCard(file: string, base: string) {
+  const body = readFileSync(file, "utf8");
+  const title = body.match(/^#\s+(.+)$/m)?.[1].trim() ?? file.split("/").pop()!;
+  const status = body.match(/^\**Status:\**\s*(.+?)\s*$/m)?.[1].replace(/\*+/g, "").trim() ?? null;
+  return { id: relative(base, file), title, status, body };
+}
+
+function readLane(dir: string, name: string, parent: string | null) {
+  const issues = join(dir, "issues");
+  const cards = readdirSync(issues, { withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.endsWith(".md"))
+    .map((e) => e.name).sort()
+    .map((f) => readCard(join(issues, f), dirname(root)));
+  const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
+  return { name, parent, spec: ref ? relative(dirname(root), join(dir, ref)) : null, cards };
+}
+
+function scan() {
+  const lanes = [];
+  if (!existsSync(root)) return { root, lanes };
+  for (const d of dirs(root)) {
+    const dir = join(root, d);
+    if (existsSync(join(dir, "issues")) && statSync(join(dir, "issues")).isDirectory())
+      lanes.push(readLane(dir, d, null));
+    for (const s of dirs(dir)) {
+      if (s === "issues") continue;
+      const sub = join(dir, s);
+      if (existsSync(join(sub, "issues"))) lanes.push(readLane(sub, `${d}/${s}`, d));
+    }
+  }
+  return { root, lanes };
+}
+
+const server = createServer((req, res) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, { Allow: "GET, HEAD" }).end();
+    return;
+  }
+  const path = new URL(req.url ?? "/", "http://x").pathname;
+  if (path === "/api/board") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(scan()));
+  } else if (path === "/") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(readFileSync(join(here, "index.html")));
+  } else {
+    res.writeHead(404).end();
+  }
+});
+
+server.listen(port, "127.0.0.1", () => {
+  const addr = server.address();
+  console.log(`Board listening on http://localhost:${typeof addr === "object" && addr ? addr.port : port}`);
+});

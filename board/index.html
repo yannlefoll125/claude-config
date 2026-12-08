@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Issue board</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 1rem; }
+  .lane { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1rem; padding: .5rem 1rem; }
+  .lane h2 { margin: 0 0 .5rem; font-size: 1rem; }
+  ul { margin: 0; padding-left: 1.2rem; }
+  .badge { background: #eee; border-radius: 4px; padding: 0 .4rem; font-size: 12px; margin-left: .4rem; }
+</style>
+<h1>Issue board</h1>
+<div id="board"></div>
+<script>
+  let last = "";
+  async function tick() {
+    try {
+      const text = await (await fetch("/api/board", { cache: "no-store" })).text();
+      if (text !== last) { last = text; render(JSON.parse(text)); }
+    } catch (e) { /* server down; retry */ }
+  }
+  function render(board) {
+    const el = document.getElementById("board");
+    el.replaceChildren(...board.lanes.map((lane) => {
+      const d = document.createElement("div"); d.className = "lane";
+      const h = document.createElement("h2"); h.textContent = lane.name; d.append(h);
+      const ul = document.createElement("ul");
+      for (const c of lane.cards) {
+        const li = document.createElement("li");
+        li.append(c.title);
+        const b = document.createElement("span"); b.className = "badge"; b.textContent = c.status ?? "(no status)";
+        li.append(b); ul.append(li);
+      }
+      d.append(ul); return d;
+    }));
+  }
+  tick(); setInterval(tick, 3000);
+</script>
