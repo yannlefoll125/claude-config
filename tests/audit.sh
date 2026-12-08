@@ -3,7 +3,7 @@
 # audit <js> — run JS against the writer; `a` writes to $AUDIT_LOG, `t(ms)` sets the fake clock.
 audit() {
   node --import "$REPO/node_modules/tsx/dist/loader.mjs" --input-type=module -e \
-    "import { createAudit } from '$REPO/.sandcastle/audit.mts'; let T = Date.UTC(2026,0,1); const t = (ms) => { T = Date.UTC(2026,0,1) + ms; }; const a = createAudit('$AUDIT_LOG', () => new Date(T)); $1"
+    "import { createAudit } from '@ylefoll/kastellan'; let T = Date.UTC(2026,0,1); const t = (ms) => { T = Date.UTC(2026,0,1) + ms; }; const a = createAudit('$AUDIT_LOG', () => new Date(T)); $1"
 }
 
 # audit_lines <node expr over L (array of parsed lines)> — print the expression.
@@ -121,7 +121,7 @@ test_audit_variant_label_passes_through_or_is_absent() {
 # guard <js> — run JS against the git helpers in the scratch repo $G.
 guard() {
   node --import "$REPO/node_modules/tsx/dist/loader.mjs" --input-type=module -e \
-    "import { guardDirtyTree, commitAuditLog } from '$REPO/.sandcastle/audit-git.mts'; $1"
+    "import { guardDirtyTree, commitAuditLog } from '@ylefoll/kastellan'; $1"
 }
 
 new_scratch_repo() {

@@ -11,7 +11,7 @@ start_sc_board() {
 # record <js> — run JS against the recorder; `r` is a recorder on $SC_STATUS.
 record() {
   node --import "$REPO/node_modules/tsx/dist/loader.mjs" --input-type=module -e \
-    "import { createRecorder } from '$REPO/.sandcastle/recorder.mts'; const r = createRecorder('$SC_STATUS'); $1"
+    "import { createRecorder } from '@ylefoll/kastellan'; const r = createRecorder('$SC_STATUS'); $1"
 }
 
 # sc_json <node expr over d> — fetch the endpoint and print the expression.
@@ -73,7 +73,7 @@ test_sandcastle_model_ticket_branch_pass_through_verbatim() {
 # clocked <js> — like record, but `r` uses a fake clock: t(ms) sets the time.
 clocked() {
   node --import "$REPO/node_modules/tsx/dist/loader.mjs" --input-type=module -e \
-    "import { createRecorder } from '$REPO/.sandcastle/recorder.mts'; let T = Date.UTC(2026,0,1); const t = (ms) => { T = Date.UTC(2026,0,1) + ms; }; const r = createRecorder('$SC_STATUS', () => new Date(T)); $1"
+    "import { createRecorder } from '@ylefoll/kastellan'; let T = Date.UTC(2026,0,1); const t = (ms) => { T = Date.UTC(2026,0,1) + ms; }; const r = createRecorder('$SC_STATUS', () => new Date(T)); $1"
 }
 
 test_sandcastle_heartbeat_moves_last_activity() {

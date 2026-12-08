@@ -12,9 +12,9 @@ const repoRoot = resolve(here, "..");
 const root = resolve(process.argv[2] ?? process.env.BOARD_ROOT ?? join(repoRoot, ".scratch"));
 // Card ids and spec paths are relative to the tracker root's parent.
 const idBase = dirname(root);
-// Sandcastle status file written by .sandcastle/recorder.mts.
+// Sandcastle status file written by kastellan/src/recorder.mts.
 const statusFile = resolve(process.env.SANDCASTLE_STATUS ?? join(repoRoot, ".sandcastle", "status.json"));
-// Audit log written by .sandcastle/audit.mts (JSONL, one record per agent run).
+// Audit log written by kastellan/src/audit.mts (JSONL, one record per agent run).
 const auditFile = resolve(process.env.SANDCASTLE_AUDIT ?? join(repoRoot, ".sandcastle", "audit.jsonl"));
 // Page file served at "/"; its content hash rides the board poll so open tabs can self-reload.
 const pageFile = resolve(process.env.BOARD_PAGE ?? join(here, "index.html"));

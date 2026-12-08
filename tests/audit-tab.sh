@@ -8,7 +8,7 @@ start_audit_board() {
 
 audit() {
   node --import "$REPO/node_modules/tsx/dist/loader.mjs" --input-type=module -e \
-    "import { createAudit } from '$REPO/.sandcastle/audit.mts'; let T = Date.UTC(2026,0,1); const t = (ms) => { T = Date.UTC(2026,0,1) + ms; }; const a = createAudit('$AUDIT_LOG', () => new Date(T)); $1"
+    "import { createAudit } from '@ylefoll/kastellan'; let T = Date.UTC(2026,0,1); const t = (ms) => { T = Date.UTC(2026,0,1) + ms; }; const a = createAudit('$AUDIT_LOG', () => new Date(T)); $1"
 }
 
 # audit_json <node expr over d> — fetch the endpoint and print the expression.
