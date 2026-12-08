@@ -14,7 +14,7 @@ Spec: `.scratch/sandcastle-audit/spec.md`.
 
 **Blocked by:** 01 (Audit log walking skeleton).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Records from a real session carry summed token usage by type and by
       model, `estimated_cost` with its basis field, the CLI version, and
@@ -25,3 +25,7 @@ Spec: `.scratch/sandcastle-audit/spec.md`.
       collected in order.
 - [ ] Malformed, partial, or missing `result` lines degrade the record
       (fields absent or partial) without throwing or failing the run.
+
+## Comments
+
+Completed by Sandcastle.
