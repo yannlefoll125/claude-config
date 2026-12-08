@@ -68,7 +68,7 @@ export function createAudit(file: string, now: () => Date = () => new Date()) {
       escalatesFrom: o.info.escalatesFrom ?? null,
     };
     // Only agents that ran to a result (implementer/reviewer) have a completion story.
-    if ((o.role === "implementer" || o.role === "reviewer") && outcome === "finished") {
+    if ((o.role === "implementer" || o.role === "reviewer") && (facts.outcome ?? outcome) === "finished") {
       record.completion = facts.completionSignal ? "signaled" : "exhausted";
       record.innerIterations = iterations.length;
     }

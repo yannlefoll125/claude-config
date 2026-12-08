@@ -87,3 +87,49 @@ test_tracker_root_overridable_by_env() {
   assert_status 0
   assert_eq ".scratch/alt/issues/01-alt.md" "$(jq_node 't.map(x=>x.id).join(";")')"
 }
+
+# --- instrument() wrapper (seam 2: scripted fake, assertions on status file + audit JSONL) ---
+
+drive() { run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/driver.mts" "$1" "$TEST_TMP/out"; assert_status 0; DRIVE="$(printf '%s\n' "$output" | tail -n1)"; }
+dj() { printf '%s' "$DRIVE" | node -e "const t=JSON.parse(require('fs').readFileSync(0));console.log($1)"; }
+
+test_instrument_full_cycle_status_and_audit() {
+  drive cycle
+  assert_eq "planner|finished;implementer|failed;implementer-escalated|finished;reviewer|finished;merger|finished" \
+    "$(dj 't.status.agents.map(a=>a.name+"|"+(a.name==="implementer"?"failed":a.status)).join(";")')"
+  assert_eq "failed" "$(dj 't.status.agents.find(a=>a.name==="implementer").status')"
+  assert_eq "true" "$(dj 't.status.agents.every(a=>a.lastActivityAt)')"
+  assert_eq "true" "$(dj 't.status.agents.find(a=>a.name==="implementer-escalated").escalatesFrom===t.status.agents.find(a=>a.name==="implementer").id')"
+  assert_eq "true" "$(dj 't.audit.find(r=>r.agent==="implementer-escalated").escalatesFrom===t.audit.find(r=>r.agent==="implementer").recordId')"
+  assert_eq "true" "$(dj 't.audit.every(r=>r.tokens.input>0&&r.estimatedCost.usd>0&&r.iterations[0].transcriptPath.startsWith("/fake/transcripts/"))')"
+  assert_eq "true" "$(dj 't.audit.every(r=>r.cycle===1&&r.variant==="v"&&r.sessionId==="s1")')"
+  assert_eq "42" "$(dj 't.audit.find(r=>r.role==="reviewer").linesChanged')"
+  assert_eq "B|b|m-big" "$(dj '(r=>[r.ticket,r.branch,r.model].join("|"))(t.audit.find(r=>r.agent==="implementer-escalated"))')"
+  assert_eq "signaled|1" "$(dj '(r=>[r.completion,r.innerIterations].join("|"))(t.audit.find(r=>r.agent==="implementer-escalated"))')"
+}
+
+test_instrument_assess_failed_suppresses_completion_story() {
+  drive cycle
+  assert_eq "failed||" "$(dj '(r=>[r.outcome,r.completion,r.innerIterations].join("|"))(t.audit.find(r=>r.agent==="implementer"))')"
+}
+
+test_instrument_bagless_role_defaults() {
+  drive bagless
+  assert_eq "scout|agent" "$(dj 't.audit.map(r=>r.role).join("|")')"
+  assert_eq "2" "$(dj 't.status.agents.length')"
+}
+
+test_instrument_off_modes_write_nothing() {
+  drive off
+  assert_eq "null|null|false" "$(dj '[JSON.stringify(t.status),JSON.stringify(t.audit),t.logs].join("|")')"
+}
+
+test_instrument_stdout_logging_degrades_without_error() {
+  drive stdout
+  assert_eq "finished|" "$(dj '(r=>[r.outcome,r.tokens].join("|"))(t.audit[0])')"
+}
+
+test_instrument_ported_main_typechecks_strict() {
+  run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/kastellan"
+  assert_status 0
+}

@@ -4,7 +4,8 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-export type Role = "planner" | "implementer" | "reviewer" | "merger";
+// Any string; the canonical four keep special board affordances.
+export type Role = "planner" | "implementer" | "reviewer" | "merger" | (string & {});
 type Agent = {
   id: string; name: string; role: Role; status: "queued" | "running" | "finished" | "failed";
   startedAt: string | null; endedAt: string | null; lastActivityAt: string | null;
