@@ -9,10 +9,9 @@
   .col { flex: 1 1 0; min-width: 0; background: #f6f6f6; border-radius: 4px; padding: .3rem; }
   .col.collapsed { flex: 0 0 auto; }
   .colhead { all: unset; cursor: pointer; font-weight: 600; font-size: 12px; display: block; margin-bottom: .3rem; }
-  .card { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: .3rem; margin-bottom: .3rem; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: .3rem; margin-bottom: .3rem; cursor: pointer; }
   .badge.type { background: #dde8ff; }
   .badge { background: #eee; border-radius: 4px; padding: 0 .4rem; font-size: 12px; margin-left: .4rem; }
-  .card { cursor: pointer; }
   #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(40rem, 90vw); background: #fff; border-left: 1px solid #aaa; box-shadow: -4px 0 12px #0003; padding: 1rem; overflow: auto; display: none; }
   #panel.open { display: block; }
   #panel .path { font-family: monospace; background: #f0f0f0; padding: .1rem .3rem; border-radius: 3px; word-break: break-all; }
@@ -36,7 +35,7 @@
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   // Minimal markdown renderer: escapes HTML first, then headings, fences, lists, bold, code, links, paragraphs.
   function md(src) {
-    const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const inline = (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
       .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
     const out = []; let para = [], list = false, fence = null;
