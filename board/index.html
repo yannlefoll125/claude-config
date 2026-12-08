@@ -31,6 +31,7 @@
   #audit .arec.failed { border-color: #c33; background: #fdecec; }
   #audit .arec.escalated { background: #fff4e0; }
   #audit .arec.failed.escalated { background: #fdecec; }
+  #audit .asess { margin-bottom: .8rem; }
   #audit .note { color: #555; }
   #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(40rem, 90vw); background: #fff; border-left: 1px solid #aaa; box-shadow: -4px 0 12px #0003; padding: 1rem; overflow: auto; display: none; }
   #panel.open { display: block; }
@@ -197,7 +198,8 @@
     if (!live) banner.append(el("span", "record", " — no agents running; record of the most recent session"));
     box.replaceChildren(banner, table);
   }
-  let lastAudit = "";
+  let lastAudit = "", auditData = null;
+  const auditToggled = {}; // sessionId -> collapsed; survives polls
   async function tickAudit() {
     try {
       const text = await (await fetch("/api/audit", { cache: "no-store" })).text();
@@ -214,28 +216,57 @@
     const box = document.getElementById("audit");
     const recs = data.records || [];
     if (!recs.length) { box.replaceChildren(el("div", "empty", "No audit log yet. Run the Sandcastle loop and each agent run will be recorded here.")); return; }
+    auditData = data;
     const byId = new Map(recs.filter((r) => r.recordId).map((r) => [r.recordId, r]));
-    box.replaceChildren(...recs.map((r) => {
-      const failed = r.outcome === "failed";
-      const d = el("div", "arec" + (failed ? " failed" : "") + (r.escalatesFrom ? " escalated" : ""));
-      const t = el("div", "", "");
-      t.append(el("b", "", r.role ?? "?"));
-      if (r.ticket) {
-        const link = el("a", "", " " + String(r.ticket).split("/").pop()); link.href = "#"; link.title = r.ticket;
-        link.onclick = (ev) => { ev.preventDefault(); openId = r.ticket; showPanel(); };
-        t.append(link);
-      }
-      const bits = [r.model ?? "?", (failed ? "✗ " : "") + (r.outcome ?? "?"), r.durationMs != null ? dur(r.durationMs) : "?",
-        r.estimatedCost && r.estimatedCost.usd != null ? "$" + Number(r.estimatedCost.usd).toFixed(2) : "$?",
-        r.tokens ? compact(r.tokens.input) + " in / " + compact(r.tokens.output) + " out" : "? in / ? out"];
-      t.append(el("span", "", " · " + bits.join(" · ")));
-      d.append(t);
-      if (r.escalatesFrom) {
-        const prev = byId.get(r.escalatesFrom);
-        d.append(el("div", "note", "↳ escalation of " + (prev ? prev.agent + " (" + (prev.model ?? "?") + ", " + prev.outcome + ")" : "failed attempt")));
-      }
-      return d;
+    const ts = (x) => { const n = Date.parse(x); return isNaN(n) ? 0 : n; };
+    const sessions = new Map();
+    for (const r of recs) { const k = r.sessionId ?? "?"; if (!sessions.has(k)) sessions.set(k, []); sessions.get(k).push(r); }
+    const list = [...sessions].map(([id, rs]) => {
+      rs.sort((x, y) => ts(x.startedAt) - ts(y.startedAt));
+      return { id, rs, start: Math.min(...rs.map((r) => ts(r.sessionStart ?? r.startedAt))) };
+    }).sort((x, y) => y.start - x.start);
+    box.replaceChildren(...list.map((s, i) => {
+      const first = s.rs[0];
+      const collapsed = s.id in auditToggled ? auditToggled[s.id] : i > 0;
+      const sum = (f) => s.rs.reduce((n, r) => n + (Number(f(r)) || 0), 0);
+      const starts = s.rs.map((r) => ts(r.startedAt)).filter(Boolean), ends = s.rs.map((r) => ts(r.endedAt)).filter(Boolean);
+      const cycles = Math.max(0, ...s.rs.map((r) => Number(r.cycle) || 0));
+      const bits = ["started " + new Date(s.start).toLocaleString()];
+      if (first.baseCommit) bits.push("base " + String(first.baseCommit).slice(0, 7));
+      if (first.variant) bits.push("variant " + first.variant);
+      bits.push(cycles + (cycles === 1 ? " cycle" : " cycles"));
+      bits.push("$" + sum((r) => r.estimatedCost && r.estimatedCost.usd).toFixed(2));
+      bits.push(compact(sum((r) => r.tokens && r.tokens.input)) + " in / " + compact(sum((r) => r.tokens && r.tokens.output)) + " out");
+      if (starts.length && ends.length) bits.push(dur(Math.max(...ends) - Math.min(...starts)));
+      const wrap = el("div", "asess");
+      const head = el("button", "colhead", (collapsed ? "▸ " : "▾ ") + bits.join(" · "));
+      head.onclick = () => { auditToggled[s.id] = !collapsed; renderAudit(auditData); };
+      wrap.append(head);
+      if (collapsed) return wrap;
+      for (const r of s.rs) wrap.append(arecCard(r, byId));
+      return wrap;
     }));
+  }
+  function arecCard(r, byId) {
+    const failed = r.outcome === "failed";
+    const d = el("div", "arec" + (failed ? " failed" : "") + (r.escalatesFrom ? " escalated" : ""));
+    const t = el("div", "", "");
+    t.append(el("b", "", r.role ?? "?"));
+    if (r.ticket) {
+      const link = el("a", "", " " + String(r.ticket).split("/").pop()); link.href = "#"; link.title = r.ticket;
+      link.onclick = (ev) => { ev.preventDefault(); openId = r.ticket; showPanel(); };
+      t.append(link);
+    }
+    const bits = [r.model ?? "?", (failed ? "✗ " : "") + (r.outcome ?? "?"), r.durationMs != null ? dur(r.durationMs) : "?",
+      r.estimatedCost && r.estimatedCost.usd != null ? "$" + Number(r.estimatedCost.usd).toFixed(2) : "$?",
+      r.tokens ? compact(r.tokens.input) + " in / " + compact(r.tokens.output) + " out" : "? in / ? out"];
+    t.append(el("span", "", " · " + bits.join(" · ")));
+    d.append(t);
+    if (r.escalatesFrom) {
+      const prev = byId.get(r.escalatesFrom);
+      d.append(el("div", "note", "↳ escalation of " + (prev ? prev.agent + " (" + (prev.model ?? "?") + ", " + prev.outcome + ")" : "failed attempt")));
+    }
+    return d;
   }
   const TABS = ["board", "sandcastle", "audit"];
   function selectTab(name) {
