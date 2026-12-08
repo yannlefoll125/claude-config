@@ -12,7 +12,7 @@ the width.
 
 **Blocked by:** 01 (walking skeleton).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Every status string from the tracker conventions maps to its column;
       unknown and missing statuses land in Inbox with their raw badge — no
@@ -22,3 +22,7 @@ the width.
 - [ ] Done and Wontfix are collapsed by default and expandable.
 - [ ] Bash-harness tests at the JSON seam cover the full mapping, including
       unknown-status and missing-status tickets and wayfinder tickets.
+
+## Comments
+
+Completed by Sandcastle.
