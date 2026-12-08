@@ -8,7 +8,7 @@ Here are this repo's tickets, each as its repo-relative path followed by its con
 
 </tickets>
 
-A ticket's **id is its path**. Work only tickets whose `Status:` line is `ready-for-agent`; every other status (`ready-for-human`, `done`, `needs-triage`, ...) is out of scope — treat those tickets as context, never as work.
+A ticket's **id is its path**. Work only tickets whose `Status:` line is `ready-for-agent` AND whose `Type:` line is `task`; every other status (`ready-for-human`, `done`, `needs-triage`, ...) and every other or missing type (`research`, `prototype`, `grilling` — wayfinder tickets) is out of scope — treat those tickets as context, never as work.
 
 # TASK
 
