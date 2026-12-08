@@ -8,7 +8,9 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 - The spec is `.scratch/<feature-slug>/spec.md`
 - Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` — never a single combined tickets file
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
+- A finished implementation ticket is closed by setting its `Status:` to `done` (`resolved` stays reserved for answered wayfinder questions)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
+- `Blocked by:` lines reference ticket numbers within the same `issues/` directory
 
 ## Sub-efforts
 
@@ -22,6 +24,18 @@ A big effort addressed incrementally (e.g. a large Jira story used as an umbrell
 ## When a skill says "publish to the issue tracker"
 
 Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed). When working a sub-effort, the sub-effort directory is the target.
+
+Implementation tickets are published at `Status: ready-for-human` — this is this repo's "unless instructed otherwise" for `/to-tickets`' triage label. `ready-for-agent` is not a publishing status here; it means *released to the AFK loop*, and only `/to-sandcastle` sets it.
+
+## The AFK loop (Sandcastle)
+
+`npm run sandcastle` works tickets whose `Status:` is `ready-for-agent`, and nothing else. The flow around it:
+
+1. `/to-tickets` publishes at `ready-for-human`.
+2. The user reviews, then `/to-sandcastle <effort>` releases tickets to `ready-for-agent`.
+3. The Sandcastle merge phase closes each merged ticket: `Status: done` plus a closing comment.
+
+For automation, a ticket's **id is its repo-relative path** (e.g. `.scratch/<feature>/issues/03-<slug>.md`) — numbers alone are only unique per effort. Its work branch is `sandcastle/` + the path segments between `.scratch/` and `/issues/` joined with `-`, plus the ticket number: `.scratch/review-fix/issues/02-dogfood.md` → `sandcastle/review-fix-02`.
 
 ## When a skill says "fetch the relevant ticket"
 

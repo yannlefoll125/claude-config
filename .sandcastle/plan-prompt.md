@@ -1,37 +1,37 @@
-# ISSUES
+# TICKETS
 
-Here are the open issues in the repo:
+Here are this repo's tickets, each as its repo-relative path followed by its content (tracker conventions: `docs/agents/issue-tracker.md`):
 
-<issues-json>
+<tickets>
 
-!`gh issue list --state open --limit 100 --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'`
+!`find .scratch -path '*/issues/*.md' -print -exec cat '{}' \;`
 
-</issues-json>
+</tickets>
 
-The list above has already been filtered to issues ready for work.
+A ticket's **id is its path**. Work only tickets whose `Status:` line is `ready-for-agent`; every other status (`ready-for-human`, `done`, `needs-triage`, ...) is out of scope — treat those tickets as context, never as work.
 
 # TASK
 
-Analyze the open issues and build a dependency graph. For each issue, determine whether it **blocks** or **is blocked by** any other open issue.
-
-An issue B is **blocked by** issue A if:
+Analyze the in-scope tickets and build a dependency graph. An explicit `Blocked by:` line is authoritative — its numbers name tickets in the same `issues/` directory. Add inferred edges on top: a ticket B is **blocked by** ticket A if:
 
 - B requires code or infrastructure that A introduces
 - B and A modify overlapping files or modules, making concurrent work likely to produce merge conflicts
 - B's requirements depend on a decision or API shape that A will establish
 
-An issue is **unblocked** if it has zero blocking dependencies on other open issues.
+A blocker that is out of scope (e.g. still `ready-for-human`) still blocks: its dependent is not workable yet.
 
-For each unblocked issue, assign a branch name using the exact format `sandcastle/issue-{id}` (no slug or other suffix). This must be deterministic so that re-planning the same issue always produces the same branch name and accumulated progress is preserved.
+A ticket is **unblocked** if it has zero blocking dependencies on other non-`done` tickets.
+
+For each unblocked ticket, derive the branch name from its path: `sandcastle/` + the directory segments between `.scratch/` and `/issues/` joined with `-`, plus `-` and the ticket's number. Example: `.scratch/review-fix/issues/02-dogfood-acceptance.md` → `sandcastle/review-fix-02`. This must be deterministic so that re-planning the same ticket always produces the same branch name and accumulated progress is preserved.
 
 # OUTPUT
 
 Output your plan as a JSON object wrapped in `<plan>` tags:
 
 <plan>
-{"issues": [{"id": "42", "title": "Fix auth bug", "branch": "sandcastle/issue-42"}]}
+{"issues": [{"id": ".scratch/review-fix/issues/02-dogfood-acceptance.md", "title": "Dogfood acceptance", "branch": "sandcastle/review-fix-02"}]}
 </plan>
 
-Include only unblocked issues. If every issue is blocked, include the single highest-priority candidate (the one with the fewest or weakest dependencies).
+Include only unblocked tickets. If every in-scope ticket is blocked, include the single highest-priority candidate (the one with the fewest or weakest dependencies).
 
-Always emit the `<plan>` tags, even when there is nothing to do. If there are no issues to work on at all, output `<plan>{"issues": []}</plan>` so the run can exit cleanly.
+Always emit the `<plan>` tags, even when there is nothing to do. If there are no tickets to work on at all, output `<plan>{"issues": []}</plan>` so the run can exit cleanly.

@@ -13,9 +13,12 @@ After all branches are merged, make a single commit summarizing the merge.
 
 # CLOSE ISSUES
 
-For each branch that was merged, close its issue using the following command:
+For each branch that was merged, close its ticket. Each issue below is listed as `<path>: <title>`; the path is the ticket file. In that file:
 
-`gh issue close <ID> --comment "Completed by Sandcastle"`
+1. Set the `Status:` line to `done` (keep the line's existing markdown formatting)
+2. Append `Completed by Sandcastle.` under the `## Comments` heading (add the heading if missing)
+
+Commit the ticket updates once all merged tickets are closed.
 
 Here are all the issues:
 

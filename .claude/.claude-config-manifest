@@ -1,4 +1,4 @@
-# claude-config 52aa57d6fd9f
+# claude-config 54e6d4f15d77
 output-styles/eli5.md
 scripts/apply
 scripts/blocks/claude-config.md
@@ -16,3 +16,4 @@ skills/one-by-one/SKILL.md
 skills/review-fix/SKILL.md
 skills/self-handoff/SKILL.md
 skills/setup-claude-config/SKILL.md
+skills/to-sandcastle/SKILL.md

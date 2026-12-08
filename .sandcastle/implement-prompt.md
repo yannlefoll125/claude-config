@@ -2,7 +2,7 @@
 
 Fix issue {{TASK_ID}}: {{ISSUE_TITLE}}
 
-Pull in the issue using `gh issue view <ID>`. If it has a parent PRD, pull that in too.
+The ticket is the file at `{{TASK_ID}}` (a repo-relative path). Read it; if a `spec.md` sits beside its `issues/` directory, read that too.
 
 Only work on the issue specified.
 
@@ -47,9 +47,9 @@ Keep it concise.
 
 # THE ISSUE
 
-If the task is not complete, leave a comment on the issue with what was done.
+If the task is not complete, append what was done and what remains under the ticket file's `## Comments` heading and commit that on this branch.
 
-Do not close the issue - this will be done later.
+Leave the ticket's `Status:` line unchanged — closing happens later, after merge.
 
 Once complete, output <promise>COMPLETE</promise>.
 
