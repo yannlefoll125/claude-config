@@ -21,6 +21,7 @@ const COLUMNS: Record<string, string> = {
   done: "done", resolved: "done", wontfix: "wontfix",
 };
 // needs-triage, needs-info, missing and unknown statuses all land in inbox.
+const COLUMN_ORDER = ["inbox", "ready-for-human", "ready-for-agent", "done", "wontfix"];
 const columnOf = (status: string | null) => (status && COLUMNS[status]) || "inbox";
 
 function readCard(file: string) {
@@ -56,7 +57,7 @@ function readLane(dir: string, name: string, parent: string | null) {
   const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
   const label = parent ? `${parent} / ${basename(dir)}` : name;
   const counts: Record<string, number> = {};
-  for (const c of ["inbox", "ready-for-human", "ready-for-agent", "done", "wontfix"]) counts[c] = 0;
+  for (const col of COLUMN_ORDER) counts[col] = 0;
   for (const c of out) counts[c.column]++;
   const allDone = out.length > 0 && out.every((c) => c.column === "done" || c.column === "wontfix");
   const spec = ref ? relative(idBase, join(dir, ref)) : null;
