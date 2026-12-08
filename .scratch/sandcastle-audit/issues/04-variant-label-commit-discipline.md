@@ -15,7 +15,7 @@ Spec: `.scratch/sandcastle-audit/spec.md`.
 
 **Blocked by:** 01 (Audit log walking skeleton).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A session launched with the variant env var records the label verbatim
       in every record; without it the field is absent.
@@ -26,3 +26,7 @@ Spec: `.scratch/sandcastle-audit/spec.md`.
 - [ ] Seam test covers label pass-through and absence; the guard carve-out
       is tested at the highest seam its helper allows (real scratch git repo
       acceptable for this one).
+
+## Comments
+
+Completed by Sandcastle.
