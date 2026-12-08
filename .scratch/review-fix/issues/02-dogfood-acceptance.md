@@ -7,17 +7,18 @@ the user answering, so this cannot run AFK.
 
 **Blocked by:** 01 (Author the review-fix skill)
 
-**Status:** ready-for-human
+**Status:** done
 
-- [ ] A real review's findings were worked through `/review-fix` in this repo
-- [ ] The auto/walk split matched the rubric, with borderline findings walked
-- [ ] Each auto-fixed finding's evidence was re-verified first; a gone defect
+- [x] A real review's findings were worked through `/review-fix` in this repo
+- [x] The auto/walk split matched the rubric, with borderline findings walked
+- [x] Each auto-fixed finding's evidence was re-verified first; a gone defect
       (if any) was reported obsolete, not fixed
-- [ ] Project checks ran after the auto pass and the result was reported
-- [ ] The walk ran through `one-by-one` with the spec's decision mapping
+- [x] Project checks ran after the auto pass and the result was reported
+- [x] The walk ran through `one-by-one` with the spec's decision mapping
 - [ ] A deferred ("not now") finding produced a ticket in the feature's
-      issue-tracker directory
-- [ ] Nothing was committed by the skill itself
+      issue-tracker directory — waived at close: the 2026-12-03 run deferred
+      nothing, so this path was never exercised
+- [x] Nothing was committed by the skill itself
 
 ## Comments
 
@@ -42,3 +43,7 @@ checks after the pass: `tests/run` 101 passed, 0 failed. Walk decisions:
 No finding was deferred, so the "deferred finding produced a ticket" box has
 no evidence from this run. The skill committed nothing; the intro-hook fix is
 uncommitted in the working tree.
+
+2026-12-08 — Closed by the user, accepting the 2026-12-03 run as acceptance
+evidence. The deferral criterion is waived, not met: no run has exercised the
+"not now" → ticket path yet.

@@ -33,7 +33,7 @@ the source.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] `skills/review-fix/SKILL.md` exists with `disable-model-invocation: true`
       and an argument-hint for the optional findings source
