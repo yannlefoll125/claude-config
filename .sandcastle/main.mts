@@ -117,10 +117,12 @@ const isAheadOfHead = async (branch: string): Promise<boolean> => {
 // Raise this if your backlog is large; lower it for a quick smoke-test run.
 const MAX_ITERATIONS = 10;
 
-// Model split: deep for the roles that steer the run (planning, writing the
-// code), fast for bounded single-pass roles (review, merge).
-const DEEP_MODEL = "claude-opus-5-5";
+// Model tiers: PLAN_MODEL steers the run; FAST_MODEL handles the bounded
+// roles (review, merge) and every first implementation attempt;
+// ESCALATION_MODEL retries a ticket whose fast attempt produced nothing.
+const PLAN_MODEL = "claude-fable-5";
 const FAST_MODEL = "claude-sonnet-5-5";
+const ESCALATION_MODEL = "claude-opus-5-5";
 
 // Install hooks only for worktree phases (execute + review). Planner and
 // merger bind-mount the real checkout (no branch), so an install
@@ -160,7 +162,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // One iteration is enough: the planner just needs to read and reason,
     // not write code. (Structured output requires maxIterations: 1.)
     maxIterations: 1,
-    agent: sandcastle.claudeCode(DEEP_MODEL),
+    agent: sandcastle.claudeCode(PLAN_MODEL),
     promptFile: "./.sandcastle/plan-prompt.md",
     // Extract and validate the <plan> JSON into a typed object. Throws
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
@@ -204,18 +206,37 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       });
 
       try {
-        // Run the implementer
-        const implement = await sandbox.run({
-          name: "implementer",
-          maxIterations: 100,
-          agent: sandcastle.claudeCode(DEEP_MODEL),
-          promptFile: "./.sandcastle/implement-prompt.md",
-          promptArgs: {
-            TASK_ID: issue.id,
-            ISSUE_TITLE: issue.title,
-            BRANCH: issue.branch,
-          },
-        });
+        const runImplementer = (name: string, model: string) =>
+          sandbox.run({
+            name,
+            maxIterations: 100,
+            agent: sandcastle.claudeCode(model),
+            promptFile: "./.sandcastle/implement-prompt.md",
+            promptArgs: {
+              TASK_ID: issue.id,
+              ISSUE_TITLE: issue.title,
+              BRANCH: issue.branch,
+            },
+          });
+
+        // Fast attempt first. Escalate when it throws or commits nothing —
+        // unless the branch is already ahead from an earlier cycle, where a
+        // run with no new commits is normal and review/merge handle it.
+        let implement = await runImplementer("implementer", FAST_MODEL).catch(
+          () => undefined,
+        );
+        if (
+          (implement === undefined || implement.commits.length === 0) &&
+          !(await isAheadOfHead(issue.branch))
+        ) {
+          console.log(
+            `  ${issue.id}: fast attempt produced nothing — escalating to ${ESCALATION_MODEL}`,
+          );
+          implement = await runImplementer(
+            "implementer-escalated",
+            ESCALATION_MODEL,
+          );
+        }
 
         // Review whenever the branch has work the current branch lacks, not
         // only when this run committed. An earlier cycle may have committed
@@ -236,7 +257,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           // Each sandbox.run() only returns commits from its own run.
           return {
             ...review,
-            commits: [...implement.commits, ...review.commits],
+            commits: [...(implement?.commits ?? []), ...review.commits],
           };
         }
 
