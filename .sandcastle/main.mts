@@ -120,7 +120,7 @@ const isAheadOfHead = async (branch: string): Promise<boolean> => {
 
 // Maximum number of plan→execute→merge cycles before stopping.
 // Raise this if your backlog is large; lower it for a quick smoke-test run.
-const MAX_ITERATIONS = 10;
+const MAX_ITERATIONS = 100;
 
 // Model tiers: PLAN_MODEL steers the run; FAST_MODEL handles the bounded
 // roles (review, merge) and every first implementation attempt;
