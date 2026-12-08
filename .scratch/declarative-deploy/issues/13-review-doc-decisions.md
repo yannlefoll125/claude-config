@@ -14,4 +14,10 @@
 
 **Blocked by:** None.
 
-**Status:** ready-for-human
+**Status:** wontfix
+
+## Comments
+
+2026-12-08 — Wontfixed by the user: the feature is over a month old, has been
+in real use since, and no issues surfaced — the review follow-ups are not
+worth the churn.
