@@ -4,10 +4,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A card whose id matches a running Sandcastle agent's ticket shows the pulsing glyph while the agent runs, and loses it when the agent finishes or fails
 - [ ] A card with status `claimed` shows the static glyph
 - [ ] Both signals at once render as the pulsing (live) state
 - [ ] Cards stay in their existing columns; no new column or status value is introduced
 - [ ] The board renders normally when the Sandcastle status feed is absent (no session yet)
+
+## Comments
+
+Completed by Sandcastle.
