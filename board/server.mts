@@ -1,6 +1,6 @@
 // Read-only issue board: scans a tracker root and serves the board as JSON
 // plus one static page. No mutating endpoint exists (non-GET/HEAD → 405).
-// Usage: tsx board/server.mts [trackerRoot]   env: BOARD_ROOT, PORT (0 = ephemeral)
+// Usage: tsx board/server.mts [trackerRoot]   env: BOARD_ROOT, PORT, SANDCASTLE_STATUS, SANDCASTLE_AUDIT (0 = ephemeral)
 import { createServer } from "node:http";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join, relative, resolve, dirname, basename } from "node:path";
@@ -13,6 +13,8 @@ const root = resolve(process.argv[2] ?? process.env.BOARD_ROOT ?? join(repoRoot,
 const idBase = dirname(root);
 // Sandcastle status file written by .sandcastle/recorder.mts.
 const statusFile = resolve(process.env.SANDCASTLE_STATUS ?? join(repoRoot, ".sandcastle", "status.json"));
+// Audit log written by .sandcastle/audit.mts (JSONL, one record per agent run).
+const auditFile = resolve(process.env.SANDCASTLE_AUDIT ?? join(repoRoot, ".sandcastle", "audit.jsonl"));
 const port = Number(process.env.PORT ?? 4173);
 
 const dirs = (p: string) =>
@@ -97,6 +99,18 @@ function readStatus() {
   }
 }
 
+// Records verbatim in file order; unparseable lines are skipped silently.
+function readAudit() {
+  let text = "";
+  try { text = readFileSync(auditFile, "utf8"); } catch { return { records: [] }; }
+  const records = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try { records.push(JSON.parse(line)); } catch { /* skip malformed line */ }
+  }
+  return { records };
+}
+
 const server = createServer((req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405, { Allow: "GET, HEAD" }).end();
@@ -109,6 +123,9 @@ const server = createServer((req, res) => {
   } else if (path === "/api/sandcastle") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(readStatus()));
+  } else if (path === "/api/audit") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(readAudit()));
   } else if (path === "/") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(readFileSync(join(here, "index.html")));

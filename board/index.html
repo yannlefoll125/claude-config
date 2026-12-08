@@ -26,6 +26,12 @@
   #sandcastle .empty { color: #555; border: 1px dashed #bbb; border-radius: 6px; padding: 2rem; text-align: center; max-width: 30rem; }
   #sandcastle .sess { font-weight: 600; }
   #sandcastle .record { color: #555; font-weight: 400; }
+  #audit .empty { color: #555; border: 1px dashed #bbb; border-radius: 6px; padding: 2rem; text-align: center; max-width: 30rem; }
+  #audit .arec { border: 1px solid #ddd; border-radius: 4px; padding: .3rem .6rem; margin-bottom: .3rem; }
+  #audit .arec.failed { border-color: #c33; background: #fdecec; }
+  #audit .arec.escalated { background: #fff4e0; }
+  #audit .arec.failed.escalated { background: #fdecec; }
+  #audit .note { color: #555; }
   #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(40rem, 90vw); background: #fff; border-left: 1px solid #aaa; box-shadow: -4px 0 12px #0003; padding: 1rem; overflow: auto; display: none; }
   #panel.open { display: block; }
   #panel .path { font-family: monospace; background: #f0f0f0; padding: .1rem .3rem; border-radius: 3px; word-break: break-all; }
@@ -36,9 +42,11 @@
 <div class="tabs">
   <button id="tab-board" class="active">Board</button>
   <button id="tab-sandcastle">Sandcastle</button>
+  <button id="tab-audit">Audit Records</button>
 </div>
 <div id="board"></div>
 <div id="sandcastle" hidden></div>
+<div id="audit" hidden></div>
 <aside id="panel"></aside>
 <script>
   let last = "";
@@ -189,15 +197,54 @@
     if (!live) banner.append(el("span", "record", " — no agents running; record of the most recent session"));
     box.replaceChildren(banner, table);
   }
-  function selectTab(name) {
-    const sc = name === "sandcastle";
-    document.getElementById("board").hidden = sc;
-    document.getElementById("sandcastle").hidden = !sc;
-    document.getElementById("tab-board").classList.toggle("active", !sc);
-    document.getElementById("tab-sandcastle").classList.toggle("active", sc);
+  let lastAudit = "";
+  async function tickAudit() {
+    try {
+      const text = await (await fetch("/api/audit", { cache: "no-store" })).text();
+      if (text !== lastAudit) { lastAudit = text; renderAudit(JSON.parse(text)); }
+    } catch (e) { /* server down; retry */ }
   }
-  document.getElementById("tab-board").onclick = () => selectTab("board");
-  document.getElementById("tab-sandcastle").onclick = () => selectTab("sandcastle");
-  tick(); tickSc(); setInterval(tick, 3000); setInterval(tickSc, 3000);
+  function compact(n) {
+    if (n == null) return "?";
+    if (n >= 1e6) return +(n / 1e6).toFixed(1) + "M";
+    if (n >= 1e3) return +(n / 1e3).toFixed(1) + "k";
+    return String(n);
+  }
+  function renderAudit(data) {
+    const box = document.getElementById("audit");
+    const recs = data.records || [];
+    if (!recs.length) { box.replaceChildren(el("div", "empty", "No audit log yet. Run the Sandcastle loop and each agent run will be recorded here.")); return; }
+    const byId = new Map(recs.filter((r) => r.recordId).map((r) => [r.recordId, r]));
+    box.replaceChildren(...recs.map((r) => {
+      const failed = r.outcome === "failed";
+      const d = el("div", "arec" + (failed ? " failed" : "") + (r.escalatesFrom ? " escalated" : ""));
+      const t = el("div", "", "");
+      t.append(el("b", "", r.role ?? "?"));
+      if (r.ticket) {
+        const link = el("a", "", " " + String(r.ticket).split("/").pop()); link.href = "#"; link.title = r.ticket;
+        link.onclick = (ev) => { ev.preventDefault(); openId = r.ticket; showPanel(); };
+        t.append(link);
+      }
+      const bits = [r.model ?? "?", (failed ? "✗ " : "") + (r.outcome ?? "?"), r.durationMs != null ? dur(r.durationMs) : "?",
+        r.estimatedCost && r.estimatedCost.usd != null ? "$" + Number(r.estimatedCost.usd).toFixed(2) : "$?",
+        r.tokens ? compact(r.tokens.input) + " in / " + compact(r.tokens.output) + " out" : "? in / ? out"];
+      t.append(el("span", "", " · " + bits.join(" · ")));
+      d.append(t);
+      if (r.escalatesFrom) {
+        const prev = byId.get(r.escalatesFrom);
+        d.append(el("div", "note", "↳ escalation of " + (prev ? prev.agent + " (" + (prev.model ?? "?") + ", " + prev.outcome + ")" : "failed attempt")));
+      }
+      return d;
+    }));
+  }
+  const TABS = ["board", "sandcastle", "audit"];
+  function selectTab(name) {
+    for (const t of TABS) {
+      document.getElementById(t).hidden = t !== name;
+      document.getElementById("tab-" + t).classList.toggle("active", t === name);
+    }
+  }
+  for (const t of TABS) document.getElementById("tab-" + t).onclick = () => selectTab(t);
+  tick(); tickSc(); tickAudit(); setInterval(tick, 3000); setInterval(tickSc, 3000); setInterval(tickAudit, 3000);
   setInterval(() => { if (scData) renderSc(scData); }, 1000); // live elapsed + ages
 </script>
