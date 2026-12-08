@@ -57,10 +57,19 @@
 <aside id="panel"></aside>
 <script>
   let last = "";
+  let pageHash = null; // first hash seen; a later different one means the page changed on disk
   async function tick() {
     try {
       const text = await (await fetch("/api/board", { cache: "no-store" })).text();
-      if (text !== last) { last = text; render(JSON.parse(text)); }
+      if (text !== last) {
+        last = text;
+        const data = JSON.parse(text);
+        if (data.pageHash) {
+          if (pageHash === null) pageHash = data.pageHash;
+          else if (data.pageHash !== pageHash) { location.reload(); return; }
+        }
+        render(data);
+      }
     } catch (e) { /* server down; retry */ }
   }
   const COLS = [["inbox", "Inbox"], ["ready-for-human", "Ready for human"], ["ready-for-agent", "Ready for agent"], ["done", "Done"], ["wontfix", "Wontfix"]];

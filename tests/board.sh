@@ -215,3 +215,19 @@ test_board_script_restarts_server_on_code_change() {
   cat "$log" >&2
   fail "server did not pick up the code change (last status $code)"
 }
+
+test_board_poll_carries_page_hash_that_tracks_page_file() {
+  make_fixture
+  cp "$REPO/board/index.html" "$TEST_TMP/page.html"
+  BOARD_PAGE="$TEST_TMP/page.html" start_board "$FIX"
+  local h1 h2 h3
+  hash_of() { curl -fsS "$BOARD_URL/api/board" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).pageHash||"")'; }
+  h1="$(hash_of)"
+  [ -n "$h1" ] || fail "no pageHash in poll"
+  printf '<!-- x -->' >> "$TEST_TMP/page.html"
+  h2="$(hash_of)"
+  [ "$h1" != "$h2" ] || fail "hash unchanged after page edit"
+  printf '# 01: First\n\nStatus: done\n' > "$FIX/alpha/issues/01-first.md"
+  h3="$(hash_of)"
+  assert_eq "$h2" "$h3"
+}

@@ -1,9 +1,10 @@
 // Read-only issue board: scans a tracker root and serves the board as JSON
 // plus one static page. No mutating endpoint exists (non-GET/HEAD → 405).
-// Usage: tsx board/server.mts [trackerRoot]   env: BOARD_ROOT, PORT, SANDCASTLE_STATUS, SANDCASTLE_AUDIT (0 = ephemeral)
+// Usage: tsx board/server.mts [trackerRoot]   env: BOARD_ROOT, PORT, SANDCASTLE_STATUS, SANDCASTLE_AUDIT, BOARD_PAGE (0 = ephemeral)
 import { createServer } from "node:http";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join, relative, resolve, dirname, basename } from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -15,6 +16,9 @@ const idBase = dirname(root);
 const statusFile = resolve(process.env.SANDCASTLE_STATUS ?? join(repoRoot, ".sandcastle", "status.json"));
 // Audit log written by .sandcastle/audit.mts (JSONL, one record per agent run).
 const auditFile = resolve(process.env.SANDCASTLE_AUDIT ?? join(repoRoot, ".sandcastle", "audit.jsonl"));
+// Page file served at "/"; its content hash rides the board poll so open tabs can self-reload.
+const pageFile = resolve(process.env.BOARD_PAGE ?? join(here, "index.html"));
+const pageHash = () => createHash("sha256").update(readFileSync(pageFile)).digest("hex").slice(0, 16);
 const port = Number(process.env.PORT ?? 4173);
 
 const dirs = (p: string) =>
@@ -119,7 +123,7 @@ const server = createServer((req, res) => {
   const path = new URL(req.url ?? "/", "http://x").pathname;
   if (path === "/api/board") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    res.end(JSON.stringify(scan()));
+    res.end(JSON.stringify({ ...scan(), pageHash: pageHash() }));
   } else if (path === "/api/sandcastle") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(readStatus()));
@@ -128,7 +132,7 @@ const server = createServer((req, res) => {
     res.end(JSON.stringify(readAudit()));
   } else if (path === "/") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(readFileSync(join(here, "index.html")));
+    res.end(readFileSync(pageFile));
   } else {
     res.writeHead(404).end();
   }
