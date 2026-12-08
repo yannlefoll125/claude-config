@@ -31,6 +31,8 @@ function readCard(file: string) {
   return { id: relative(idBase, file), title, status, type, column: columnOf(status), body };
 }
 
+const hasIssues = (d: string) => existsSync(join(d, "issues")) && statSync(join(d, "issues")).isDirectory();
+
 function readLane(dir: string, name: string, parent: string | null) {
   const issues = join(dir, "issues");
   const cards = readdirSync(issues, { withFileTypes: true })
@@ -38,7 +40,8 @@ function readLane(dir: string, name: string, parent: string | null) {
     .map((e) => e.name).sort()
     .map((f) => readCard(join(issues, f)));
   const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
-  return { name, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards };
+  const label = parent ? `${parent} / ${basename(dir)}` : name;
+  return { name, label, parent, spec: ref ? relative(idBase, join(dir, ref)) : null, cards };
 }
 
 function scan() {
@@ -46,12 +49,12 @@ function scan() {
   if (!existsSync(root)) return { root, lanes };
   for (const d of dirs(root)) {
     const dir = join(root, d);
-    if (existsSync(join(dir, "issues")) && statSync(join(dir, "issues")).isDirectory())
+    if (hasIssues(dir))
       lanes.push(readLane(dir, d, null));
     for (const s of dirs(dir)) {
       if (s === "issues") continue;
       const sub = join(dir, s);
-      if (existsSync(join(sub, "issues"))) lanes.push(readLane(sub, `${d}/${s}`, d));
+      if (hasIssues(sub)) lanes.push(readLane(sub, `${d}/${s}`, d));
     }
   }
   return { root, lanes };
