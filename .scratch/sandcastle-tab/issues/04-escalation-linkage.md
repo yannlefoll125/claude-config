@@ -12,8 +12,12 @@ marked as an escalation.
 
 **Blocked by:** 01 (walking skeleton), 02 (ticket, model, branch)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Recorder links an escalated entry to its failed predecessor; seam test asserts the chain with correct models on each leg
 - [ ] The tab renders the chain as one visibly-escalated story, both legs' statuses and models readable
 - [ ] A non-escalated run renders exactly as before
+
+## Comments
+
+Completed by Sandcastle.
