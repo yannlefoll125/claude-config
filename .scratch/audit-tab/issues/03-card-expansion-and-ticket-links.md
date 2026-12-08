@@ -19,7 +19,7 @@ refresh.
 **Blocked by:** 02 (session grouping and totals — shares the card markup;
 sequenced to avoid parallel edits to the same rendering code).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Clicking a card toggles an inline detail area; the toggle survives
       the 3-second polls.
@@ -33,3 +33,7 @@ sequenced to avoid parallel edits to the same rendering code).
 - [ ] A record missing optional fields, or carrying an unknown schema
       version, still expands without error, its unknown fields visible in
       the raw JSON.
+
+## Comments
+
+Completed by Sandcastle.
