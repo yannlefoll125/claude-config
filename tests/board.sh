@@ -220,7 +220,7 @@ test_board_script_restarts_server_on_code_change() {
 test_board_poll_carries_page_hash_that_tracks_page_file() {
   make_fixture
   cp "$REPO/kastellan/src/board/index.html" "$TEST_TMP/page.html"
-  BOARD_PAGE="$TEST_TMP/page.html" start_board "$FIX"
+  KASTELLAN_BOARD_PAGE="$TEST_TMP/page.html" start_board "$FIX"
   local h1 h2 h3
   hash_of() { curl -fsS "$BOARD_URL/api/board" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).pageHash||"")'; }
   h1="$(hash_of)"

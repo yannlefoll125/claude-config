@@ -25,16 +25,12 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { execFileSync, execSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
-import {
-  createAudit, type AuditFacts, type AuditIteration,
-  commitAuditLog, guardDirtyTree,
-  createRecorder, type Role, type AgentInfo,
-} from "@ylefoll/kastellan";
+import { commitAuditLog, guardDirtyTree, type RunTag } from "@ylefoll/kastellan";
+import { run, createSandbox, setCycle, markFailed } from "@ylefoll/kastellan/dropin";
 
 // Only a leftover dirty audit log is auto-committed; any other dirt refuses.
 const dirty = guardDirtyTree(".");
@@ -145,59 +141,6 @@ const installHooks = {
 // copy. Safe only with a worktree — never pair this with a head bind-mount.
 const copyToWorktree = ["node_modules"];
 
-// Status recording for the board's Sandcastle tab (best-effort, never throws).
-const recorder = createRecorder(".sandcastle/status.json");
-recorder.startSession();
-// Durable audit log: one JSONL record per agent run, git-tracked (best-effort).
-const audit = createAudit(".sandcastle/audit.jsonl");
-audit.startSession({
-  sessionId: randomUUID(),
-  baseCommit: execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(),
-  // Optional experiment label, read once here (the writer never reads env).
-  variant: process.env.SANDCASTLE_VARIANT || undefined,
-});
-// Lines added+deleted across a run's commits (reviewer findings proxy); 0 if none.
-const linesChangedBy = (shas: string[]): number => {
-  const first = shas[0], last = shas[shas.length - 1];
-  if (!first || !last) return 0;
-  let total = 0;
-  for (const l of execFileSync("git", ["diff", "--numstat", `${first}^`, last], { encoding: "utf8" }).split("\n")) {
-    const [a, d] = l.split("\t");
-    total += (Number(a) || 0) + (Number(d) || 0);
-  }
-  return total;
-};
-// Logging option whose stream-event hook feeds the agent's heartbeat.
-const beat = (id: string, auditId: string) => ({
-  type: "file" as const,
-  path: `.sandcastle/logs/${id.replace(/\W+/g, "-")}.log`,
-  onAgentStreamEvent: (e: { type: string; line?: string }) => {
-    recorder.heartbeat(id);
-    if (e.type === "raw" && e.line) audit.raw(auditId, e.line);
-  },
-});
-// Runs `fn` as a recorded agent: queued -> running -> finished/failed.
-// `assess` turns the result into audit facts (git-derived values, outcome override).
-type RunLike = { iterations?: AuditIteration[]; completionSignal?: string; commits?: { sha: string }[] };
-const tracked = async <T,>(name: string, role: Role, info: AgentInfo & { escalatesFromAudit?: string }, fn: (id: string, auditId: string) => Promise<T>, assess?: (r: T) => Promise<AuditFacts> | AuditFacts): Promise<T> => {
-  const id = recorder.queue(name, role, info);
-  recorder.start(id);
-  const auditId = audit.start(name, role, { ...info, escalatesFrom: info.escalatesFromAudit });
-  try {
-    const result = await fn(id, auditId);
-    recorder.finish(id);
-    let facts: AuditFacts = {};
-    try { facts = (await assess?.(result)) ?? {}; } catch { /* best-effort */ }
-    const r = result as RunLike | undefined;
-    audit.finish(auditId, r?.iterations, { completionSignal: r?.completionSignal, commits: r?.commits?.map((c) => c.sha), ...facts });
-    return result;
-  } catch (e) {
-    recorder.fail(id);
-    audit.fail(auditId);
-    throw e;
-  }
-};
-
 // ---------------------------------------------------------------------------
 // Main loop
 // ---------------------------------------------------------------------------
@@ -205,8 +148,7 @@ const tracked = async <T,>(name: string, role: Role, info: AgentInfo & { escalat
 for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
 
-  recorder.setCycle(iteration, MAX_ITERATIONS);
-  audit.setCycle(iteration);
+  setCycle(iteration, MAX_ITERATIONS);
   deleteStaleSandcastleBranches();
 
   // -------------------------------------------------------------------------
@@ -218,8 +160,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   //
   // It outputs a <plan> JSON block — Output.object parses and validates it.
   // -------------------------------------------------------------------------
-  const plan = await tracked("planner", "planner", { model: PLAN_MODEL }, (id, auditId) => sandcastle.run({
-    logging: beat(id, auditId),
+  const plan = await run({
+    kastellan: { role: "planner", model: PLAN_MODEL },
     sandbox: bwrap(),
     name: "planner",
     // One iteration is enough: the planner just needs to read and reason,
@@ -231,7 +173,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     // StructuredOutputError if the tag is missing, the JSON is malformed, or
     // validation fails — which aborts the loop.
     output: sandcastle.Output.object({ tag: "plan", schema: planSchema }),
-  }));
+  });
 
   const issues = plan.output.issues;
 
@@ -261,7 +203,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
 
   const settled = await Promise.allSettled(
     issues.map(async (issue) => {
-      const sandbox = await sandcastle.createSandbox({
+      const sandbox = await createSandbox({
         branch: issue.branch,
         sandbox: bwrap(),
         hooks: installHooks,
@@ -269,27 +211,29 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       });
 
       try {
-        let fastId = "";
-        let fastAuditId = "";
-        const runImplementer = (name: string, model: string, escalatesFrom?: string) =>
-          tracked(name, "implementer", { model, ticket: issue.id, branch: issue.branch, escalatesFrom, escalatesFromAudit: escalatesFrom ? fastAuditId : undefined }, (id, auditId) => {
-            if (!escalatesFrom) { fastId = id; fastAuditId = auditId; }
-            return sandbox.run({
-              logging: beat(id, auditId),
-              name,
-              maxIterations: 100,
-              agent: sandcastle.claudeCode(model),
-              promptFile: "./.sandcastle/implement-prompt.md",
-              promptArgs: {
-                TASK_ID: issue.id,
-                ISSUE_TITLE: issue.title,
-                BRANCH: issue.branch,
-              },
-            });
-          }, async (r) => ({
-            // The fast leg that produced nothing (and escalates) is a failed record.
-            ...(!escalatesFrom && r.commits.length === 0 && !(await isAheadOfHead(issue.branch)) ? { outcome: "failed" as const } : {}),
-          }));
+        const runImplementer = (name: string, model: string, escalatesFrom?: RunTag) =>
+          sandbox.run({
+            name,
+            maxIterations: 100,
+            agent: sandcastle.claudeCode(model),
+            promptFile: "./.sandcastle/implement-prompt.md",
+            promptArgs: {
+              TASK_ID: issue.id,
+              ISSUE_TITLE: issue.title,
+              BRANCH: issue.branch,
+            },
+            kastellan: {
+              role: "implementer",
+              model,
+              ticket: issue.id,
+              escalatesFrom,
+              // The fast leg that produced nothing (and escalates) is a failed record.
+              assess: async (r) =>
+                !escalatesFrom && r.commits.length === 0 && !(await isAheadOfHead(issue.branch))
+                  ? { outcome: "failed" }
+                  : {},
+            },
+          });
 
         // Fast attempt first. Escalate when it throws or commits nothing —
         // unless the branch is already ahead from an earlier cycle, where a
@@ -304,11 +248,11 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           console.log(
             `  ${issue.id}: fast attempt produced nothing — escalating to ${ESCALATION_MODEL}`,
           );
-          recorder.fail(fastId); // produced nothing: mark the fast leg failed
+          if (implement) markFailed(implement.kastellan); // produced nothing: mark the fast leg red
           implement = await runImplementer(
             "implementer-escalated",
             ESCALATION_MODEL,
-            fastId,
+            implement?.kastellan,
           );
         }
 
@@ -317,19 +261,16 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
         // and then failed before or during its review; the merge phase picks
         // that branch up (see isAheadOfHead), so it must be reviewed here first.
         if (await isAheadOfHead(issue.branch)) {
-          const review = await tracked("reviewer", "reviewer", { model: FAST_MODEL, ticket: issue.id, branch: issue.branch }, (id, auditId) =>
-            sandbox.run({
-              logging: beat(id, auditId),
-              name: "reviewer",
-              maxIterations: 1,
-              agent: sandcastle.claudeCode(FAST_MODEL),
-              promptFile: "./.sandcastle/review-prompt.md",
-              promptArgs: {
-                BRANCH: issue.branch,
-              },
-            }),
-            (r) => ({ linesChanged: linesChangedBy(r.commits.map((c) => c.sha)) }),
-          );
+          const review = await sandbox.run({
+            name: "reviewer",
+            maxIterations: 1,
+            agent: sandcastle.claudeCode(FAST_MODEL),
+            promptFile: "./.sandcastle/review-prompt.md",
+            promptArgs: {
+              BRANCH: issue.branch,
+            },
+            kastellan: { role: "reviewer", model: FAST_MODEL, ticket: issue.id },
+          });
 
           // Merge commits from both runs so the merge phase sees all of them.
           // Each sandbox.run() only returns commits from its own run.
@@ -390,8 +331,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // The {{BRANCHES}} and {{ISSUES}} prompt arguments are lists that the agent
   // uses to know which branches to merge and which issues to close.
   // -------------------------------------------------------------------------
-  await tracked("merger", "merger", { model: FAST_MODEL }, (id, auditId) => sandcastle.run({
-    logging: beat(id, auditId),
+  await run({
+    kastellan: { role: "merger", model: FAST_MODEL },
     sandbox: bwrap(),
     name: "merger",
     maxIterations: 1,
@@ -403,7 +344,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
       // A markdown list of issue IDs and titles, one per line.
       ISSUES: completedIssues.map((i) => `- ${i.id}: ${i.title}`).join("\n"),
     },
-  }));
+  });
 
   console.log("\nBranches merged.");
 }

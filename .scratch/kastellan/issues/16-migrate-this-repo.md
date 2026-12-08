@@ -31,3 +31,22 @@ method (ticket 15) if it has landed, but does not wait for it.
 - [ ] The full bash suite is green; superseded local modules/tests are gone
 - [ ] A short smoke note (what was run, what was observed) lands in this
       ticket's comments on close
+
+## Comments
+
+Migration done on `sandcastle/kastellan-16` (not closed; Status unchanged).
+
+- `.sandcastle/main.mts`: imports `run`/`createSandbox`/`setCycle`/`markFailed` from
+  `@ylefoll/kastellan/dropin`; `tracked()`/`beat()`/recorder/audit/`linesChangedBy` plumbing
+  removed (410 → 353 lines; the rest is the template's own comments and branch/git logic).
+  Judgment bags: planner/implementer/reviewer/merger roles, models, ticket, `escalatesFrom`
+  (a `RunTag` from the fast leg's result), implementer `assess` (fast leg with no commits → failed).
+  Reviewer `linesChanged` is derived by the package.
+- Env names: `BOARD_PAGE` → `KASTELLAN_BOARD_PAGE` (server + test), `SANDCASTLE_VARIANT` →
+  `KASTELLAN_VARIANT` (ported main test, sandcastle-audit docs). Remaining mentions of the old
+  names are the spec/decisions/tickets 07 and 16 that describe the rename itself.
+- `board/` and the in-repo runtime modules were already gone (tickets 09, 13); `npm run board`
+  already runs `kastellan/src/cli.ts board`.
+- Smoke: `tsc --strict` on the new main is clean; `tests/run` 194 passed, 1 failed (pre-existing
+  statusline test, unrelated). A real `npm run sandcastle` run was NOT done (it launches real
+  agents); the drop-in fake-cycle and board tests cover record/audit/escalation/assess.

@@ -2,7 +2,7 @@
 
 **What to build:** Deliberate experiments get a name, and the committed log
 coexists with the dirty-tree guard. An optional environment variable (e.g.
-`SANDCASTLE_VARIANT=opus-reviewer`) is read once by the entrypoint at launch
+`KASTELLAN_VARIANT=opus-reviewer`) is read once by the entrypoint at launch
 and passed to the audit writer as a value; every record of the session
 carries it verbatim, and unlabeled sessions omit the field. The base commit
 stays the authoritative fingerprint. At session end the orchestrator commits

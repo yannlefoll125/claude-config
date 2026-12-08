@@ -29,7 +29,7 @@ of model/orchestration changes is measurable.
    result stream): host-installed, not git-recoverable, changes behavior
    silently.
 7. **Variant label** — optional human-named experiment label per session, set
-   at launch (env var or CLI arg, e.g. `SANDCASTLE_VARIANT=opus-reviewer`),
+   at launch (env var or CLI arg, e.g. `KASTELLAN_VARIANT=opus-reviewer`),
    recorded verbatim in every record of the session. Fingerprint stays
    authoritative; the label is for readable analysis.
 8. **Durations** (added at spec time) — each agent record carries
