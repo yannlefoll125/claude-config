@@ -164,14 +164,17 @@
       const end = a.endedAt ? Date.parse(a.endedAt) : t;
       tr.append(el("td", "", started ? new Date(started).toLocaleTimeString() : ""));
       tr.append(el("td", "", started ? dur(end - started) : ""));
-      tr.append(el("td", "", a.lastActivityAt ? (a.status === "running" ? "updated " + dur(t - Date.parse(a.lastActivityAt)) + " ago" : "last event " + new Date(a.lastActivityAt).toLocaleTimeString()) : ""));
+      let activity = "";
+      if (a.lastActivityAt && a.status === "running") activity = "updated " + dur(t - Date.parse(a.lastActivityAt)) + " ago";
+      else if (a.lastActivityAt) activity = "last event " + new Date(a.lastActivityAt).toLocaleTimeString();
+      tr.append(el("td", "", activity));
       table.append(tr);
     }
     const live = data.agents.some((a) => a.status === "running");
     const s = data.session;
-    const head2 = el("p", "sess", "Session started " + new Date(s.startedAt).toLocaleString() + " · cycle " + s.cycle + (s.maxCycles ? "/" + s.maxCycles : ""));
-    if (!live) head2.append(el("span", "record", " — no agents running; record of the most recent session"));
-    box.replaceChildren(head2, table);
+    const banner = el("p", "sess", "Session started " + new Date(s.startedAt).toLocaleString() + " · cycle " + s.cycle + (s.maxCycles ? "/" + s.maxCycles : ""));
+    if (!live) banner.append(el("span", "record", " — no agents running; record of the most recent session"));
+    box.replaceChildren(banner, table);
   }
   function selectTab(name) {
     const sc = name === "sandcastle";
