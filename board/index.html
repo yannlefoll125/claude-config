@@ -12,6 +12,9 @@
   .colhead { all: unset; cursor: pointer; font-weight: 600; font-size: 12px; display: block; margin-bottom: .3rem; }
   .card { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: .3rem; margin-bottom: .3rem; cursor: pointer; }
   .card.blocked { opacity: .45; }
+  .wip { margin-right: .3rem; color: #d07000; }
+  .wip.live { animation: wip-pulse 1s ease-in-out infinite; }
+  @keyframes wip-pulse { 50% { opacity: .25; } }
   .badge.type { background: #dde8ff; }
   .badge { background: #eee; border-radius: 4px; padding: 0 .4rem; font-size: 12px; margin-left: .4rem; }
   .tabs { margin-bottom: 1rem; }
@@ -119,6 +122,12 @@
         else for (const c of cards) {
           const card = el("div", "card" + (c.blocked ? " blocked" : ""), c.title);
           if (c.blocked) card.title = "Blocked by unfinished tickets";
+          const running = !!scData && scData.agents.some((a) => a.status === "running" && a.ticket === c.id);
+          if (running || c.status === "claimed") {
+            const g = el("span", "wip" + (running ? " live" : ""), "●");
+            g.title = running ? "Agent running" : "Claimed";
+            card.prepend(g);
+          }
           if (c.type) card.append(el("span", "badge type", c.type));
           card.append(el("span", "badge", c.status ?? "(no status)"));
           card.onclick = () => { openId = c.id; showPanel(); };
@@ -141,7 +150,7 @@
   async function tickSc() {
     try {
       const text = await (await fetch("/api/sandcastle", { cache: "no-store" })).text();
-      if (text !== lastSc) { lastSc = text; scData = JSON.parse(text); renderSc(scData); }
+      if (text !== lastSc) { lastSc = text; scData = JSON.parse(text); renderSc(scData); if (current) render(current); }
     } catch (e) { /* server down; retry */ }
   }
   function renderSc(data) {
