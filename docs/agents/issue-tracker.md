@@ -27,9 +27,11 @@ Create a new file under `.scratch/<feature-slug>/` (creating the directory if ne
 
 Implementation tickets are published at `Status: ready-for-human` — this is this repo's "unless instructed otherwise" for `/to-tickets`' triage label. `ready-for-agent` is not a publishing status here; it means *released to the AFK loop*, and only `/to-sandcastle` sets it.
 
+Implementation tickets also carry `Type: task` (added 2026-12-08). Both `/to-sandcastle` and the Sandcastle planner filter on it strictly, so wayfinder tickets (`Type: research`/`prototype`/`grilling`) can share an effort's `issues/` directory with implementation tickets. Tickets published before the `Type:` line existed are never released or planned as-is — add `Type: task` before re-releasing one.
+
 ## The AFK loop (Sandcastle)
 
-`npm run sandcastle` works tickets whose `Status:` is `ready-for-agent`, and nothing else. The flow around it:
+`npm run sandcastle` works tickets whose `Status:` is `ready-for-agent` and whose `Type:` is `task`, and nothing else. The flow around it:
 
 1. `/to-tickets` publishes at `ready-for-human`.
 2. The user reviews, then `/to-sandcastle <effort>` releases tickets to `ready-for-agent`.
