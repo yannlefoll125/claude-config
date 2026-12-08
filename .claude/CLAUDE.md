@@ -36,6 +36,13 @@ Single-context — one `CONTEXT.md` plus `docs/adr/` at the repo root. See `docs
 `/to-sandcastle` flips a ticket to `ready-for-agent` (see
 `docs/agents/issue-tracker.md`).
 
+### Release commit
+
+`/to-sandcastle` in this repo ends with the agent invoking `/commit` itself,
+scoped to the tickets the release flipped — Sandcastle refuses a dirty tree,
+so a release is finished only once committed. A release that flipped nothing
+skips the commit. The report's one remaining next step is `npm run sandcastle`.
+
 <!-- claude-config:begin main-flow-handback e9b647966369 -->
 ### Main-flow handback
 
