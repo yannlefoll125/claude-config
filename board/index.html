@@ -138,13 +138,13 @@
     table.append(head);
     for (const a of data.agents) {
       const tr = el("tr", ""); for (const v of [a.name, a.role, a.status]) tr.append(el("td", "", v));
-      const tt = el("td", "");
+      const ticketCell = el("td", "");
       if (a.ticket) {
-        const l = el("a", "", a.ticket.split("/").pop()); l.href = "#"; l.title = a.ticket;
-        l.onclick = (ev) => { ev.preventDefault(); openId = a.ticket; showPanel(); };
-        tt.append(l);
+        const link = el("a", "", a.ticket.split("/").pop()); link.href = "#"; link.title = a.ticket;
+        link.onclick = (ev) => { ev.preventDefault(); openId = a.ticket; showPanel(); };
+        ticketCell.append(link);
       }
-      tr.append(tt);
+      tr.append(ticketCell);
       for (const v of [a.model, a.branch]) tr.append(el("td", "", v ?? ""));
       table.append(tr);
     }
