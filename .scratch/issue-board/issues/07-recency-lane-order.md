@@ -4,9 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Lane order in the board JSON is: active lanes before all-done lanes, newest activity first within each group
 - [ ] A lane's activity is the max mtime over its ticket files and spec/map file; no git calls are made during a scan
 - [ ] Touching a ticket file reorders the lanes on the next rescan (visible in the browser within one poll cycle)
 - [ ] The board test script covers the new ordering
+
+## Comments
+
+Completed by Sandcastle.

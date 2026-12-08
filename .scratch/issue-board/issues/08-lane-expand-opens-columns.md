@@ -4,9 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Expanding a collapsed lane shows every column in it with cards, including Done and Wontfix
 - [ ] A column manually collapsed inside an expanded lane re-opens when the lane is collapsed and expanded again
 - [ ] Per-column collapse within an expanded lane still works after the change
 - [ ] Other lanes' column states are untouched by one lane's expand
+
+## Comments
+
+Completed by Sandcastle.
