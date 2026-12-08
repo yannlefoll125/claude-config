@@ -93,7 +93,11 @@
       const laneCollapsed = lane.name in laneToggled ? laneToggled[lane.name] : !!lane.allDone;
       const h = el("h2", "");
       const lt = el("button", "colhead", (laneCollapsed ? "▸ " : "▾ ") + (lane.label ?? lane.name));
-      lt.onclick = () => { laneToggled[lane.name] = !laneCollapsed; render(board); };
+      lt.onclick = () => {
+        // Expanding opens every column: drop this lane's per-column state and open all explicitly.
+        if (laneCollapsed) for (const [key] of COLS) toggled[lane.name + "/" + key] = false;
+        laneToggled[lane.name] = !laneCollapsed; render(board);
+      };
       h.append(lt, el("span", "counts", COLS.map(([k, l]) => l + " " + (lane.counts?.[k] ?? 0)).join(" · ")));
       if (lane.spec) {
         const a = el("a", "", lane.spec.split("/").pop()); a.href = "#"; a.title = lane.spec;
