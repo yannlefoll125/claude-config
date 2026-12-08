@@ -194,3 +194,72 @@ test_dropin_import_line_typechecks_strict() {
   run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/kastellan"
   assert_status 0
 }
+
+# --- kastellan init ---
+
+kinit() { (cd "$TEST_TMP/proj" && "$REPO/node_modules/.bin/tsx" "$REPO/kastellan/src/cli.ts" init "$@" </dev/null); }
+
+make_init_project() {
+  mkdir -p "$TEST_TMP/proj"
+  (cd "$TEST_TMP/proj" && git init -q && echo '{"name":"x","type":"module"}' > package.json)
+}
+
+test_init_blank_scaffolds_tracker_config_and_dropin_import() {
+  make_init_project
+  run kinit --template blank
+  assert_status 0
+  S="$TEST_TMP/proj/.sandcastle"
+  assert_eq "{}" "$(tr -d ' \n' < "$S/kastellan.json")"
+  grep -q '@ylefoll/kastellan/dropin' "$S/main.ts" || fail "dropin import missing"
+  grep -q 'from "@ai-hero/sandcastle"' "$S/main.ts" || fail "claudeCode import dropped"
+  [ ! -e "$S/SETUP_ISSUE_TRACKER.md" ] || fail "setup doc left behind"
+  if grep -rq 'SETUP_ISSUE_TRACKER\|exit 1' "$S"/*.md; then fail "upstream sentinel remains"; fi
+}
+
+test_init_writes_only_non_default_config() {
+  make_init_project
+  run kinit --template simple-loop --board-port 5000 --recorder true --audit false
+  assert_status 0
+  assert_eq '{"audit":{"enabled":false},"board":{"port":5000}}' "$(tr -d ' \n' < "$TEST_TMP/proj/.sandcastle/kastellan.json")"
+}
+
+test_init_all_five_templates_scaffold() {
+  local t
+  for t in blank simple-loop sequential-reviewer parallel-planner parallel-planner-with-review; do
+    rm -rf "$TEST_TMP/proj"; make_init_project
+    run kinit --template "$t"
+    assert_status 0
+    grep -q '@ylefoll/kastellan/dropin' "$TEST_TMP/proj/.sandcastle/main.ts" || fail "$t: no dropin import"
+  done
+}
+
+test_init_planner_family_has_bags_and_typechecks() {
+  make_init_project
+  run kinit --template parallel-planner-with-review
+  assert_status 0
+  M="$TEST_TMP/proj/.sandcastle/main.ts"
+  grep -q 'kastellan: { role: "planner" }' "$M" || fail "planner bag missing"
+  grep -q 'kastellan: { role: "implementer", ticket: issue.id }' "$M" || fail "implementer bag missing"
+  cp "$M" "$REPO/tests/kastellan/_init_gen.mts"
+  printf '{"extends":"./tsconfig.json","include":["_init_gen.mts"]}' > "$REPO/tests/kastellan/tsconfig.gen.json"
+  run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/kastellan/tsconfig.gen.json"
+  rm -f "$REPO/tests/kastellan/_init_gen.mts" "$REPO/tests/kastellan/tsconfig.gen.json"
+  assert_status 0
+}
+
+test_init_unsupported_upstream_version_aborts_writing_nothing() {
+  make_init_project
+  mkdir -p "$TEST_TMP/proj/node_modules/@ai-hero/sandcastle"
+  echo '{"name":"@ai-hero/sandcastle","version":"0.18.0","bin":{"sandcastle":"x.js"}}' > "$TEST_TMP/proj/node_modules/@ai-hero/sandcastle/package.json"
+  run kinit --template blank
+  assert_status 1
+  case "$stderr" in *unsupported*0.18.0*) ;; *) fail "no loud message: $stderr" ;; esac
+  [ ! -e "$TEST_TMP/proj/.sandcastle" ] || fail ".sandcastle written"
+}
+
+test_init_unknown_template_aborts() {
+  make_init_project
+  run kinit --template nope
+  assert_status 1
+  [ ! -e "$TEST_TMP/proj/.sandcastle" ] || fail ".sandcastle written"
+}
