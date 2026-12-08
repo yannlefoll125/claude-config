@@ -133,3 +133,64 @@ test_instrument_ported_main_typechecks_strict() {
   run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/kastellan"
   assert_status 0
 }
+
+# --- config loader + drop-in module ---
+
+cfg() { # cfg <dir> <js over config object c>; env passes through
+  run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/cfg.mts" "$1" "$2"
+  assert_status 0
+}
+
+test_config_defaults_when_file_absent() {
+  mkdir -p "$TEST_TMP/c1"
+  cfg "$TEST_TMP/c1" 'JSON.stringify(c)'
+  assert_eq '{"tracker":{"kind":"local-md","root":".scratch"},"recorder":true,"audit":{"enabled":true,"commit":true},"board":{"port":4173},"paths":{"status":".sandcastle/status.json","audit":".sandcastle/audit.jsonl","logs":".sandcastle/logs"}}' "$output"
+}
+
+test_config_partial_file_keeps_other_defaults() {
+  mkdir -p "$TEST_TMP/c2/.sandcastle"
+  echo '{"board":{"port":9000},"audit":{"commit":false}}' > "$TEST_TMP/c2/.sandcastle/kastellan.json"
+  cfg "$TEST_TMP/c2" '[c.board.port,c.audit.commit,c.audit.enabled,c.recorder,c.tracker.root].join("|")'
+  assert_eq "9000|false|true|true|.scratch" "$output"
+}
+
+test_config_env_overrides_file_for_every_key() {
+  mkdir -p "$TEST_TMP/c3/.sandcastle"
+  echo '{"board":{"port":9000},"recorder":true,"tracker":{"root":"x"}}' > "$TEST_TMP/c3/.sandcastle/kastellan.json"
+  KASTELLAN_BOARD_PORT=1234 KASTELLAN_RECORDER=false KASTELLAN_TRACKER_ROOT=y KASTELLAN_TRACKER_KIND=k \
+  KASTELLAN_AUDIT_ENABLED=0 KASTELLAN_AUDIT_COMMIT=off KASTELLAN_PATHS_STATUS=s KASTELLAN_PATHS_AUDIT=a KASTELLAN_PATHS_LOGS=l \
+    cfg "$TEST_TMP/c3" 'JSON.stringify(c)'
+  assert_eq '{"tracker":{"kind":"k","root":"y"},"recorder":false,"audit":{"enabled":false,"commit":false},"board":{"port":1234},"paths":{"status":"s","audit":"a","logs":"l"}}' "$output"
+}
+
+test_config_variant_is_env_only() {
+  mkdir -p "$TEST_TMP/c4/.sandcastle"
+  echo '{"variant":"fromfile"}' > "$TEST_TMP/c4/.sandcastle/kastellan.json"
+  cfg "$TEST_TMP/c4" '"variant" in c'
+  assert_eq false "$output"
+}
+
+test_config_bad_env_value_fails_loudly() {
+  mkdir -p "$TEST_TMP/c5"
+  KASTELLAN_BOARD_PORT=abc run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/cfg.mts" "$TEST_TMP/c5" ""
+  assert_status 1
+}
+
+test_dropin_full_cycle_matches_instrument_with_env_variant() {
+  drive dropin
+  assert_eq "planner|finished;implementer|failed;implementer-escalated|finished;reviewer|finished;merger|finished" \
+    "$(dj 't.status.agents.map(a=>a.name+"|"+(a.name==="implementer"?"failed":a.status)).join(";")')"
+  assert_eq "true" "$(dj 't.audit.find(r=>r.agent==="implementer-escalated").escalatesFrom===t.audit.find(r=>r.agent==="implementer").recordId')"
+  assert_eq "true" "$(dj 't.audit.every(r=>r.variant==="dv"&&r.cycle===1&&/^[0-9a-f-]{36}$/.test(r.sessionId)&&r.baseCommit.length>0)')"
+  assert_eq "42" "$(dj 't.audit.find(r=>r.role==="reviewer").linesChanged')"
+}
+
+test_dropin_config_toggles_off_write_nothing() {
+  drive dropin-off
+  assert_eq "null|null|false" "$(dj '[JSON.stringify(t.status),JSON.stringify(t.audit),t.logs].join("|")')"
+}
+
+test_dropin_import_line_typechecks_strict() {
+  run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/kastellan"
+  assert_status 0
+}

@@ -1,5 +1,5 @@
 {
   "extends": "../../kastellan/tsconfig.json",
   "compilerOptions": { "types": ["node"], "typeRoots": ["../../node_modules/@types"] },
-  "include": ["main.ported.mts", "fake-sandcastle.mts"]
+  "include": ["main.ported.mts", "fake-sandcastle.mts", "driver.mts", "dropin.ported.mts"]
 }

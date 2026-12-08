@@ -5,3 +5,5 @@ export * from "./recorder.mts";
 export * from "./audit.mts";
 export * from "./audit-git.mts";
 export * from "./instrument.mts";
+export * from "./config.mts";
+export { createDropin, type DropinOptions } from "./dropin.mts";
