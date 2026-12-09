@@ -21,10 +21,14 @@ silent.
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Gate unit tests: overlap on a shared doc file triggers; disjoint doc files don't; a failure flag triggers with zero overlap; cold gate skips the phase (asserted via scripted-pipeline test)
 - [ ] Reconciler prompt receives diff scope and failure flags; runs only when gated in
 - [ ] Backstop ticket is written and committed when the Reconciler run fails, and names the failed passes
 - [ ] Scripted-pipeline test: Documenter failure in phase 2 reaches the Reconciler's prompt args in the same cycle
 - [ ] Typecheck-only ported main updated and `tsc --strict` clean
+
+## Comments
+
+Completed by Sandcastle.
