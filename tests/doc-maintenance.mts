@@ -2,7 +2,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { classifyDocRun, scopeWarnings, withRetry } from "../.sandcastle/doc-maintenance.mts";
+import { createFake, type ScriptedRun } from "./kastellan/fake-sandcastle.mts";
+import { classifyDocRun, runDocumenterLeg, scopeWarnings, withRetry } from "../.sandcastle/doc-maintenance.mts";
 
 const [mode, repo = ""] = process.argv.slice(2);
 const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
@@ -43,4 +44,28 @@ if (mode === "classify") {
   });
 } else if (mode === "scope") {
   out(scopeWarnings(["CONTEXT.md", "docs/x/y.md", ".scratch/doc-upkeep/issues/01-a.md", "src/a.ts", "README.md"]));
+}
+
+if (mode === "leg") {
+  git("init", "-q");
+  const leg = async (scripts: ScriptedRun[], retries?: number) => {
+    const fake = createFake(scripts);
+    const sandbox = await fake.createSandbox({ branch: "b" } as never);
+    const warnings: string[] = [];
+    const failed: unknown[] = [];
+    const r = await runDocumenterLeg({
+      ticket: "T", branch: "b", repo, retries, warn: (m) => warnings.push(m),
+      run: () => sandbox.run({ name: "documenter" } as never) as never,
+      markFailed: (x) => failed.push(x),
+    });
+    return { ...r, runs: fake.log.filter((l) => l.startsWith("run:")).length, warnings: warnings.length, failed: failed.length };
+  };
+  const doc = (sha: string): ScriptedRun => ({ name: "documenter", commits: [sha], completionSignal: DONE });
+  out({
+    retrySucceeds: await leg([{ name: "documenter", failWith: "boom" }, doc(commit(["docs/r.md"]).sha)]),
+    exhausts: await leg([{ name: "documenter", failWith: "a" }, { name: "documenter", failWith: "b" }]),
+    noCommit: await leg([{ name: "documenter", commits: [], completionSignal: DONE }]),
+    incomplete: await leg([{ name: "documenter", commits: [] }]),
+    outside: await leg([doc(commit(["src/z.ts"]).sha)]),
+  });
 }

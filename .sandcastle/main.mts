@@ -8,7 +8,8 @@
 //                               createSandbox(). The implementer runs first
 //                               (100 iterations). If the branch is then ahead
 //                               of the current branch, a reviewer runs in the
-//                               same sandbox on the same branch (1 iteration).
+//                               same sandbox on the same branch (1 iteration), then a
+//                               documenter (1 iteration) fixes stale docs.
 //                               All issue pipelines run concurrently via
 //                               Promise.allSettled().
 //   Phase 3 (Merge):            A single agent merges all completed branches
@@ -30,6 +31,7 @@ import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
 import { commitAuditLog, guardDirtyTree, type RunTag } from "@ylefoll/kastellan";
+import { DEFAULT_DOC_RETRIES, runDocumenterLeg, type DocFailureFlag } from "./doc-maintenance.mts";
 import { run, createSandbox, setCycle, markFailed } from "@ylefoll/kastellan/dropin";
 
 // Only a leftover dirty audit log is auto-committed; any other dirt refuses.
@@ -127,6 +129,9 @@ const PLAN_MODEL = "claude-fable-5";
 const FAST_MODEL = "claude-sonnet-5-5";
 const ESCALATION_MODEL = "claude-opus-5-5";
 
+// Extra attempts for a Documenter run that throws (transient sandbox/network).
+const DOC_RETRIES = DEFAULT_DOC_RETRIES;
+
 // Install hooks only for worktree phases (execute + review). Planner and
 // merger bind-mount the real checkout (no branch), so an install
 // there would rewrite the host's node_modules — e.g. Linux native binaries
@@ -201,6 +206,9 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // Promise.allSettled means one failing pipeline doesn't cancel the others.
   // -------------------------------------------------------------------------
 
+  // Doc passes that ended Incomplete or finally Errored this cycle.
+  const docFlags: DocFailureFlag[] = [];
+
   const settled = await Promise.allSettled(
     issues.map(async (issue) => {
       const sandbox = await createSandbox({
@@ -272,11 +280,34 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
             kastellan: { role: "reviewer", model: FAST_MODEL, ticket: issue.id },
           });
 
-          // Merge commits from both runs so the merge phase sees all of them.
+          // Documenter: keeps docs the diff invalidated current, in the same
+          // sandbox. Isolated — it never rejects, so the branch merges anyway.
+          const doc = await runDocumenterLeg({
+            ticket: issue.id,
+            branch: issue.branch,
+            retries: DOC_RETRIES,
+            run: () =>
+              sandbox.run({
+                name: "documenter",
+                maxIterations: 1,
+                agent: sandcastle.claudeCode(FAST_MODEL),
+                promptFile: "./.sandcastle/document-prompt.md",
+                promptArgs: {
+                  TASK_ID: issue.id,
+                  ISSUE_TITLE: issue.title,
+                  BRANCH: issue.branch,
+                },
+                kastellan: { role: "documenter", model: FAST_MODEL, ticket: issue.id },
+              }),
+            markFailed: (r) => markFailed(r.kastellan),
+          });
+          if (doc.flag) docFlags.push(doc.flag);
+
+          // Merge commits from all runs so the merge phase sees all of them.
           // Each sandbox.run() only returns commits from its own run.
           return {
             ...review,
-            commits: [...(implement?.commits ?? []), ...review.commits],
+            commits: [...(implement?.commits ?? []), ...review.commits, ...doc.commits],
           };
         }
 

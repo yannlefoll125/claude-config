@@ -33,8 +33,33 @@ test_doc_scope_check_flags_only_out_of_scope_paths() {
   case "$DM" in *src/a.ts*README.md*) ;; *) fail "wrong warnings: $DM" ;; esac
 }
 
+test_doc_leg_retry_then_success_folds_commits() {
+  mkdir "$TEST_TMP/repo"; dm leg "$TEST_TMP/repo"
+  assert_eq "docs-updated|2|1|none" "$(dm_js '(x=>[x.outcome,x.runs,x.commits.length,x.flag?"flag":"none"].join("|"))(t.retrySucceeds)')"
+}
+
+test_doc_leg_exhausted_retries_resolves_with_errored_flag() {
+  mkdir "$TEST_TMP/repo"; dm leg "$TEST_TMP/repo"
+  assert_eq "errored|2|0|errored|T|b" "$(dm_js '(x=>[x.outcome,x.runs,x.commits.length,x.flag.outcome,x.flag.ticket,x.flag.branch].join("|"))(t.exhausts)')"
+}
+
+test_doc_leg_no_commit_run_is_success() {
+  mkdir "$TEST_TMP/repo"; dm leg "$TEST_TMP/repo"
+  assert_eq "no-doc-impact|none|0" "$(dm_js '(x=>[x.outcome,x.flag?"flag":"none",x.failed].join("|"))(t.noCommit)')"
+}
+
+test_doc_leg_incomplete_marks_failed_and_flags() {
+  mkdir "$TEST_TMP/repo"; dm leg "$TEST_TMP/repo"
+  assert_eq "incomplete|incomplete|1" "$(dm_js '(x=>[x.outcome,x.flag.outcome,x.failed].join("|"))(t.incomplete)')"
+}
+
+test_doc_leg_out_of_scope_commit_warns_but_succeeds() {
+  mkdir "$TEST_TMP/repo"; dm leg "$TEST_TMP/repo"
+  assert_eq "docs-updated|1|none" "$(dm_js '(x=>[x.outcome,x.warnings,x.flag?"flag":"none"].join("|"))(t.outside)')"
+}
+
 test_doc_maintenance_typechecks_strict() {
-  printf '{"extends":"../kastellan/tsconfig.json","compilerOptions":{"types":["node"],"typeRoots":["../node_modules/@types"]},"include":["doc-maintenance.mts","../.sandcastle/doc-maintenance.mts"]}' > "$REPO/tests/_dm_tsconfig.json"
+  printf '{"extends":"../kastellan/tsconfig.json","compilerOptions":{"types":["node"],"typeRoots":["../node_modules/@types"]},"include":["doc-maintenance.mts","kastellan/fake-sandcastle.mts","../.sandcastle/doc-maintenance.mts"]}' > "$REPO/tests/_dm_tsconfig.json"
   run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/_dm_tsconfig.json"
   rm -f "$REPO/tests/_dm_tsconfig.json"
   assert_status 0

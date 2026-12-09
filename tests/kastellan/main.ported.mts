@@ -6,6 +6,7 @@ import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
+import { DEFAULT_DOC_RETRIES, runDocumenterLeg, type DocFailureFlag } from "../../.sandcastle/doc-maintenance.mts";
 import { commitAuditLog, guardDirtyTree, instrument } from "@ylefoll/kastellan";
 
 if (process.env.KASTELLAN_TYPECHECK_ONLY !== "run") {
@@ -91,6 +92,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     break;
   }
 
+  const docFlags: DocFailureFlag[] = [];
+
   const settled = await Promise.allSettled(
     issues.map(async (issue) => {
       const sandbox = await inst.createSandbox({
@@ -137,7 +140,23 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
             promptArgs: { BRANCH: issue.branch },
             kastellan: { role: "reviewer", model: FAST_MODEL }, // linesChanged now derived by the wrapper
           });
-          return { ...review, commits: [...(implement?.commits ?? []), ...review.commits] };
+          const doc = await runDocumenterLeg({
+            ticket: issue.id,
+            branch: issue.branch,
+            retries: DEFAULT_DOC_RETRIES,
+            run: () =>
+              sandbox.run({
+                name: "documenter",
+                maxIterations: 1,
+                agent: sandcastle.claudeCode(FAST_MODEL),
+                promptFile: "./.sandcastle/document-prompt.md",
+                promptArgs: { TASK_ID: issue.id, ISSUE_TITLE: issue.title, BRANCH: issue.branch },
+                kastellan: { role: "documenter", model: FAST_MODEL },
+              }),
+            markFailed: (r) => inst.markFailed(r.kastellan),
+          });
+          if (doc.flag) docFlags.push(doc.flag);
+          return { ...review, commits: [...(implement?.commits ?? []), ...review.commits, ...doc.commits] };
         }
         return implement;
       } finally {

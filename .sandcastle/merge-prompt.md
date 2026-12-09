@@ -8,6 +8,7 @@ For each branch:
 
 1. Run `git merge <branch> --no-edit`
 2. If there are merge conflicts, resolve them intelligently by reading both sides and choosing the correct resolution
+   - On conflicts in doc files (`CONTEXT.md`, `docs/`), keep both sides' claims; a later pass reconciles the prose
 
 After all branches are merged, make a single commit summarizing the merge.
 

@@ -90,3 +90,55 @@ export const withRetry = async <T,>(
     }
   }
 };
+
+/** A doc pass that failed (Incomplete or finally Errored), collected for the cycle. */
+export interface DocFailureFlag {
+  ticket: string;
+  branch: string;
+  outcome: "incomplete" | "errored";
+}
+
+export interface DocLegOptions<R extends DocRunResult> {
+  ticket: string;
+  branch: string;
+  /** Starts one Documenter run in the ticket's sandbox. */
+  run: () => Promise<R>;
+  /** Marks a finished run failed on the board (soft failure: Incomplete). */
+  markFailed: (result: R) => void;
+  repo?: string;
+  retries?: number;
+  warn?: (message: string) => void;
+}
+
+export interface DocLegResult {
+  /** Commits to fold into the pipeline result; empty when the run errored. */
+  commits: { sha: string }[];
+  outcome: DocOutcome;
+  /** Set for Incomplete / final-Errored passes. */
+  flag?: DocFailureFlag;
+}
+
+/**
+ * The Documenter leg, isolated: never throws, so the ticket pipeline and its
+ * merge are unaffected by whatever the doc pass does.
+ */
+export const runDocumenterLeg = async <R extends DocRunResult>(opts: DocLegOptions<R>): Promise<DocLegResult> => {
+  const { ticket, branch, repo = ".", warn = console.warn } = opts;
+  const attempt = await withRetry(opts.run, opts.retries);
+  if (attempt.state === "errored") {
+    warn(`  ${ticket} (${branch}): doc pass errored after ${attempt.attempts} attempt(s): ${String(attempt.error)}`);
+    return { commits: [], outcome: "errored", flag: { ticket, branch, outcome: "errored" } };
+  }
+  const { result } = attempt;
+  try {
+    const { outcome, warnings } = classifyDocRun(repo, result);
+    for (const w of warnings) warn(`  ${ticket} (${branch}): ${w}`);
+    if (outcome !== "incomplete") return { commits: result.commits, outcome };
+    opts.markFailed(result);
+    return { commits: result.commits, outcome, flag: { ticket, branch, outcome: "incomplete" } };
+  } catch (error) {
+    // Classification itself must not reject the pipeline.
+    warn(`  ${ticket} (${branch}): doc pass could not be classified: ${String(error)}`);
+    return { commits: result.commits, outcome: "errored", flag: { ticket, branch, outcome: "errored" } };
+  }
+};
