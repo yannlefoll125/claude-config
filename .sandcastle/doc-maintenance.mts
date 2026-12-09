@@ -61,15 +61,14 @@ export const classifyDocRun = (
   const warnings = scopeWarnings(paths, hitlDir);
   const docsUpdated = paths.some(isDocScope);
   const escalated = all.some((c) => c.status.startsWith("A") && c.path.startsWith(hitlDir));
-  const outcome: DocOutcome =
-    result.completionSignal === undefined
-      ? "incomplete"
-      : escalated
-        ? "escalated"
-        : result.commits.length === 0
-          ? "no-doc-impact"
-          : "docs-updated";
-  return { outcome, docsUpdated, warnings };
+  return { outcome: pickOutcome(result, escalated), docsUpdated, warnings };
+};
+
+const pickOutcome = (result: DocRunResult, escalated: boolean): DocOutcome => {
+  if (result.completionSignal === undefined) return "incomplete";
+  if (escalated) return "escalated";
+  if (result.commits.length === 0) return "no-doc-impact";
+  return "docs-updated";
 };
 
 export type RetryState<T> =
