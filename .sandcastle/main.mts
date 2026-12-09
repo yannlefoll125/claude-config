@@ -8,8 +8,8 @@
 //                               createSandbox(). The implementer runs first
 //                               (100 iterations). If the branch is then ahead
 //                               of the current branch, a reviewer runs in the
-//                               same sandbox on the same branch (1 iteration), then a
-//                               documenter (1 iteration) fixes stale docs.
+//                               same sandbox on the same branch (1 iteration), then
+//                               a documenter (1 iteration) fixes stale docs.
 //                               All issue pipelines run concurrently via
 //                               Promise.allSettled().
 //   Phase 3 (Merge):            A single agent merges all completed branches
@@ -128,9 +128,6 @@ const MAX_ITERATIONS = 100;
 const PLAN_MODEL = "claude-fable-5";
 const FAST_MODEL = "claude-sonnet-5-5";
 const ESCALATION_MODEL = "claude-opus-5-5";
-
-// Extra attempts for a Documenter run that throws (transient sandbox/network).
-const DOC_RETRIES = DEFAULT_DOC_RETRIES;
 
 // Install hooks only for worktree phases (execute + review). Planner and
 // merger bind-mount the real checkout (no branch), so an install
@@ -285,7 +282,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           const doc = await runDocumenterLeg({
             ticket: issue.id,
             branch: issue.branch,
-            retries: DOC_RETRIES,
+            retries: DEFAULT_DOC_RETRIES,
             run: () =>
               sandbox.run({
                 name: "documenter",

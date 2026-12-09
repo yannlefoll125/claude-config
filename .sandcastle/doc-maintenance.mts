@@ -124,10 +124,11 @@ export interface DocLegResult {
  */
 export const runDocumenterLeg = async <R extends DocRunResult>(opts: DocLegOptions<R>): Promise<DocLegResult> => {
   const { ticket, branch, repo = ".", warn = console.warn } = opts;
+  const erroredFlag: DocFailureFlag = { ticket, branch, outcome: "errored" };
   const attempt = await withRetry(opts.run, opts.retries);
   if (attempt.state === "errored") {
     warn(`  ${ticket} (${branch}): doc pass errored after ${attempt.attempts} attempt(s): ${String(attempt.error)}`);
-    return { commits: [], outcome: "errored", flag: { ticket, branch, outcome: "errored" } };
+    return { commits: [], outcome: "errored", flag: erroredFlag };
   }
   const { result } = attempt;
   try {
@@ -139,6 +140,6 @@ export const runDocumenterLeg = async <R extends DocRunResult>(opts: DocLegOptio
   } catch (error) {
     // Classification itself must not reject the pipeline.
     warn(`  ${ticket} (${branch}): doc pass could not be classified: ${String(error)}`);
-    return { commits: result.commits, outcome: "errored", flag: { ticket, branch, outcome: "errored" } };
+    return { commits: result.commits, outcome: "errored", flag: erroredFlag };
   }
 };
