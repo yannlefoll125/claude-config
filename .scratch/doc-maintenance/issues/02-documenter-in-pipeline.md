@@ -23,10 +23,14 @@ sides' claims for later reconciliation.
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Scripted-pipeline tests (fake sandcastle module): Documenter throws then retry succeeds; retries exhaust and the branch still merges with the pass marked failed; a no-commit run is recorded as success
 - [ ] Documenter runs only inside the ahead-of-HEAD gate, after the reviewer, in the same sandbox
 - [ ] Documenter commits appear in the pipeline result passed to the merge phase
 - [ ] Failure flags (Incomplete/final-Errored, with ticket and branch) are collected for the cycle
 - [ ] Typecheck-only ported main updated and `tsc --strict` clean
+
+## Comments
+
+Completed by Sandcastle.
