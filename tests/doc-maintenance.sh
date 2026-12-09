@@ -58,6 +58,25 @@ test_doc_leg_out_of_scope_commit_warns_but_succeeds() {
   assert_eq "docs-updated|1|none" "$(dm_js '(x=>[x.outcome,x.warnings,x.flag?"flag":"none"].join("|"))(t.outside)')"
 }
 
+test_reconcile_gate_triggers_on_doc_overlap_or_failure_flag() {
+  mkdir "$TEST_TMP/repo"; dm reconcile "$TEST_TMP/repo"
+  assert_eq "true:docs/shared.md|false:|false:|true:" \
+    "$(dm_js '["overlap","disjoint","codeOnlyOverlap","flagOnly"].map(k=>t.gates[k].run+":"+t.gates[k].overlap.join(",")).join("|")')"
+}
+
+test_reconcile_leg_runs_only_when_gated_in_and_gets_flags() {
+  mkdir "$TEST_TMP/repo"; dm reconcile "$TEST_TMP/repo"
+  assert_eq "true:1|false:0" "$(dm_js 't.hot.ran+":"+t.hot.runs+"|"+t.cold.ran+":"+t.cold.runs')"
+  assert_eq "- T1 (bx): incomplete" "$(dm_js 't.args.FAILED_PASSES')"
+}
+
+test_reconcile_failure_writes_and_commits_backstop_naming_failed_passes() {
+  mkdir "$TEST_TMP/repo"; dm reconcile "$TEST_TMP/repo"
+  assert_eq "false|.scratch/doc-upkeep/issues/01-reconciler-failed.md" "$(dm_js 't.failing.ok+"|"+t.failing.backstop')"
+  case "$(dm_js 't.ticket')" in *"T1 (bx): incomplete"*"ready-for-human"*) ;; *) fail "ticket: $DM" ;; esac
+  assert_eq "doc-upkeep: backstop ticket — Reconciler failed" "$(dm_js 't.committed')"
+}
+
 test_doc_maintenance_typechecks_strict() {
   printf '{"extends":"../kastellan/tsconfig.json","compilerOptions":{"types":["node"],"typeRoots":["../node_modules/@types"]},"include":["doc-maintenance.mts","kastellan/fake-sandcastle.mts","../.sandcastle/doc-maintenance.mts"]}' > "$REPO/tests/_dm_tsconfig.json"
   run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/_dm_tsconfig.json"

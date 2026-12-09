@@ -3,6 +3,8 @@
 // commit paths) — never from agent self-reporting.
 
 import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 export type DocOutcome = "no-doc-impact" | "docs-updated" | "escalated" | "incomplete" | "errored";
 
@@ -141,5 +143,117 @@ export const runDocumenterLeg = async <R extends DocRunResult>(opts: DocLegOptio
     // Classification itself must not reject the pipeline.
     warn(`  ${ticket} (${branch}): doc pass could not be classified: ${String(error)}`);
     return { commits: result.commits, outcome: "errored", flag: erroredFlag };
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Reconciler gate, leg, and backstop
+// ---------------------------------------------------------------------------
+
+/** Doc-scope files changed on `branch` since it diverged from `base`. */
+const docFilesChanged = (repo: string, base: string, branch: string): string[] =>
+  execFileSync("git", ["-C", repo, "diff", "--name-only", `${base}...${branch}`], { encoding: "utf8" })
+    .split("\n")
+    .filter((p) => p !== "" && isDocScope(p));
+
+/** Doc-scope files touched by two or more of the merged branches (file-level). */
+export const docOverlap = (repo: string, preMergeHead: string, branches: string[]): string[] => {
+  const seen = new Map<string, number>();
+  for (const branch of branches)
+    for (const f of new Set(docFilesChanged(repo, preMergeHead, branch))) seen.set(f, (seen.get(f) ?? 0) + 1);
+  return [...seen].filter(([, n]) => n >= 2).map(([f]) => f).sort();
+};
+
+export interface ReconcileGate {
+  run: boolean;
+  overlap: string[];
+  flags: DocFailureFlag[];
+}
+
+/** Run the Reconciler on doc-file overlap or any doc-pass failure flag; else skip. */
+export const reconcileGate = (
+  repo: string,
+  preMergeHead: string,
+  branches: string[],
+  flags: DocFailureFlag[],
+): ReconcileGate => {
+  const overlap = docOverlap(repo, preMergeHead, branches);
+  return { run: overlap.length > 0 || flags.length > 0, overlap, flags };
+};
+
+/** Prompt args for the Reconciler: diff scope and failed passes, as markdown. */
+export const reconcilerPromptArgs = (preMergeHead: string, gate: ReconcileGate): Record<string, string> => ({
+  PRE_MERGE_HEAD: preMergeHead,
+  OVERLAP: gate.overlap.length ? gate.overlap.map((f) => `- ${f}`).join("\n") : "(none)",
+  FAILED_PASSES: gate.flags.length
+    ? gate.flags.map((f) => `- ${f.ticket} (${f.branch}): ${f.outcome}`).join("\n")
+    : "(none)",
+});
+
+const git = (repo: string, args: string[]): string => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+
+/**
+ * Deterministic backstop: write one HITL ticket (no agent) naming the failed
+ * passes and the Reconciler failure, and commit it. Returns the ticket path.
+ */
+export const writeBackstopTicket = (
+  repo: string,
+  gate: ReconcileGate,
+  reason: string,
+  hitlDir: string = HITL_DIR,
+): string => {
+  const dir = join(repo, hitlDir);
+  mkdirSync(dir, { recursive: true });
+  const used = readdirSync(dir).map((n) => /^(\d+)-/.exec(n)?.[1]).filter((n): n is string => n !== undefined);
+  const next = String(Math.max(0, ...used.map(Number)) + 1).padStart(2, "0");
+  const rel = `${hitlDir}${next}-reconciler-failed.md`;
+  const passes = gate.flags.length
+    ? gate.flags.map((f) => `- ${f.ticket} (${f.branch}): ${f.outcome}`).join("\n")
+    : "- (none; the run was gated in by doc-file overlap)";
+  const overlap = gate.overlap.length ? gate.overlap.map((f) => `- ${f}`).join("\n") : "- (none)";
+  writeFileSync(
+    join(repo, rel),
+    `# ${next}: Reconciler failed — doc coherence unchecked\n\n` +
+      `**What happened:** the post-merge Reconciler run failed (${reason}), so concurrently ` +
+      `written doc claims from this cycle were not reconciled.\n\n` +
+      `**Failed doc passes:**\n\n${passes}\n\n**Doc files touched by 2+ merged branches:**\n\n${overlap}\n\n` +
+      `**Do:** review these docs by hand for contradictions.\n\n**Type:** task\n\n**Status:** ready-for-human\n`,
+  );
+  git(repo, ["add", "--", rel]);
+  git(repo, ["-c", "user.name=sandcastle", "-c", "user.email=sandcastle@localhost", "commit", "-q", "-m",
+    `doc-upkeep: backstop ticket — Reconciler failed`, "--", rel]);
+  return rel;
+};
+
+export interface ReconcilerLegOptions {
+  gate: ReconcileGate;
+  /** Starts the Reconciler run on the host checkout. */
+  run: () => Promise<unknown>;
+  repo?: string;
+  warn?: (message: string) => void;
+}
+
+export interface ReconcilerLegResult {
+  ran: boolean;
+  ok: boolean;
+  /** Backstop ticket path, set when the run failed. */
+  backstop?: string;
+}
+
+/** The Reconciler leg: skipped when the gate is cold; never throws; backstops failure. */
+export const runReconcilerLeg = async (opts: ReconcilerLegOptions): Promise<ReconcilerLegResult> => {
+  const { gate, repo = ".", warn = console.warn } = opts;
+  if (!gate.run) return { ran: false, ok: true };
+  try {
+    await opts.run();
+    return { ran: true, ok: true };
+  } catch (error) {
+    warn(`  reconciler failed: ${String(error)}`);
+    try {
+      return { ran: true, ok: false, backstop: writeBackstopTicket(repo, gate, String(error)) };
+    } catch (e) {
+      warn(`  backstop ticket could not be written: ${String(e)}`);
+      return { ran: true, ok: false };
+    }
   }
 };

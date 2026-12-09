@@ -1,4 +1,4 @@
-// Parallel Planner with Review — four-phase orchestration loop
+// Parallel Planner with Review — five-phase orchestration loop
 //
 // This template drives a multi-phase workflow:
 //   Phase 1 (Plan):             An opus agent analyzes open issues, builds a
@@ -14,6 +14,10 @@
 //                               Promise.allSettled().
 //   Phase 3 (Merge):            A single agent merges all completed branches
 //                               into the current branch.
+//   Phase 4 (Reconcile):        Only if merged branches touched the same doc
+//                               file or a doc pass failed: a reconciler agent
+//                               makes the docs coherent; if it fails, a
+//                               backstop HITL ticket is written.
 //
 // The outer loop repeats up to MAX_ITERATIONS times so that newly unblocked
 // issues are picked up after each round of merges.
@@ -31,7 +35,7 @@ import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
 import { commitAuditLog, guardDirtyTree, type RunTag } from "@ylefoll/kastellan";
-import { DEFAULT_DOC_RETRIES, runDocumenterLeg, type DocFailureFlag } from "./doc-maintenance.mts";
+import { DEFAULT_DOC_RETRIES, reconcileGate, reconcilerPromptArgs, runDocumenterLeg, runReconcilerLeg, type DocFailureFlag } from "./doc-maintenance.mts";
 import { run, createSandbox, setCycle, markFailed } from "@ylefoll/kastellan/dropin";
 
 // Only a leftover dirty audit log is auto-committed; any other dirt refuses.
@@ -359,6 +363,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // The {{BRANCHES}} and {{ISSUES}} prompt arguments are lists that the agent
   // uses to know which branches to merge and which issues to close.
   // -------------------------------------------------------------------------
+  const preMergeHead = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
   await run({
     kastellan: { role: "merger", model: FAST_MODEL },
     sandbox: bwrap(),
@@ -375,6 +380,24 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   });
 
   console.log("\nBranches merged.");
+
+  // Phase 4: Reconcile — only when merged branches overlapped on a doc file or
+  // a doc pass failed this cycle. A failed run leaves a backstop HITL ticket.
+  const gate = reconcileGate(".", preMergeHead, completedBranches, docFlags);
+  const reconciled = await runReconcilerLeg({
+    gate,
+    run: () =>
+      run({
+        kastellan: { role: "reconciler", model: FAST_MODEL },
+        sandbox: bwrap(),
+        name: "reconciler",
+        maxIterations: 1,
+        agent: sandcastle.claudeCode(FAST_MODEL),
+        promptFile: "./.sandcastle/reconcile-prompt.md",
+        promptArgs: reconcilerPromptArgs(preMergeHead, gate),
+      }),
+  });
+  if (reconciled.backstop) console.log(`  backstop ticket: ${reconciled.backstop}`);
 }
 
 try { commitAuditLog("."); } catch (e) { console.error("audit: commit failed", e instanceof Error ? e.message : e); }

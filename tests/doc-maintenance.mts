@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createFake, type ScriptedRun } from "./kastellan/fake-sandcastle.mts";
-import { classifyDocRun, runDocumenterLeg, scopeWarnings, withRetry } from "../.sandcastle/doc-maintenance.mts";
+import { classifyDocRun, reconcileGate, reconcilerPromptArgs, runReconcilerLeg, runDocumenterLeg, scopeWarnings, withRetry } from "../.sandcastle/doc-maintenance.mts";
 
 const [mode, repo = ""] = process.argv.slice(2);
 const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
@@ -67,5 +67,47 @@ if (mode === "leg") {
     noCommit: await leg([{ name: "documenter", commits: [], completionSignal: DONE }]),
     incomplete: await leg([{ name: "documenter", commits: [] }]),
     outside: await leg([doc(commit(["src/z.ts"]).sha)]),
+  });
+}
+
+if (mode === "reconcile") {
+  git("init", "-q", "-b", "main");
+  commit(["README.md"]);
+  const base = git("rev-parse", "HEAD");
+  const branch = (name: string, files: string[]) => {
+    git("checkout", "-q", "-b", name, base);
+    commit(files);
+  };
+  branch("a", ["docs/shared.md", "docs/only-a.md"]);
+  branch("b", ["docs/shared.md", "src/x.ts"]);
+  branch("c", ["docs/only-c.md", "CONTEXT.md"]);
+  branch("d", ["src/y.ts", "src/shared.ts"]);
+  branch("e", ["src/shared.ts"]);
+  git("checkout", "-q", "main");
+  const flag = { ticket: "T1", branch: "bx", outcome: "incomplete" as const };
+  const gates = {
+    overlap: reconcileGate(repo, base, ["a", "b"], []),
+    disjoint: reconcileGate(repo, base, ["a", "c"], []),
+    codeOnlyOverlap: reconcileGate(repo, base, ["d", "e"], []),
+    flagOnly: reconcileGate(repo, base, ["a", "c"], [flag]),
+  };
+  const leg = async (g: typeof gates.overlap, fail: boolean) => {
+    const fake = createFake(fail ? [{ name: "reconciler", failWith: "boom" }] : [{ name: "reconciler", commits: [], completionSignal: DONE }]);
+    const sandbox = await fake.createSandbox({ branch: "x" } as never);
+    const r = await runReconcilerLeg({
+      gate: g, repo, warn: () => {},
+      run: () => sandbox.run({ name: "reconciler" } as never),
+    });
+    return { ...r, runs: fake.log.filter((l) => l.startsWith("run:")).length };
+  };
+  const hot = await leg(gates.flagOnly, false);
+  const cold = await leg(gates.disjoint, false);
+  const failing = await leg(gates.flagOnly, true);
+  const ticket = failing.backstop ? await import("node:fs").then((m) => m.readFileSync(join(repo, failing.backstop!), "utf8")) : "";
+  out({
+    gates: Object.fromEntries(Object.entries(gates).map(([k, g]) => [k, { run: g.run, overlap: g.overlap }])),
+    hot, cold, failing, ticket,
+    committed: git("log", "-1", "--format=%s"),
+    args: reconcilerPromptArgs(base, gates.flagOnly),
   });
 }

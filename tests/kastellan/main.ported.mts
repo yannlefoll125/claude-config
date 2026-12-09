@@ -6,7 +6,7 @@ import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
-import { DEFAULT_DOC_RETRIES, runDocumenterLeg, type DocFailureFlag } from "../../.sandcastle/doc-maintenance.mts";
+import { DEFAULT_DOC_RETRIES, reconcileGate, reconcilerPromptArgs, runDocumenterLeg, runReconcilerLeg, type DocFailureFlag } from "../../.sandcastle/doc-maintenance.mts";
 import { commitAuditLog, guardDirtyTree, instrument } from "@ylefoll/kastellan";
 
 if (process.env.KASTELLAN_TYPECHECK_ONLY !== "run") {
@@ -179,6 +179,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     continue;
   }
 
+  const preMergeHead = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
   await inst.run({
     sandbox: bwrap(),
     name: "merger",
@@ -193,6 +194,24 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   });
 
   console.log("\nBranches merged.");
+
+  // Phase 4: Reconcile — only when merged branches overlapped on a doc file or
+  // a doc pass failed this cycle. A failed run leaves a backstop HITL ticket.
+  const gate = reconcileGate(".", preMergeHead, completedBranches, docFlags);
+  const reconciled = await runReconcilerLeg({
+    gate,
+    run: () =>
+      inst.run({
+        kastellan: { role: "reconciler", model: FAST_MODEL },
+        sandbox: bwrap(),
+        name: "reconciler",
+        maxIterations: 1,
+        agent: sandcastle.claudeCode(FAST_MODEL),
+        promptFile: "./.sandcastle/reconcile-prompt.md",
+        promptArgs: reconcilerPromptArgs(preMergeHead, gate),
+      }),
+  });
+  if (reconciled.backstop) console.log(`  backstop ticket: ${reconciled.backstop}`);
 }
 
 try { commitAuditLog("."); } catch (e) { console.error("audit: commit failed", e instanceof Error ? e.message : e); }
