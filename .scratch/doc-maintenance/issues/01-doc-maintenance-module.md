@@ -16,9 +16,13 @@ outcome. Doc scope is `CONTEXT.md` plus `docs/`.
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Outcome classification covers all five outcomes plus the Escalated+updated combination, driven by fixture git repos and scripted run results, never agent self-reporting
 - [ ] Retry wrapper retries only thrown runs, respects the configurable count, and surfaces the final Errored state after exhaustion
 - [ ] Scope check returns warnings for out-of-scope commit paths and stays silent for doc-scope and HITL-directory paths
 - [ ] Unit tests pass under the existing test runner; `tsc --strict` clean
+
+## Comments
+
+Completed by Sandcastle.
