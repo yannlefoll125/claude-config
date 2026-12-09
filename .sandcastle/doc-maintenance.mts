@@ -150,9 +150,17 @@ export const runDocumenterLeg = async <R extends DocRunResult>(opts: DocLegOptio
 // Reconciler gate, leg, and backstop
 // ---------------------------------------------------------------------------
 
+const git = (repo: string, args: string[]): string => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+
+const bullets = (items: string[], none: string): string =>
+  items.length ? items.map((i) => `- ${i}`).join("\n") : none;
+
+const describeFlags = (flags: DocFailureFlag[], none: string): string =>
+  bullets(flags.map((f) => `${f.ticket} (${f.branch}): ${f.outcome}`), none);
+
 /** Doc-scope files changed on `branch` since it diverged from `base`. */
 const docFilesChanged = (repo: string, base: string, branch: string): string[] =>
-  execFileSync("git", ["-C", repo, "diff", "--name-only", `${base}...${branch}`], { encoding: "utf8" })
+  git(repo, ["diff", "--name-only", `${base}...${branch}`])
     .split("\n")
     .filter((p) => p !== "" && isDocScope(p));
 
@@ -184,13 +192,9 @@ export const reconcileGate = (
 /** Prompt args for the Reconciler: diff scope and failed passes, as markdown. */
 export const reconcilerPromptArgs = (preMergeHead: string, gate: ReconcileGate): Record<string, string> => ({
   PRE_MERGE_HEAD: preMergeHead,
-  OVERLAP: gate.overlap.length ? gate.overlap.map((f) => `- ${f}`).join("\n") : "(none)",
-  FAILED_PASSES: gate.flags.length
-    ? gate.flags.map((f) => `- ${f.ticket} (${f.branch}): ${f.outcome}`).join("\n")
-    : "(none)",
+  OVERLAP: bullets(gate.overlap, "(none)"),
+  FAILED_PASSES: describeFlags(gate.flags, "(none)"),
 });
-
-const git = (repo: string, args: string[]): string => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
 
 /**
  * Deterministic backstop: write one HITL ticket (no agent) naming the failed
@@ -207,10 +211,8 @@ export const writeBackstopTicket = (
   const used = readdirSync(dir).map((n) => /^(\d+)-/.exec(n)?.[1]).filter((n): n is string => n !== undefined);
   const next = String(Math.max(0, ...used.map(Number)) + 1).padStart(2, "0");
   const rel = `${hitlDir}${next}-reconciler-failed.md`;
-  const passes = gate.flags.length
-    ? gate.flags.map((f) => `- ${f.ticket} (${f.branch}): ${f.outcome}`).join("\n")
-    : "- (none; the run was gated in by doc-file overlap)";
-  const overlap = gate.overlap.length ? gate.overlap.map((f) => `- ${f}`).join("\n") : "- (none)";
+  const passes = describeFlags(gate.flags, "- (none; the run was gated in by doc-file overlap)");
+  const overlap = bullets(gate.overlap, "- (none)");
   writeFileSync(
     join(repo, rel),
     `# ${next}: Reconciler failed — doc coherence unchecked\n\n` +
