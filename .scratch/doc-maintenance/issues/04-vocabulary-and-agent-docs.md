@@ -17,9 +17,13 @@ touched.
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Documenter and Reconciler are defined in the agent docs with their outcome model, gates, and failure contract
 - [ ] The doc-upkeep standing effort and its conventions are documented in the issue-tracker doc
 - [ ] CONTEXT.md is unchanged
 - [ ] Doc lint/validation suite passes
+
+## Comments
+
+Completed by Sandcastle.
