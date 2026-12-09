@@ -39,6 +39,15 @@ Implementation tickets also carry `Type: task` (added 2026-12-08). Both `/to-san
 
 For automation, a ticket's **id is its repo-relative path** (e.g. `.scratch/<feature>/issues/03-<slug>.md`) — numbers alone are only unique per effort. Its work branch is `sandcastle/` + the path segments between `.scratch/` and `/issues/` joined with `-`, plus the ticket number: `.scratch/review-fix/issues/02-dogfood.md` → `sandcastle/review-fix-02`.
 
+## Standing effort: doc-upkeep
+
+`.scratch/doc-upkeep/` is a standing effort that collects doc findings the Documenter and Reconciler must not act on (term-level glossary changes, ADR-worthy contradictions). Roles are defined in `doc-maintenance.md`.
+
+- Tickets live at `.scratch/doc-upkeep/issues/NN-<slug>.md`, with the usual `NN-` numbering.
+- Published at `Status: ready-for-human` with `Type: task`. The planner ignores them until the user releases one.
+- Writers: parallel Documenters (on their ticket branches), the serialized Reconciler, and the orchestrator backstop when the Reconciler leg fails.
+- Accepted race: parallel Documenters may pick the same `NN`. Ids are paths, so nothing breaks; the user's review is where duplicates get deduped.
+
 ## When a skill says "fetch the relevant ticket"
 
 Read the file at the referenced path. The user will normally pass the path or the issue number directly.
