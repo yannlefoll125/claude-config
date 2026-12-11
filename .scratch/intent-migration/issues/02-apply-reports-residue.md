@@ -19,7 +19,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A freshly installed Target with no Intent and no Residue prints only the pointer to Setup, as today
 - [ ] Each owned settings key present in the local settings produces the Residue line, which names the concern; several are named on the one line
@@ -30,3 +30,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 - [ ] Apply's usage text documents the Residue line
 - [ ] Covered at Apply's CLI seam, in the style of the existing no-Intent check tests; the full suite and the skills lint pass
 - [ ] Source and installed copies land in one commit
+
+## Comments
+
+Completed by Sandcastle.
