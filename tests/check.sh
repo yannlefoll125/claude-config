@@ -132,3 +132,71 @@ test_check_rejects_extra_arguments() {
   assert_status 1
   [ -z "$output" ] || fail "usage error must not print report lines"
 }
+
+# --- Residue report in a Target without an Intent ---------------------------------
+
+residue_target() { # residue_target <settings-json> — installed Target, no Intent
+  make_target
+  install_target
+  mkdir -p "$TARGET/.claude"
+  [ -z "${1:-}" ] || echo "$1" > "$TARGET/.claude/settings.local.json"
+}
+
+# residue_line_for <mode-flag-or-empty> <expected-status> <expected-residue-line or none>
+assert_residue() {
+  local flag="$1" want="$2" st
+  before="$(snapshot "$TARGET")"
+  run "$APPLY" $flag
+  st=0; [ -z "$flag" ] || st=3
+  assert_status "$st"
+  assert_line "$NO_INTENT_LINE"
+  if [ "$want" = none ]; then
+    assert_line_count 1
+  else
+    assert_line "$want"
+    assert_line_count 2
+  fi
+  assert_unchanged "$before" "$TARGET"
+}
+
+test_residue_bare_target_prints_only_pointer() {
+  residue_target
+  assert_residue "" none
+  assert_residue --check none
+}
+
+test_residue_each_owned_settings_key_named() {
+  local json concern
+  while IFS='|' read -r concern json; do
+    residue_target "$json"
+    assert_residue "" "skipped residue: $concern"
+    assert_residue --check "skipped residue: $concern"
+  done <<'CASES'
+model|{"model":"x"}
+notifications|{"preferredNotifChannel":"notifications_disabled"}
+permission-mode|{"permissions":{"defaultMode":"auto"}}
+statusline|{"statusLine":{"type":"command","command":"old"}}
+staleness-hook|{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/.claude/scripts/apply --check || true"}]}]}}
+CASES
+}
+
+test_residue_several_named_on_one_line() {
+  residue_target '{"model":"x","statusLine":{"type":"command","command":"old"}}'
+  assert_residue "" "skipped residue: model, statusline"
+}
+
+test_residue_armed_git_hook_named() {
+  residue_target
+  ln -s ../../.claude/scripts/git-hooks/commit-msg "$TARGET/.git/hooks/commit-msg"
+  assert_residue "" "skipped residue: git-hooks (commit-msg)"
+  assert_residue --check "skipped residue: git-hooks (commit-msg)"
+}
+
+test_residue_ignores_foreign_things() {
+  residue_target '{"enabledPlugins":{"p@m":true},"theme":"dark","hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo hi"}]}]}}'
+  printf '#!/bin/sh\n' > "$TARGET/.git/hooks/commit-msg"
+  mkdir -p "$TARGET/docs/agents"
+  echo x > "$TARGET/docs/agents/issue-tracker.md"
+  assert_residue "" none
+  assert_residue --check none
+}
