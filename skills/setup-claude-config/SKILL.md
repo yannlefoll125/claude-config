@@ -1,7 +1,7 @@
 ---
 name: setup-claude-config
-description: Companion to claude-config-install — decide this project's configuration and record it as the Intent (.claude/claude-config.json), then run Apply to converge it, place the claude-config Managed Block, and chain into install-mattpocock. Standard answers - auto permission mode when virtualised, notifications off, suite-default model policy, statusline, staleness hook. Safe to re-run; arguments amend the Intent.
-argument-hint: "Intent overrides — e.g. 'keep notifications', 'skip mattpocock', 'model <name>', 'auto mode anyway', 'arm commit-msg', 'track intent'"
+description: Companion to claude-config-install — decide this project's configuration and record it as the Intent (.claude/claude-config.json), then run Apply to converge it, place the claude-config Managed Block, and chain into install-mattpocock. A first run on a Target that already carries settings or armed hooks (Residue) is a Migration: it proposes an Intent that preserves them, confirmed once. Standard answers - auto permission mode when virtualised, notifications off, suite-default model policy, statusline, staleness hook. Safe to re-run; arguments amend the Intent.
+argument-hint: "migrate | fresh | Intent overrides — e.g. 'keep notifications', 'skip mattpocock', 'model <name>', 'auto mode anyway', 'arm commit-msg', 'track intent'"
 disable-model-invocation: true
 ---
 
@@ -17,7 +17,8 @@ Decide this project's configuration, record it as the Intent, and let Apply do t
 
 ## Arguments
 
-- No arguments → the standard answers (step 2) on a first run; the existing Intent on a re-run.
+- No arguments → on a first run, the Migration (step 2) when Apply reports Residue, else the standard answers (step 2); the existing Intent on a re-run.
+- `migrate` / `fresh` → on a first run, force the Migration or the fresh standard answers, whatever Apply reports. On a Target that already has an Intent both are not applicable: say so in one line and take the re-run path.
 - Anything else → overrides, each landing in the Intent key it matches, every other key kept: "keep notifications" → `notifications: true`; "model <name>" → `model: "<name>"` (pins that concrete model); "no model" → drop `model`; "suite-default" or "model suite-default" → `model: "suite-default"` (the one-time switch for an Intent that pins a concrete model); "auto mode anyway" → `permissionMode: "auto"`; "no auto mode" → `permissionMode: "default"`; "no statusline" → `statusline: false`; "no staleness hook" → `stalenessHook: false`; "arm commit-msg" → add `"commit-msg"` to `gitHooks`; "skip mattpocock" → drop `mattpocock-skills@claude-plugins-official` from `plugins` (and step 7 skips). Two overrides are not Intent keys: "track intent" (step 4) and "skip blocks" (step 6). Overrides meant for the mattpocock install pass through to step 7 — Setup does not record them.
 
 ## Step 1 — explore the Target
@@ -30,7 +31,7 @@ Read, without writing anything:
 - whether the Intent is tracked: `git ls-files --error-unmatch -- .claude/claude-config.json 2>/dev/null` (exit 0 tracked, nonzero not);
 - the instructions file the block goes into (step 6): `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`.
 
-Settings already in `.claude/settings.local.json` are residue, not answers: never derive an Intent value from them.
+Never read `.claude/settings.local.json`, `.claude/settings.json` or the git hooks directory yourself. On a first run, everything you learn about the Target's existing state comes from Apply's report (step 2, "Migration").
 
 ## Step 2 — decide
 
@@ -44,15 +45,39 @@ Settings already in `.claude/settings.local.json` are residue, not answers: neve
 | Git hooks to arm | `gitHooks` | `[]` — offer each shipped hook by its header comment |
 | Project-scope plugins | `plugins` | `["mattpocock-skills@claude-plugins-official"]` |
 
-Start from the existing Intent when there is one, else from the standard answers; apply the arguments on top. Then:
+Start from the existing Intent when there is one, else from the standard answers (or the Migration proposal below); apply the arguments on top. Then:
 
-- **First run** (no Intent): show the proposed Intent, one line per key with its value, and ask once for confirmation or changes. Write after the answer.
+- **First run** (no Intent): show the proposed Intent, one line per key with its value, and ask once for confirmation or changes. Write after the answer. With Residue this is the Migration.
 - **Re-run with arguments**: write the amended Intent without asking.
 - **Re-run without arguments**: show the current Intent and ask what to change; "nothing" keeps it as it is and continues with step 4.
 
 Keys in an existing Intent that the table doesn't name (hand-added, or another skill's) are kept verbatim. Plugins already listed stay listed unless an argument drops them. A concrete `model` already in the Intent stays as it is — a re-run proposes no change to it; only the "suite-default", "model <name>" and "no model" arguments change it.
 
 Setup never writes a `mattpocock` key. A leftover one in an existing Intent is kept verbatim like any unknown key; the install in step 7 removes it.
+
+### Migration — a first run on a Target with Residue
+
+Residue is existing state a first run would otherwise overwrite: owned settings keys or suite-owned git hook links in a Target that has no Intent.
+
+**Branch.** On a run with no Intent, run `.claude/scripts/apply --check` and look for its `skipped residue:` line. Present → Migration. Absent → the fresh first run above, unchanged. `migrate` forces the Migration, `fresh` the fresh run.
+
+**Nothing is written into the Target before the confirmation** — no Intent, no exclude line, no Apply converge, no block.
+
+**Candidate.** Write the standard answers as JSON to a temporary file outside the Target (`mktemp`), then run `.claude/scripts/apply --check --intent <that file>`. Its `drift` lines say how the Target deviates from the standard answers, with the current values (current model, notification channel, `defaultMode`, statusline form, enabled plugins, armed hooks). With the residue line, that is all you may use. Delete the temporary file afterwards.
+
+**From report to proposal**, one fixed rule per key:
+
+- `model` → `"suite-default"`, annotated with the Target's current model, or "unset".
+- `notifications` → `false` when the Target has them disabled (`notifications_disabled`); otherwise `true`, with the standard (off) shown. When the Target names some other channel, the line says that converging removes that setting.
+- `statusline` → `true` when the Target has a statusline in any form; otherwise `false`, with the standard (on) shown. An older statusline command is the same choice with older wiring: ask nothing, Apply rewrites it at converge.
+- `permissionMode` → the standard policy `"auto-if-virtualised"`, annotated with the current setting (or "unset").
+- `stalenessHook` → the standard, `true`.
+- `gitHooks` → every suite-owned hook the Target has armed (the names in the residue line).
+- `plugins` → the project-scope plugins the Target has enabled. A standard plugin the Target lacks is left out, with the standard shown.
+
+**Proposal.** Open with one line: Residue was detected, and replying "fresh" gives the standard answers instead. Then one line per key with the proposed value and its annotation. Apply the arguments on top (a key an argument set is shown with that value). Ask once. Three kinds of reply: yes; a reply naming lines to change; "fresh" (the standard answers instead). Never ask a question per deviation.
+
+**After the confirmation** continue exactly as a first run: step 3 (write the Intent), then steps 4, 5, 6 and 7.
 
 ## Step 3 — write the Intent
 
