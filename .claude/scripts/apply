@@ -13,6 +13,10 @@
 #   "drift target: run /apply-claude-config to converge". A clean Target prints nothing.
 # Exit (converge, --refresh): 0 done or nothing to do (no Intent included); 1 failure.
 # Exit (--check):  0 clean; 1 failure; 2 drift; 3 no Intent (pointer to Setup printed).
+# No Intent: nothing is touched; after the pointer, when the Target holds Residue (an owned
+#   settings key present, or a git hook link into the Payload's hooks) one more line names it:
+#   "skipped residue: <concern>, <concern>, ..." (concerns: model, notifications, permission-mode,
+#   statusline, staleness-hook, git-hooks (<hook names>)). Exit codes are the same with or without.
 # Errors go to stderr.
 #
 # Managed Blocks: suite-written prose in the Target's git-tracked *.md files. Each marker
@@ -819,8 +823,33 @@ check_payload() {
   fi
 }
 
+# no_intent_residue — print one report line naming the Residue (owned settings keys
+# present, suite-owned git hook links) a Target without an Intent holds; nothing when
+# there is none. Read-only and never fatal: unreadable settings or no jq just means
+# no report, so the no-Intent exit codes stay as they are.
+no_intent_residue() {
+  local found=() s="" name hooks=() list="" item
+  if command -v jq >/dev/null && [ -f "$SETTINGS" ] && s="$(jq -c . "$SETTINGS" 2>/dev/null)"; then
+    [ -z "$(settings_get "$s" .model)" ] || found+=(model)
+    [ -z "$(settings_get "$s" .preferredNotifChannel)" ] || found+=(notifications)
+    [ -z "$(settings_get "$s" .permissions.defaultMode)" ] || found+=(permission-mode)
+    [ -z "$(settings_get "$s" .statusLine)" ] || found+=(statusline)
+    ! hook_present "$s" || found+=(staleness-hook)
+  fi
+  if hooks_locate && [ -d "$HOOKS_DIR" ]; then
+    for name in "$HOOKS_DIR"/*; do
+      if owned_link "$name"; then hooks+=("$(basename "$name")"); fi
+    done
+    [ "${#hooks[@]}" -eq 0 ] || found+=("git-hooks (${hooks[*]})")
+  fi
+  [ "${#found[@]}" -gt 0 ] || return 0
+  for item in "${found[@]}"; do list="${list:+$list, }$item"; done
+  report skipped residue "$list"
+}
+
 if [ ! -f "$INTENT" ]; then
   report skipped intent "no .claude/claude-config.json; run /setup-claude-config to create it"
+  no_intent_residue
   [ "$mode" = check ] && exit 3
   exit 0
 fi
