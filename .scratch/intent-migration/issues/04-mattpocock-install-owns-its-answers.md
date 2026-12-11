@@ -34,7 +34,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The skill states the answer-resolution order above and carries its own defaults
 - [ ] The skill states where each answer is read back from, and that an unclear answer is asked in every mode
@@ -47,3 +47,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 - [ ] Apply's usage text no longer documents a `mattpocock` Intent key; the README's description of the skill matches
 - [ ] The skills lint and the full suite pass
 - [ ] Source and installed copies land in one commit
+
+## Comments
+
+Completed by Sandcastle.
