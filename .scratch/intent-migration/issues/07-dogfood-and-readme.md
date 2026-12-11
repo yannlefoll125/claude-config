@@ -19,7 +19,7 @@ Setup, Push). Do not run a Push: it is the user's own step.
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The repo's Intent says `"model": "suite-default"` and has no `mattpocock` key; every other key is unchanged
 - [ ] Apply's check in this repo reports no model drift and no Intent error with that Intent
@@ -27,3 +27,7 @@ Setup, Push). Do not run a Push: it is the user's own step.
 - [ ] The README documents the model bump flow and the one-time switch command
 - [ ] No other document in the repo still describes the mattpocock answers as living in the Intent, or a concrete model as Setup's standard answer (the archived ADRs and closed tickets are history and stay as they are)
 - [ ] The skills lint and the full suite pass
+
+## Comments
+
+Completed by Sandcastle.
