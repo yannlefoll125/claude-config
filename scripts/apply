@@ -53,7 +53,10 @@
 #                  Intent doesn't list are reported for manual removal, never uninstalled.
 #   model          string, default absent — the "model" settings key, written as given
 #                  (an unavailable model falls back silently, so it is never probed);
-#                  absent removes the key.
+#                  absent removes the key. The reserved value "suite-default" is a policy:
+#                  it resolves to the suite's model, the one value in scripts/suite-model
+#                  (shipped beside Apply), so a bump needs no Intent edit; a missing or
+#                  empty suite-model file makes the policy a failure in every mode.
 #   notifications  boolean, default true — false writes
 #                  preferredNotifChannel: "notifications_disabled"; true removes that key.
 #   permissionMode string, default "default" — permissions.defaultMode policy:
@@ -478,16 +481,28 @@ check_git_hooks() {
 
 # --- model ----------------------------------------------------------------------
 # Written as the Intent gives it, never probed: an unavailable model falls back silently.
-converge_model() {
-  local want cur
+# The reserved value "suite-default" resolves to the one value in scripts/suite-model.
+resolve_model() { # sets want (resolved model, or "" if unmanaged) and via (report suffix)
   want="$(intent_string model "")"
+  via=""
+  if [ "$want" = suite-default ]; then
+    want=""
+    [ -f "$here/suite-model" ] && want="$(head -n1 "$here/suite-model" | tr -d '[:space:]')"
+    [ -n "$want" ] || die "Intent model is suite-default but the Payload's suite model is missing or empty ($here/suite-model); re-Install claude-config"
+    via=" (suite default)"
+  fi
+}
+
+converge_model() {
+  local want via cur
+  resolve_model
   cur="$(settings_get "$(settings_json)" .model)"
   if [ -n "$want" ]; then
     if [ "$cur" = "$(json_string "$want")" ]; then
-      report skipped model "already $want"
+      report skipped model "already $want$via"
     else
       settings_set .model "$(json_string "$want")"
-      report done model "set to $want"
+      report done model "set to $want$via"
     fi
   elif [ -n "$cur" ]; then
     settings_del .model
@@ -498,11 +513,15 @@ converge_model() {
 }
 
 check_model() {
-  local want cur
-  want="$(intent_string model "")"
+  local want via cur
+  resolve_model
   cur="$(settings_get "$(settings_json)" .model)"
   if [ -n "$want" ] && [ "$cur" != "$(json_string "$want")" ]; then
-    drift model "is ${cur:-unset}, Intent wants $(json_string "$want")"
+    if [ -n "$via" ]; then
+      drift model "is ${cur:-unset}, Intent policy suite-default wants $(json_string "$want")"
+    else
+      drift model "is ${cur:-unset}, Intent wants $(json_string "$want")"
+    fi
   elif [ -z "$want" ] && [ -n "$cur" ]; then
     drift model "is $cur but absent from Intent"
   fi

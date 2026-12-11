@@ -280,3 +280,44 @@ test_settings_check_missing_keys() {
   assert_line 'drift permission-mode: defaultMode is unset, Intent policy auto-if-virtualised wants "auto" here'
   assert_line "drift statusline: statusLine missing from .claude/settings.local.json"
 }
+
+# --- model policy: "suite-default" resolves to the Payload's scripts/suite-model ----
+
+test_settings_model_policy_converges_shipped_value() {
+  intent_target '{"model": "suite-default"}'
+  assert_eq "claude-fable-5-2" "$(cat "$TARGET/.claude/scripts/suite-model")" "shipped value"
+  grep -Fxq scripts/suite-model "$TARGET/.claude/.claude-config-manifest" || fail "manifest lacks suite-model"
+  run "$APPLY"
+  assert_status 0
+  assert_line "done model: set to claude-fable-5-2 (suite default)"
+  assert_eq '"claude-fable-5-2"' "$(setting .model)" model
+}
+
+test_settings_model_policy_check_follows_shipped_value() {
+  intent_target '{"model": "suite-default"}'
+  run "$APPLY"
+  run "$APPLY" --check
+  assert_status 0
+  echo claude-next > "$TARGET/.claude/scripts/suite-model"
+  run "$APPLY" --check
+  assert_status 2
+  assert_line 'drift model: is "claude-fable-5-2", Intent policy suite-default wants "claude-next"'
+  run "$APPLY"
+  assert_line "done model: set to claude-next (suite default)"
+  run "$APPLY" --check
+  # Only the Manifest-stamp drift from the hand edit remains; no model drift.
+  ! grep -q 'drift model' <<<"$output" || fail "unexpected model drift"
+}
+
+test_settings_model_policy_unresolvable_fails() {
+  intent_target '{"model": "suite-default"}'
+  : > "$TARGET/.claude/scripts/suite-model"
+  run "$APPLY"
+  assert_status 1
+  grep -q "re-Install" <<<"$stderr" || fail "error should name re-Install: $stderr"
+  run "$APPLY" --check
+  assert_status 1
+  rm "$TARGET/.claude/scripts/suite-model"
+  run "$APPLY"
+  assert_status 1
+}

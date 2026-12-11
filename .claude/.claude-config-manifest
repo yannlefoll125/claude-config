@@ -1,10 +1,11 @@
-# claude-config 3b0d9c0cee9a
+# claude-config d7ca4731d6ab
 output-styles/eli5.md
 scripts/apply
 scripts/blocks/claude-config.md
 scripts/blocks/main-flow-handback.md
 scripts/git-hooks/commit-msg
 scripts/statusline.sh
+scripts/suite-model
 skills/apply-claude-config/SKILL.md
 skills/commit-plan/SKILL.md
 skills/commit/SKILL.md
