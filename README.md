@@ -42,14 +42,25 @@ Artifacts are **copied, never linked or loaded in place**. That is a deliberate 
 Install and Push are pure file copies: neither touches a project's settings. What a project turns on is declared separately, in its **Intent**:
 
 - **Intent** — `.claude/claude-config.json` records the project's choices as policies (e.g. "auto permission mode if virtualised", never "auto here"), so the same file holds on the host and in a sandbox. Hand-editable; track it in git or keep it excluded — the machinery works either way.
-- **Setup** — `/setup-claude-config` in a Claude Code session is the decide step: it explores the project, proposes the standard answers, writes the Intent, and runs Apply. Safe to re-run; arguments amend the Intent ("keep notifications", "arm commit-msg", …).
+- **Setup** — `/setup-claude-config` in a Claude Code session is the decide step: it explores the project, proposes the standard answers (or, on a Target with Residue, a Migration), writes the Intent, and runs Apply. Safe to re-run; arguments amend the Intent ("keep notifications", "arm commit-msg", …).
 - **Apply** — `.claude/scripts/apply`, run in-session through `/apply-claude-config`, converges the project to its Intent: settings keys in the gitignored `.claude/settings.local.json`, git hook symlinks, plugin installs. It only ever writes untracked state, and it evaluates policies in the environment whose session consumes them. To change a project's configuration, edit its Intent (or re-run Setup with overrides) and run `/apply-claude-config`.
 - **Staleness check** — the Intent turns on a SessionStart hook that runs `apply --check` read-only. It stays silent while the project matches its Intent and installed payload; after a push, or a hand-edit, it reports the drift at the start of the next session and names the cure, usually `/apply-claude-config`.
 - **Managed Blocks** — prose the suite writes into a project's tracked markdown (e.g. a section of `CLAUDE.md`) sits between `claude-config:begin`/`end` markers with a content hash. Apply only reports a drifted block; `/apply-claude-config refresh` rewrites it between the markers, never a byte outside. Delete the markers to keep a block as your own.
 
 ### Migrating an existing subscriber
 
-A project installed before the Intent existed has settings but no record of why. Apply leaves such a project untouched and points at Setup, so each existing subscriber needs one `/setup-claude-config` conversation after its next install: Setup decides the Intent from the standard answers and the conversation, never by reading back the settings already there.
+A project installed before the Intent existed has settings or armed git hooks but no record of why — Residue. Apply leaves it untouched and reports the Residue, pointing at Setup. After its next install, run `/setup-claude-config` once: Setup sees the Residue and starts a Migration. It reads what the Target already does and proposes one Intent that preserves it, in a single line. You confirm once, and Setup writes the Intent and runs Apply. Reply with the proposal as is, with changes, or `fresh` to take the standard answers instead and ignore the Residue.
+
+### Bumping the model
+
+The Intent's `model` is the policy `"suite-default"`, not a model name. The one real model name lives in the Payload's `scripts/suite-model`. To move every subscriber to a new model:
+
+1. Edit that one value in `scripts/suite-model`.
+2. Run `claude-config-push`.
+3. Each project's staleness hook reports the model drift at its next session start.
+4. Run `/apply-claude-config` there to converge it.
+
+A Target whose Intent still names a concrete model is not rewritten for you and gets no nudge. To switch it once, run `/setup-claude-config model suite-default` or hand-edit `"model": "suite-default"` into `.claude/claude-config.json`, then run `/apply-claude-config`. Pinning a concrete model on purpose is still fine; it simply never follows a bump.
 
 ### Dogfooding
 
