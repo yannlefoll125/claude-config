@@ -1,6 +1,6 @@
 {
   "stalenessHook": true,
-  "model": "claude-fable-5",
+  "model": "claude-fable-5-2",
   "notifications": false,
   "permissionMode": "auto-if-virtualised",
   "statusline": true,
