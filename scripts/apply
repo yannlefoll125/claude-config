@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Converge this Target to its Intent (.claude/claude-config.json), or check it.
-# Usage: .claude/scripts/apply [--check | --refresh]   (from anywhere; the Target is found from this script's location)
+# Usage: .claude/scripts/apply [--check [--intent <path>] | --refresh]   (from anywhere; the Target is found from this script's location)
 #   (no flag)  converge: write the owned untracked state the Intent asks for. Never
 #              writes a tracked file: Managed Block drift is only reported.
 #   --check    read-only: report drift between the Target and its Intent, between
 #              the installed Payload and the Manifest stamp, and in Managed Blocks.
+#   --intent <path>  with --check only: read the Intent from <path> instead of the Target's own
+#              (which may be absent or ignored) and report every deviation of the Target from it.
+#              Nothing is written; an unreadable path or non-object file is a failure (exit 1),
+#              as is the option without --check, so Apply never converges to a stray file.
 #   --refresh  rewrite drifted Managed Blocks from the installed Payload — only between
 #              their markers (see "Managed Blocks" below); nothing else is converged.
 # Report: one stdout line per action, "<done|skipped|drift> <concern>: <detail>".
@@ -81,20 +85,22 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: $0 [--check | --refresh]" >&2
+  echo "Usage: $0 [--check [--intent <path>] | --refresh]" >&2
   exit 1
 }
 
 mode=converge
-case $# in
-  0) ;;
-  1) case $1 in
-       --check) mode=check ;;
-       --refresh) mode=refresh ;;
-       *) usage ;;
-     esac ;;
-  *) usage ;;
-esac
+candidate=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --check) [ "$mode" = converge ] || usage; mode=check ;;
+    --refresh) [ "$mode" = converge ] || usage; mode=refresh ;;
+    --intent) [ $# -ge 2 ] && [ -z "$candidate" ] || usage; candidate=$2; shift ;;
+    *) usage ;;
+  esac
+  shift
+done
+[ -z "$candidate" ] || [ "$mode" = check ] || usage
 
 # Resolved fresh on every run, never persisted: Host and Sandbox mount the
 # Target at different absolute paths (ADR-0009).
@@ -105,6 +111,11 @@ if [ "$(basename "$here")" != scripts ] || [ "$(basename "$(dirname "$here")")" 
 fi
 TARGET="$(cd "$here/../.." && pwd)"
 INTENT="$TARGET/.claude/claude-config.json"
+# A candidate Intent (check only) replaces the Target's own; nothing is ever written.
+if [ -n "$candidate" ]; then
+  [ -f "$candidate" ] && [ -r "$candidate" ] || { echo "Error: cannot read candidate Intent $candidate" >&2; exit 1; }
+  INTENT=$candidate
+fi
 SETTINGS="$TARGET/.claude/settings.local.json"
 MANIFEST="$TARGET/.claude/.claude-config-manifest"
 

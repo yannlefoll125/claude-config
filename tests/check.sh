@@ -201,3 +201,69 @@ test_residue_ignores_foreign_things() {
   assert_residue "" none
   assert_residue --check none
 }
+
+# --- Candidate Intent (--check --intent <path>) -----------------------------------
+
+CAND_DIR=""
+candidate_file() { # candidate_file <json> — writes a candidate outside the Target
+  CAND_DIR="$(mktemp -d)"
+  printf '%s\n' "$1" > "$CAND_DIR/cand.json"
+}
+
+test_candidate_matches_in_place_check_without_intent() {
+  make_target
+  install_target
+  candidate_file '{}'
+  before="$(snapshot "$TARGET")"
+  run "$APPLY" --check --intent "$CAND_DIR/cand.json"
+  assert_status 2
+  assert_line "drift staleness-hook: SessionStart check missing from .claude/settings.local.json"
+  assert_line "$SUGGESTION_LINE"
+  assert_unchanged "$before" "$TARGET"
+  [ ! -e "$TARGET/.claude/claude-config.json" ] || fail "no Intent may appear"
+}
+
+test_candidate_ignores_targets_own_intent() {
+  converged_target
+  candidate_file '{"stalenessHook": false, "model": "x"}'
+  run "$APPLY" --check --intent "$CAND_DIR/cand.json"
+  assert_status 2
+  [ -n "$output" ] || fail "expected drift against the candidate"
+}
+
+test_candidate_already_matched_is_clean() {
+  converged_target
+  candidate_file '{}'
+  before="$(snapshot "$TARGET")"
+  run "$APPLY" --check --intent "$CAND_DIR/cand.json"
+  assert_status 0
+  assert_line_count 0
+  assert_unchanged "$before" "$TARGET"
+}
+
+test_candidate_without_check_is_usage_error() {
+  for flag in "" --refresh; do
+    converged_target
+    candidate_file '{}'
+    before="$(snapshot "$TARGET")"
+    run "$APPLY" $flag --intent "$CAND_DIR/cand.json"
+    assert_status 1
+    [ -z "$output" ] || fail "usage error must not print report lines"
+    assert_unchanged "$before" "$TARGET"
+  done
+}
+
+test_candidate_missing_or_bad_fails() {
+  make_target
+  install_target
+  run "$APPLY" --check --intent /nonexistent/cand.json
+  assert_status 1
+  candidate_file '[1]'
+  run "$APPLY" --check --intent "$CAND_DIR/cand.json"
+  assert_status 1
+  candidate_file 'nope'
+  run "$APPLY" --check --intent "$CAND_DIR/cand.json"
+  assert_status 1
+  run "$APPLY" --check --intent
+  assert_status 1
+}
