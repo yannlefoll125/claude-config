@@ -206,7 +206,8 @@ test_residue_ignores_foreign_things() {
 
 CAND_DIR=""
 candidate_file() { # candidate_file <json> — writes a candidate outside the Target
-  CAND_DIR="$(mktemp -d)"
+  CAND_DIR="$TEST_TMP/candidate"
+  mkdir -p "$CAND_DIR"
   printf '%s\n' "$1" > "$CAND_DIR/cand.json"
 }
 
