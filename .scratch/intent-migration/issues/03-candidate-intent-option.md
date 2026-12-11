@@ -18,7 +18,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] In a Target with no Intent, check with a candidate reports each deviation between the Target and the candidate, with the same lines and exit code a check against an in-place Intent would give
 - [ ] In a Target that has an Intent, check with a candidate compares against the candidate and ignores the Target's own
@@ -29,3 +29,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 - [ ] Apply's usage text documents the option
 - [ ] Covered at Apply's CLI seam, in the style of the existing check tests; the full suite and the skills lint pass
 - [ ] Source and installed copies land in one commit
+
+## Comments
+
+Completed by Sandcastle.
