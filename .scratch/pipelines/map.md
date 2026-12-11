@@ -1,0 +1,82 @@
+# Pipelines — wayfinder map
+
+Label: wayfinder:map
+
+## Destination
+
+Both halves specced and broken into implementation tickets at `ready-for-human`:
+the kastellan half (ticket-type parsing/normalization, `listReady`, CLI query,
+board chip) and the sandcastle half (pipeline table, per-type routing in
+`main.mts`, run selection, documentation pipeline). Specs and tickets are
+produced only by the user invoking `/to-spec` then `/to-tickets`, one run per
+sub-effort; this map is done when every decision those commands need is
+resolved.
+
+## Notes
+
+- Umbrella effort: this directory holds the map and its decision tickets; the
+  two sub-efforts will be created as `.scratch/pipelines/<sub-effort>/` with
+  their own `spec.md` and `issues/` at spec time.
+- Locked destination/scope decisions live in [decisions.md](decisions.md) —
+  the index below gists them; that file holds the detail.
+- Vocabulary (adopted): **Pipeline** = the per-`Type:` execution recipe the
+  orchestrator runs for a ticket (prompt, legs, models, concurrency).
+  **Documentation ticket** = a ticket with `Type: documentation`.
+  **Documenter** stays reserved for the existing per-branch doc leg
+  (`docs/agents/doc-maintenance.md`). **Path** = a runtime fork inside a
+  pipeline (today's escalation and review gating are mechanical paths).
+  Record these in the agent docs during the effort, not in CONTEXT.md's
+  distribution glossary.
+- Principle — routes, not variations: a pipeline is selected once,
+  mechanically, by `Type:`. Variation within it is a path, decided at runtime;
+  path logic is code in `main.mts`, never route data. New table keys only for
+  genuinely different routes.
+- Skills per ticket type: grilling tickets → Skill "mattpocock-skills:grilling"
+  + "mattpocock-skills:domain-modeling"; research → "mattpocock-skills:research".
+- Board type chip: in scope for the kastellan sub-effort, flagged cuttable —
+  no open decision, goes straight into that spec.
+
+## Decisions so far
+
+- [Destination & scope walk](decisions.md) (items 1–7): destination framing,
+  umbrella + two sub-efforts, doc-upkeep out of scope, planner pre-filtering
+  ticketed, board chip in scope/cuttable, vocabulary, v1 doc tickets
+  hand-authored.
+- [Charting walk](decisions.md) (items 8–11): routes-not-variations principle,
+  execution-time pipeline selection (`--pipelines A,B,C`, flat, default all),
+  type-normalization contract locked (missing `Type:` → null, status-style
+  normalization, no aliases), charting shape.
+- [Pipeline table + run selection contract](issues/01-pipeline-table-contract.md):
+  resolved — `.sandcastle/pipelines.yaml`, envelope-only zod
+  (`Record<PipelineName, Record<ItemName, JSONValue>>` under a `pipelines:`
+  key, unknown siblings allowed); each key is a namespace handled by code in
+  `main.mts` with an optional-but-conventional per-namespace bag schema;
+  startup refuses on validation failure or key/handler drift; models are
+  config (anchors dedupe), orchestrator-role constants stay code in v1;
+  `--pipelines` flag-only, unknown key refuses; selection reaches
+  `listReady(types)` and a `PIPELINES` promptArg (ticket 03 picks the driver);
+  `kastellan pipelines [file]` prints keys, missing file → `task`.
+- [Sandcastle API constraints](issues/04-sandcastle-api-constraints.md):
+  resolved — nothing in sandcastle 0.19 or the kastellan dropin forces a
+  different design; design-care list (structured output top-level-only,
+  promptArgs needs promptFile, branch-level exclusion, head runs stay serial,
+  `--` before the flag) recorded in the ticket's Answer; full findings on
+  branch `research/sandcastle-api-constraints`.
+
+## Not yet specified
+
+- Contents of the documentation-pipeline prompts (implement/review variants) —
+  sharp once the doc-pipeline shape ticket resolves.
+- Sequencing of the two `/to-spec` runs (kastellan half plausibly first, since
+  the sandcastle half consumes `listReady`) — settle when the last decision
+  ticket closes.
+
+## Out of scope
+
+- doc-upkeep migration to `Type: documentation` (future effort; it keeps
+  publishing `Type: task`).
+- `/to-tickets` emitting typed tickets.
+- Autonomous research-ticket pipeline.
+- Staged/sequential pipeline runs (meta orchestration) — richer `--pipelines`
+  grammars; sequencing is composed from multiple invocations in the shell.
+- Agent-arbitrated path selection inside a pipeline.
