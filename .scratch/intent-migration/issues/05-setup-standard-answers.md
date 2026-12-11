@@ -27,7 +27,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The decision table's standard answer for `model` is `"suite-default"`; no concrete model name appears in the skill
 - [ ] The arguments section covers pinning a concrete model, dropping the key, and setting the policy
@@ -37,3 +37,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 - [ ] A re-run on an Intent naming a concrete model proposes no change to it
 - [ ] The skills lint and the full suite pass
 - [ ] Source and installed copies land in one commit
+
+## Comments
+
+Completed by Sandcastle.

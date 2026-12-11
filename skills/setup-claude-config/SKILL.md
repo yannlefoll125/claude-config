@@ -1,7 +1,7 @@
 ---
 name: setup-claude-config
-description: Companion to claude-config-install — decide this project's configuration and record it as the Intent (.claude/claude-config.json), then run Apply to converge it, place the claude-config Managed Block, and chain into install-mattpocock. Standard answers - auto permission mode when virtualised, notifications off, Fable model, statusline, staleness hook. Safe to re-run; arguments amend the Intent.
-argument-hint: "Intent overrides — e.g. 'keep notifications', 'skip mattpocock', 'model sonnet', 'auto mode anyway', 'arm commit-msg', 'track intent'"
+description: Companion to claude-config-install — decide this project's configuration and record it as the Intent (.claude/claude-config.json), then run Apply to converge it, place the claude-config Managed Block, and chain into install-mattpocock. Standard answers - auto permission mode when virtualised, notifications off, suite-default model policy, statusline, staleness hook. Safe to re-run; arguments amend the Intent.
+argument-hint: "Intent overrides — e.g. 'keep notifications', 'skip mattpocock', 'model <name>', 'auto mode anyway', 'arm commit-msg', 'track intent'"
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ Decide this project's configuration, record it as the Intent, and let Apply do t
 ## Ground rules
 
 - **Setup writes three things only**: `.claude/claude-config.json`, the clone-local git exclude line (step 4), and the initial placement of the `claude-config` Managed Block (step 6). Never write `.claude/settings.local.json` or `.claude/settings.json`, never create hook symlinks, never run `claude plugin install` — record the decision in the Intent and run Apply.
-- **Policies, never outcomes.** Record what was decided, never what this environment yields: `permissionMode` stays `"auto-if-virtualised"` whether or not this machine is virtualised; `model` is the model as decided, never probed (an unavailable model falls back silently). Never run a virtualisation check or a model test.
+- **Policies, never outcomes.** Record what was decided, never what this environment yields: `permissionMode` stays `"auto-if-virtualised"` whether or not this machine is virtualised; `model` is `"suite-default"` unless the user pinned a concrete model — Setup never names a model itself and never resolves the policy (Apply does), and a pinned model is never probed (an unavailable model falls back silently). Never run a virtualisation check or a model test.
 - **The key list lives in the header of `.claude/scripts/apply`** (the "Intent keys" section: names, types, defaults). Read it before deciding; the table in step 2 names the decisions, the header is authoritative. A key the header doesn't list is not Apply's — don't invent one.
 - Run everything from the project root, `git rev-parse --show-toplevel` (or the session's working directory when the project is not a git repo).
 - If `.claude/scripts/apply` is missing or not executable, stop: say so in one line and point at `claude-config-install` for this project.
@@ -18,7 +18,7 @@ Decide this project's configuration, record it as the Intent, and let Apply do t
 ## Arguments
 
 - No arguments → the standard answers (step 2) on a first run; the existing Intent on a re-run.
-- Anything else → overrides, each landing in the Intent key it matches, every other key kept: "keep notifications" → `notifications: true`; "model sonnet" → `model: "sonnet"`; "no model" → drop `model`; "auto mode anyway" → `permissionMode: "auto"`; "no auto mode" → `permissionMode: "default"`; "no statusline" → `statusline: false`; "no staleness hook" → `stalenessHook: false`; "arm commit-msg" → add `"commit-msg"` to `gitHooks`; "skip mattpocock" → drop `mattpocock-skills@claude-plugins-official` from `plugins` (and step 7 skips). Two overrides are not Intent keys: "track intent" (step 4) and "skip blocks" (step 6). Overrides meant for the mattpocock setup pass through to step 7.
+- Anything else → overrides, each landing in the Intent key it matches, every other key kept: "keep notifications" → `notifications: true`; "model <name>" → `model: "<name>"` (pins that concrete model); "no model" → drop `model`; "suite-default" or "model suite-default" → `model: "suite-default"` (the one-time switch for an Intent that pins a concrete model); "auto mode anyway" → `permissionMode: "auto"`; "no auto mode" → `permissionMode: "default"`; "no statusline" → `statusline: false`; "no staleness hook" → `stalenessHook: false`; "arm commit-msg" → add `"commit-msg"` to `gitHooks`; "skip mattpocock" → drop `mattpocock-skills@claude-plugins-official` from `plugins` (and step 7 skips). Two overrides are not Intent keys: "track intent" (step 4) and "skip blocks" (step 6). Overrides meant for the mattpocock install pass through to step 7 — Setup does not record them.
 
 ## Step 1 — explore the Target
 
@@ -37,13 +37,12 @@ Settings already in `.claude/settings.local.json` are residue, not answers: neve
 | Decision | Intent key | Standard answer |
 |---|---|---|
 | Session-start drift check | `stalenessHook` | `true` |
-| Model | `model` | `"claude-fable-5"` |
+| Model | `model` | `"suite-default"` — Apply resolves it from the Payload's `scripts/suite-model` |
 | Notifications | `notifications` | `false` |
 | Permission mode policy | `permissionMode` | `"auto-if-virtualised"` |
 | Statusline | `statusline` | `true` — written explicitly: Apply's default is `false` |
 | Git hooks to arm | `gitHooks` | `[]` — offer each shipped hook by its header comment |
 | Project-scope plugins | `plugins` | `["mattpocock-skills@claude-plugins-official"]` |
-| mattpocock setup answers | `mattpocock` | `issueTracker: "local"`, `triageLabels` each role to itself, `domainDocs: "single-context"`, `instructionsFile` the file step 6 picks, `overlays: ["issue-tracker-sub-efforts", "main-flow-handback"]` — written only while `plugins` lists `mattpocock-skills` |
 
 Start from the existing Intent when there is one, else from the standard answers; apply the arguments on top. Then:
 
@@ -51,7 +50,9 @@ Start from the existing Intent when there is one, else from the standard answers
 - **Re-run with arguments**: write the amended Intent without asking.
 - **Re-run without arguments**: show the current Intent and ask what to change; "nothing" keeps it as it is and continues with step 4.
 
-Keys in an existing Intent that the table doesn't name (hand-added, or another skill's) are kept verbatim. Plugins already listed stay listed unless an argument drops them.
+Keys in an existing Intent that the table doesn't name (hand-added, or another skill's) are kept verbatim. Plugins already listed stay listed unless an argument drops them. A concrete `model` already in the Intent stays as it is — a re-run proposes no change to it; only the "suite-default", "model <name>" and "no model" arguments change it.
+
+Setup never writes a `mattpocock` key. A leftover one in an existing Intent is kept verbatim like any unknown key; the install in step 7 removes it.
 
 ## Step 3 — write the Intent
 
@@ -98,7 +99,7 @@ The one placement only an agent can do; once placed, Apply checks it and `/apply
 
 ## Step 7 — chain into install-mattpocock
 
-When the Intent's `plugins` lists `mattpocock-skills@claude-plugins-official`, invoke the `install-mattpocock` skill (deployed alongside this one), passing through any arguments that concern it — it records them in the Intent's `mattpocock` key, then configures the plugin Apply installed and places its Managed Blocks. If the Skill tool does not list it yet (fresh copy, session not reloaded), read `.claude/skills/install-mattpocock/SKILL.md` and follow it directly. It is safe to re-run. Not listed → skip with one line.
+When the Intent's `plugins` lists `mattpocock-skills@claude-plugins-official`, invoke the `install-mattpocock` skill (deployed alongside this one), passing through any arguments that concern it — it owns its answers (none live in the Intent), then configures the plugin Apply installed and places its Managed Blocks. If the Skill tool does not list it yet (fresh copy, session not reloaded), read `.claude/skills/install-mattpocock/SKILL.md` and follow it directly. It is safe to re-run. Not listed → skip with one line.
 
 ## Wrap up
 
