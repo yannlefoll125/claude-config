@@ -50,7 +50,7 @@ sources at the repo root and sync the installed copies in the same commit
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The skill selects the branch from Apply's Residue report, and documents the `migrate` and `fresh` arguments, including what they do on a Target that already has an Intent
 - [ ] The candidate is written outside the Target and checked with the candidate option; the skill forbids reading settings files directly and forbids writing anything into the Target before the confirmation
@@ -63,3 +63,7 @@ sources at the repo root and sync the installed copies in the same commit
 - [ ] The skill's description mentions the Migration; its argument hint lists `migrate` and `fresh`
 - [ ] The skills lint and the full suite pass
 - [ ] Source and installed copies land in one commit
+
+## Comments
+
+Completed by Sandcastle.
