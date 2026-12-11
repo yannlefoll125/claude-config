@@ -1,7 +1,7 @@
 ---
 name: setup-claude-config
 description: Companion to claude-config-install — decide this project's configuration and record it as the Intent (.claude/claude-config.json), then run Apply to converge it, place the claude-config Managed Block, and chain into install-mattpocock. Standard answers - auto permission mode when virtualised, notifications off, suite-default model policy, statusline, staleness hook. Safe to re-run; arguments amend the Intent.
-argument-hint: "Intent overrides — e.g. 'keep notifications', 'skip mattpocock', 'model sonnet', 'auto mode anyway', 'arm commit-msg', 'track intent'"
+argument-hint: "Intent overrides — e.g. 'keep notifications', 'skip mattpocock', 'model <name>', 'auto mode anyway', 'arm commit-msg', 'track intent'"
 disable-model-invocation: true
 ---
 
@@ -18,7 +18,7 @@ Decide this project's configuration, record it as the Intent, and let Apply do t
 ## Arguments
 
 - No arguments → the standard answers (step 2) on a first run; the existing Intent on a re-run.
-- Anything else → overrides, each landing in the Intent key it matches, every other key kept: "keep notifications" → `notifications: true`; "model sonnet" → `model: "sonnet"` (pins that concrete model); "no model" → drop `model`; "suite-default" or "model suite-default" → `model: "suite-default"` (the one-time switch for an Intent that pins a concrete model); "auto mode anyway" → `permissionMode: "auto"`; "no auto mode" → `permissionMode: "default"`; "no statusline" → `statusline: false`; "no staleness hook" → `stalenessHook: false`; "arm commit-msg" → add `"commit-msg"` to `gitHooks`; "skip mattpocock" → drop `mattpocock-skills@claude-plugins-official` from `plugins` (and step 7 skips). Two overrides are not Intent keys: "track intent" (step 4) and "skip blocks" (step 6). Overrides meant for the mattpocock install pass through to step 7 — Setup does not record them.
+- Anything else → overrides, each landing in the Intent key it matches, every other key kept: "keep notifications" → `notifications: true`; "model <name>" → `model: "<name>"` (pins that concrete model); "no model" → drop `model`; "suite-default" or "model suite-default" → `model: "suite-default"` (the one-time switch for an Intent that pins a concrete model); "auto mode anyway" → `permissionMode: "auto"`; "no auto mode" → `permissionMode: "default"`; "no statusline" → `statusline: false`; "no staleness hook" → `stalenessHook: false`; "arm commit-msg" → add `"commit-msg"` to `gitHooks`; "skip mattpocock" → drop `mattpocock-skills@claude-plugins-official` from `plugins` (and step 7 skips). Two overrides are not Intent keys: "track intent" (step 4) and "skip blocks" (step 6). Overrides meant for the mattpocock install pass through to step 7 — Setup does not record them.
 
 ## Step 1 — explore the Target
 
