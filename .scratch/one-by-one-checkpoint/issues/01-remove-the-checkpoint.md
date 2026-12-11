@@ -29,7 +29,7 @@ installed copy in the same commit (two-copy rule in CLAUDE.md).
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The skill's Finish section has two steps, Recap and Persist, worded as before
 - [ ] No Checkpoint remains: no final question, no fixed options, no ~100k rule, no transcript or context-fill instructions
@@ -42,3 +42,5 @@ installed copy in the same commit (two-copy rule in CLAUDE.md).
 - [ ] Source and installed copy land in one commit
 
 ## Comments
+
+Completed by Sandcastle.
