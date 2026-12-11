@@ -142,7 +142,8 @@ residue_target() { # residue_target <settings-json> — installed Target, no Int
   [ -z "${1:-}" ] || echo "$1" > "$TARGET/.claude/settings.local.json"
 }
 
-# residue_line_for <mode-flag-or-empty> <expected-status> <expected-residue-line or none>
+# assert_residue <mode-flag-or-empty> <expected-residue-line or none> — runs Apply, checks
+# the pointer, the optional residue line, the exit code, and that nothing changed.
 assert_residue() {
   local flag="$1" want="$2" st
   before="$(snapshot "$TARGET")"

@@ -828,7 +828,7 @@ check_payload() {
 # there is none. Read-only and never fatal: unreadable settings or no jq just means
 # no report, so the no-Intent exit codes stay as they are.
 no_intent_residue() {
-  local found=() s="" name hooks=()
+  local found=() s="" name hooks=() list="" item
   if command -v jq >/dev/null && [ -f "$SETTINGS" ] && s="$(jq -c . "$SETTINGS" 2>/dev/null)"; then
     [ -z "$(settings_get "$s" .model)" ] || found+=(model)
     [ -z "$(settings_get "$s" .preferredNotifChannel)" ] || found+=(notifications)
@@ -840,12 +840,9 @@ no_intent_residue() {
     for name in "$HOOKS_DIR"/*; do
       if owned_link "$name"; then hooks+=("$(basename "$name")"); fi
     done
-    if [ "${#hooks[@]}" -gt 0 ]; then
-      found+=("git-hooks (${hooks[*]})")
-    fi
+    [ "${#hooks[@]}" -eq 0 ] || found+=("git-hooks (${hooks[*]})")
   fi
-  [ "${#found[@]}" -eq 0 ] && return 0
-  local list="" item
+  [ "${#found[@]}" -gt 0 ] || return 0
   for item in "${found[@]}"; do list="${list:+$list, }$item"; done
   report skipped residue "$list"
 }
