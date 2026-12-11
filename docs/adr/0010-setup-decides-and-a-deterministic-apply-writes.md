@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: accepted — amended by ADR-0012
 ---
 
 # Setup decides, and a deterministic Apply writes
+
+> **Amended by [ADR-0012](./0012-migration-reads-residue-and-the-intent-holds-only-what-apply-converges.md).** Setup now reads Residue during a Migration, the mattpocock answers have left the Intent, and `model` has a Payload-resolved policy. The decide/apply split and Apply never synthesising an Intent stand.
 
 Supersedes [ADR-0005](./0005-setup-is-prompt-driven.md). Configuring a Target is split in
 two. **Setup** stays a prompt-driven conversation: it explores the Target, recommends,

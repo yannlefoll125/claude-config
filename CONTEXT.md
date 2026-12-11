@@ -70,14 +70,26 @@ _Avoid_: config file, feature flags, desired state
 Converging a Target to its Intent — a deterministic Payload script, run in-session only
 (by Setup and a thin skill); Install and Push stay pure file copies. Writes only untracked state (settings keys, hook symlinks, plugin installs);
 drift in tracked files is reported, never silently written. A Target without an Intent is
-left untouched, with a pointer to Setup.
+left untouched, with a pointer to Setup and a note of any Residue.
 _Avoid_: converge, sync, reconcile
 
 **Setup**:
 The in-session conversation after an Install — `/setup-claude-config` — that decides:
 it explores the Target, records the choices as Intent, runs Apply, and does the placement
-only an agent can (merging Managed Blocks into existing files). Safe to re-run.
+only an agent can (merging Managed Blocks into existing files). Safe to re-run. Its first
+run on a Target that has Residue is a Migration.
 _Avoid_: configure, init, bootstrap
+
+**Residue**:
+State an earlier Setup left in a Target that has no Intent to explain it — settings keys,
+armed hooks. Evidence of past choices, never an Intent on its own; read only during a
+Migration.
+_Avoid_: legacy config, leftovers, old settings
+
+**Migration**:
+Setup's first run on a Target that has Residue but no Intent: it proposes an Intent that
+preserves what the Target already does, for one confirmation.
+_Avoid_: upgrade, import, adoption
 
 **Managed Block**:
 Marker-wrapped, hash-stamped prose the suite owns inside a Target's tracked markdown.
