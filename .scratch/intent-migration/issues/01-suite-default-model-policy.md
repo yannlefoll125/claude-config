@@ -19,7 +19,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The Payload carries the suite's model as a single value in its own file; an Install ships it and the Manifest stamp covers it; the value is `claude-fable-5-2`
 - [ ] Converge with the policy writes that model into the project's local settings; the report line names the model and says it came from the suite default
@@ -30,3 +30,7 @@ installed copies in the same commit (two-copy rule in CLAUDE.md).
 - [ ] Apply's usage text documents the reserved value
 - [ ] New behaviour is covered at Apply's CLI seam, in the style of the existing settings tests; the full suite and the skills lint pass
 - [ ] Source and installed copies land in one commit
+
+## Comments
+
+Completed by Sandcastle.
