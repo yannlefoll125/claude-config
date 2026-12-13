@@ -113,14 +113,19 @@ resolved.
   effort's own `issues/` only; bare call lists what is releasable;
   `tracker unrelease` is the inverse; text report plus `--json`; both
   commands refuse in ungated mode.
+- [Documentation pipeline shape](issues/02-documentation-pipeline-shape.md):
+  resolved — documentation tickets run serially on one shared branch per
+  cycle, then one doc-specific review; no escalation (a no-op is committed as
+  a recorded finding), no Documenter leg; 20 iterations; reconciler gate and
+  kastellan roles unchanged; bag is `implement: { model, maxIterations }` and
+  `review: { model }`, prompts in code. Also settles the last fog: prompt
+  contents go straight into the sandcastle spec, and the specs are two
+  `/to-spec` runs on the map, kastellan half first.
 
 ## Not yet specified
 
-- Contents of the documentation-pipeline prompts (implement/review variants) —
-  sharp once the doc-pipeline shape ticket resolves.
-- Sequencing of the two `/to-spec` runs (kastellan half plausibly first, since
-  the sandcastle half consumes `listReady`) — settle when the last decision
-  ticket closes.
+Nothing: every decision ticket is resolved and the fog is cleared. The map
+is done; next is `/to-spec` for the kastellan half, then the sandcastle half.
 
 ## Out of scope
 
