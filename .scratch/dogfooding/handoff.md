@@ -26,7 +26,8 @@ Against the order of work in `decisions.md`, decision 10:
 - **Step 2, kastellan half through the loop: 1 of 7.** Ticket 01 is `done`
   (`1f23274`, `6ea922e`, `3ea19d8`). Tickets 02 to 07 are at
   `ready-for-human`: the user released them, then pulled them back
-  (`2e99736`). Why was not stated; do not assume they should be re-released.
+  (`2e99736`) only to stop the loop for the night. Nothing is wrong with them;
+  re-releasing them is the expected next step.
 - **Step 3, respec of the sandcastle half: not started.**
 
 Verified at the end of the session, on `master` at `603e42d`: 237 tests pass,
@@ -45,7 +46,6 @@ branch or worktree is left.
 
 ## Open questions
 
-- Why tickets 02 to 07 were held back, and whether they go out one at a time.
 - Ticket 01 edited `.sandcastle/doc-maintenance.mts` (one line, for the
   rename). That file is read live by the loop. It ran one more cycle
   afterwards without trouble, but only a planner run; the documenter and
