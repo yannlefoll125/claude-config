@@ -102,6 +102,11 @@ resolved.
   published at stock `ready-for-agent`; the `Type: task` requirement is
   dropped (untyped = `task`, no opt-out); carried by the sandcastle half as
   one cutover with `main.mts`.
+- [Types used by a bare `kastellan tracker list`](issues/07-bare-tracker-list-types.md):
+  resolved — bare selects the table keys (the `kastellan pipelines` set,
+  missing file → `task`, unparseable file errors); `--types a,b` narrows and
+  refuses a name that is not a table key; untyped tickets are filtered and
+  shown as `task`.
 
 ## Not yet specified
 
