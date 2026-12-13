@@ -52,6 +52,9 @@ sections.
     `null` and is never planned (preserves the pre-`Type:` rule);
     normalization mirrors status parsing (strip bold markers/whitespace,
     lowercase); no alias map in v1.
+    *Amended 2026-12-13* by the planner pre-filtering ticket
+    (`issues/03-planner-prefiltering.md`, items 8 to 12): what an untyped
+    ticket counts as is configurable, default `task`.
 11. **Charting shape** — four decision tickets: pipeline table + run selection
     contract (grilling); documentation pipeline shape (grilling, blocked by the
     table contract); planner pre-filtering (grilling); sandcastle API

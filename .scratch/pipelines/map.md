@@ -35,6 +35,16 @@ resolved.
   + "mattpocock-skills:domain-modeling"; research → "mattpocock-skills:research".
 - Board type chip: in scope for the kastellan sub-effort, flagged cuttable —
   no open decision, goes straight into that spec.
+- Principle — kastellan stands on top of the stock local-markdown tracker
+  (as the mattpocock skills write it) and needs no cooperation from any skill
+  or from the claude-config suite: it reads tickets as they are and keeps its
+  own gate (the `Sandcastle` label). Stated by the user 2026-12-13; test every
+  kastellan-half decision against it.
+- **Work list** = the `listReady(types)` result for one cycle: the only
+  tickets the planner may plan (adopted in the planner pre-filtering ticket).
+- Tracker CLI config-root bug (reads only `KASTELLAN_TRACKER_ROOT`, ignores
+  `tracker.root` in `kastellan.json`): no open decision, goes straight into
+  the kastellan spec.
 
 ## Decisions so far
 
@@ -62,6 +72,18 @@ resolved.
   promptArgs needs promptFile, branch-level exclusion, head runs stay serial,
   `--` before the flag) recorded in the ticket's Answer; full findings on
   branch `research/sandcastle-api-constraints`.
+- [Planner pre-filtering](issues/03-planner-prefiltering.md):
+  resolved — build now, middle shape: `listReady` is the work list and the
+  only source of plannable tickets; `main.mts` refuses a cycle whose plan
+  names an id outside it and skips the planner when the list is empty;
+  context is open tickets only (not `done`/`resolved`/`wontfix`); both lists
+  reach the prompt as promptArgs from one snapshot; `kastellan tracker list`
+  returns the `listReady` set with `type`. Reopened same day: the release
+  gate is a `Labels: Sandcastle` line (upstream's label), not
+  `Status: ready-for-agent`; `kastellan tracker release` adds it; label name
+  configurable, none = ungated; untyped tickets count as `task` by default
+  (configurable). Supersedes the `listReady` definition in the table-contract
+  answer and amends the type-normalization contract.
 
 ## Not yet specified
 

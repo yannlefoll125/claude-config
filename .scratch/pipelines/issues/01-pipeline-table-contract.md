@@ -67,6 +67,9 @@ out-of-code knobs" are both expressible; the contract mandates neither.
    `ready-for-agent`, normalized `Type:` ∈ set) and the plan prompt as a
    `PIPELINES` promptArg. Which channel drives ticket choice is ticket 03's
    decision; neither is foreclosed.
+   *Superseded in part 2026-12-13*: the `listReady` definition here is
+   replaced by the planner pre-filtering answer
+   (`03-planner-prefiltering.md`, item 9: label gate, not `ready-for-agent`).
 8. **Keys-as-authority CLI**: `kastellan pipelines [file]`, optional
    positional path defaulting to `.sandcastle/pipelines.yaml`, prints the
    `pipelines:` keys one per line. Missing file prints exactly `task`;
