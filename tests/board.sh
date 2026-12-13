@@ -1,10 +1,10 @@
 # Issue board server: start the real server on an ephemeral port against a
 # fixture tracker tree and assert on the JSON it serves.
 
-# start_board <root> — sets BOARD_URL; server is killed on test exit.
+# start_board <root> [board args...] — sets BOARD_URL; server is killed on test exit.
 start_board() {
   BOARD_LOG="$TEST_TMP/board.log"
-  (cd "$(dirname "$1")" && KASTELLAN_BOARD_PORT=0 npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" board "$1") >"$BOARD_LOG" 2>&1 &
+  (cd "$(dirname "$1")" && KASTELLAN_BOARD_PORT=0 npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" board "$@") >"$BOARD_LOG" 2>&1 &
   BOARD_PID=$!
   trap 'kill "$BOARD_PID" 2>/dev/null; teardown_test' EXIT
   local i
@@ -255,6 +255,23 @@ test_board_reads_shared_config_file_for_port_and_root() {
   start_board "$FIX"
   run curl -fsS "$BOARD_URL/api/board"
   case "$output" in *'"audit":false'*) ;; *) fail "config file ignored: $output" ;; esac
+}
+
+test_board_port_flag_overrides_env_and_config() {
+  make_fixture
+  mkdir -p "$TEST_TMP/fixture/.sandcastle"
+  printf '{"board":{"port":1}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  local port=$((20000 + RANDOM % 20000))
+  start_board "$FIX" --port "$port"
+  assert_eq "http://localhost:$port" "$BOARD_URL"
+  run curl -fsS -o /dev/null -w '%{http_code}' "$BOARD_URL/api/board"
+  assert_eq 200 "$output"
+}
+
+test_board_port_flag_rejects_non_numeric() {
+  make_fixture
+  run bash -c 'cd "$1" && npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" board --port abc 2>&1' _ "$TEST_TMP/fixture"
+  case "$output" in *'--port must be an integer'*) ;; *) fail "no port error: $output" ;; esac
 }
 
 test_board_page_renders_unknown_roles_generically() {

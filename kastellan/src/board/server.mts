@@ -20,6 +20,8 @@ export type BoardOptions = {
   /** Page file override (else the packaged index.html). */
   page?: string;
   config?: KastellanConfig;
+  /** Port override (else config board.port, which already honours KASTELLAN_BOARD_PORT). */
+  port?: number;
 };
 
 export function startBoard(opts: BoardOptions = {}): Promise<{ server: Server; port: number; url: string }> {
@@ -34,7 +36,7 @@ export function startBoard(opts: BoardOptions = {}): Promise<{ server: Server; p
   // Page file served at "/"; its content hash rides the board poll so open tabs can self-reload.
   const pageFile = resolve(opts.page ?? (opts.env ?? process.env).KASTELLAN_BOARD_PAGE ?? join(here, "index.html"));
   const pageHash = () => createHash("sha256").update(readFileSync(pageFile)).digest("hex").slice(0, 16);
-  const port = cfg.board.port;
+  const port = opts.port ?? cfg.board.port;
 
   const dirs = (p: string) =>
     readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
