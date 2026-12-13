@@ -30,5 +30,7 @@ to 55.
       every renamed name, old next to new.
 - [ ] No README passage still describes the old list meaning or uses an old
       `board` name for the web app.
-- [ ] The package version is bumped by one minor and the lockfile agrees.
+- [ ] The package version in `kastellan/package.json` is bumped by one minor.
+      Do not pack or pin a release: the root `package.json` pin, `releases/`
+      and the lockfiles stay unchanged (see `docs/adr/0013-the-loop-runs-a-pinned-kastellan-release.md`).
 - [ ] The package typechecks strict and the full test suite passes.
