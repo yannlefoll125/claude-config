@@ -72,6 +72,17 @@ sources tickets edit. A git worktree or tag is not a release mechanism here.
     (`kastellan/src/...`), changed as part of the hand-made pin set-up. Only
     the loop's entry imports the package by name.
 
+## Progress
+
+- **Step 1 done 2026-12-13:** release 0.3.0 cut from current source (0.2.0
+  lacked only the dashboard `--port` flag) and pinned; workspace dropped;
+  recorded in `docs/adr/0013-the-loop-runs-a-pinned-kastellan-release.md`,
+  how-to in `.claude/CLAUDE.md`. One refinement of decision 15: the
+  typecheck-only consumer fixtures (`main.ported.mts`, `dropin.ported.mts`,
+  the generated init file) keep the by-name import, since that import is
+  their subject, and reach the source through a `paths` mapping in
+  `tests/kastellan/tsconfig.json`.
+
 ## Consequences for existing artifacts
 
 - `.scratch/pipelines/sandcastle/spec.md` and its tickets 01 to 04 target a
@@ -106,10 +117,6 @@ sources tickets edit. A git worktree or tag is not a release mechanism here.
 
 ## Not verified
 
-- The full test suite under the no-workspace arrangement.
-- Which tests import `@ylefoll/kastellan` by name was read from the files
-  (`tests/kastellan.sh` smoke test, `tests/kastellan/*.mts`), not confirmed
-  by a run.
 - `npm run board` and the `kastellan board` command against a tarball install
   (the root script runs `kastellan/src/cli.ts`, so the dashboard stays live).
 - The `kastellan` command run from outside a project makes npx download tsx,

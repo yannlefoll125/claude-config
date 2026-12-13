@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { OutputObjectDefinition } from "@ai-hero/sandcastle";
-import { createDropin, instrument } from "@ylefoll/kastellan";
+import { createDropin, instrument } from "../../kastellan/src/index.ts";
 import { createFake } from "./fake-sandcastle.mts";
 
 const [mode, dir] = process.argv.slice(2) as [string, string];

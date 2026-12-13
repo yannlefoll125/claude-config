@@ -1,8 +1,9 @@
-# The kastellan workspace package: resolvable by scoped name, strict-clean.
+# The kastellan package source: importable by path, strict-clean. Tests reach the source by
+# path; the by-name import resolves to the pinned release (docs/adr/0013), which only the loop uses.
 
 test_kastellan_package_importable_from_repo_code() {
   cat > "$REPO/_kastellan_smoke.mts" <<'EOF'
-import { kastellanSmoke } from "@ylefoll/kastellan";
+import { kastellanSmoke } from "./kastellan/src/index.ts";
 console.log(kastellanSmoke);
 EOF
   run "$REPO/node_modules/.bin/tsx" "$REPO/_kastellan_smoke.mts"

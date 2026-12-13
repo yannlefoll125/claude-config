@@ -1,6 +1,6 @@
 // Scripted stand-in for @ai-hero/sandcastle (seam-2 tests); only the surface the wrapper touches is honest.
 import type { LoggingOption, RunResult, Sandbox } from "@ai-hero/sandcastle";
-import type { SandcastleModule } from "@ylefoll/kastellan";
+import type { SandcastleModule } from "../../kastellan/src/index.ts";
 
 export type ScriptedRun = {
   /** Matched against options.name to pick the script. */
