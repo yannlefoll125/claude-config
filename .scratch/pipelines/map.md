@@ -107,6 +107,12 @@ resolved.
   missing file → `task`, unparseable file errors); `--types a,b` narrows and
   refuses a name that is not a table key; untyped tickets are filtered and
   shown as `task`.
+- [Release command rules](issues/08-release-command-rules.md):
+  resolved — release labels open tickets of a pipeline type only, ignores
+  `Status:` beyond closed (but reports it), labels blocked tickets, covers an
+  effort's own `issues/` only; bare call lists what is releasable;
+  `tracker unrelease` is the inverse; text report plus `--json`; both
+  commands refuse in ungated mode.
 
 ## Not yet specified
 
