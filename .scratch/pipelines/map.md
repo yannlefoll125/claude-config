@@ -34,7 +34,14 @@ resolved.
 - Skills per ticket type: grilling tickets → Skill "mattpocock-skills:grilling"
   + "mattpocock-skills:domain-modeling"; research → "mattpocock-skills:research".
 - Board type chip: in scope for the kastellan sub-effort, flagged cuttable —
-  no open decision, goes straight into that spec.
+  no open decision, goes straight into that spec. (Found 2026-12-13: cards
+  already carry `type` and the page renders a type badge; what remains is
+  applying the type normalization.)
+- Vocabulary (adopted 2026-12-13): **Kastellan Dashboard** (`dashboard`) = the
+  web app `kastellan` serves, formerly "the board". **Board** = one view over
+  the tickets inside the dashboard. **Tracker board** = the board whose
+  columns are the tracker's `Status:` values. **Loop board** = a future board
+  of derived loop states (out of scope here).
 - Principle — kastellan stands on top of the stock local-markdown tracker
   (as the mattpocock skills write it) and needs no cooperation from any skill
   or from the claude-config suite: it reads tickets as they are and keeps its
@@ -84,6 +91,11 @@ resolved.
   configurable, none = ungated; untyped tickets count as `task` by default
   (configurable). Supersedes the `listReady` definition in the table-contract
   answer and amends the type-normalization contract.
+- [Board treatment of released tickets](issues/05-board-released-tickets.md):
+  resolved — tracker board keeps status-only columns and shows labels as
+  chips (generic `labels` list on each card), no filter; the web app is
+  renamed Kastellan Dashboard, `dashboard` in every technical name, no
+  aliases; the loop board is ruled out of scope.
 
 ## Not yet specified
 
@@ -102,3 +114,7 @@ resolved.
 - Staged/sequential pipeline runs (meta orchestration) — richer `--pipelines`
   grammars; sequencing is composed from multiple invocations in the shell.
 - Agent-arbitrated path selection inside a pipeline.
+- Loop board: a second dashboard board showing derived loop states for each
+  ticket. A sizeable feature beyond the chip this map scoped; filed as
+  [inbox draft](../inbox/loop-board.md), spun off from
+  [Board treatment of released tickets](issues/05-board-released-tickets.md).
