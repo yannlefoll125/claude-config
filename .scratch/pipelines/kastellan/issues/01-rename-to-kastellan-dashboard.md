@@ -14,7 +14,7 @@ Dashboard" decisions and user stories 44 to 48.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 **Type:** task
 

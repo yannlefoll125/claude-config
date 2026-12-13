@@ -21,7 +21,7 @@ the release command rules answer (`../../issues/08-release-command-rules.md`).
 
 **Blocked by:** 03
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 **Type:** task
 
