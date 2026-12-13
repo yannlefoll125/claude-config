@@ -16,7 +16,7 @@ to 55.
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Type:** task
 

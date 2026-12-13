@@ -11,7 +11,7 @@ stories 49, 50 and 52; the choice comes from the board treatment answer
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Type:** task
 

@@ -15,7 +15,7 @@ shape, for the orchestrator to use as planner context. See the spec's
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Type:** task
 

@@ -18,7 +18,7 @@ and "Configuration" decisions and user stories 29 to 32, 38 to 41 and 51.
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Type:** task
 
