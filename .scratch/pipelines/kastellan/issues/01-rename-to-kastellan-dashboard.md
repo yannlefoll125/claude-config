@@ -14,7 +14,7 @@ Dashboard" decisions and user stories 44 to 48.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -39,3 +39,7 @@ Dashboard" decisions and user stories 44 to 48.
       names, and assert the old command, variables and endpoint no longer
       work.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
