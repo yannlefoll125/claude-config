@@ -1,8 +1,8 @@
-# Sandcastle tab seam: synthetic lifecycle events -> recorder -> real board
+# Sandcastle tab seam: synthetic lifecycle events -> recorder -> real dashboard
 # server -> JSON from /api/sandcastle. Needs start_dashboard from dashboard.sh.
 source "$TESTS_DIR/dashboard.sh"
 
-# start_sc_dashboard — board on an empty tracker, serving $SC_STATUS.
+# start_sc_dashboard — dashboard on an empty tracker, serving $SC_STATUS.
 start_sc_dashboard() {
   mkdir -p "$TEST_TMP/empty/.scratch"
   KASTELLAN_PATHS_STATUS="$SC_STATUS" start_dashboard "$TEST_TMP/empty/.scratch"
