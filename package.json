@@ -7,7 +7,8 @@
   "scripts": {
     "sandcastle": "npx tsx .sandcastle/main.mts",
     "board": "tsx watch kastellan/src/cli.ts board",
-    "kastellan:pack": "sh -c 'npm version \"${1:-minor}\" -w kastellan --no-git-tag-version --no-workspaces-update && npm install --package-lock-only --ignore-scripts && mkdir -p dist && npm pack -w kastellan --pack-destination dist' --"
+    "kastellan:pack": "sh -c 'npm version \"${1:-minor}\" -w kastellan --no-git-tag-version --no-workspaces-update && npm install --package-lock-only --ignore-scripts && mkdir -p dist && npm pack -w kastellan --pack-destination dist' --",
+    "kastellan:pack:snapshot": "node kastellan/scripts/pack-snapshot.mjs"
   },
   "devDependencies": {
     "@ai-hero/sandcastle": "^0.19.0",
