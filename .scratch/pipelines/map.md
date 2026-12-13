@@ -124,8 +124,11 @@ resolved.
 
 ## Not yet specified
 
-Nothing: every decision ticket is resolved and the fog is cleared. The map
-is done; next is `/to-spec` for the kastellan half, then the sandcastle half.
+Nothing: every decision ticket is resolved and the fog is cleared.
+Destination reached 2026-12-13: both halves are specced and ticketed
+([kastellan](kastellan/spec.md), [sandcastle](sandcastle/spec.md)). No ticket
+is released yet; see the dogfooding hazard in the sandcastle spec's Further
+Notes.
 
 ## Out of scope
 
