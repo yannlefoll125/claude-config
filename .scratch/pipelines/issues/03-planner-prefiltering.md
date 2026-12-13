@@ -101,3 +101,7 @@ upstream and leaves `Status:` to triage).
 Left open, now on the map's Not yet specified: board treatment of released
 tickets; this repo's migration to the label; which types `kastellan tracker
 list` uses when called bare.
+
+*Amended 2026-12-13* by the label-gate migration answer
+(`06-label-gate-migration.md`, item 3): this repo does not opt out; untyped
+tickets count as `task` here too.

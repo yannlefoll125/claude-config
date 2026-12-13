@@ -96,6 +96,12 @@ resolved.
   chips (generic `labels` list on each card), no filter; the web app is
   renamed Kastellan Dashboard, `dashboard` in every technical name, no
   aliases; the loop board is ruled out of scope.
+- [This repo's migration to the label gate](issues/06-label-gate-migration.md):
+  resolved — this repo runs the stock path: `/to-sandcastle` becomes a thin
+  wrapper over `kastellan tracker release` plus the commit step; tickets are
+  published at stock `ready-for-agent`; the `Type: task` requirement is
+  dropped (untyped = `task`, no opt-out); carried by the sandcastle half as
+  one cutover with `main.mts`.
 
 ## Not yet specified
 
