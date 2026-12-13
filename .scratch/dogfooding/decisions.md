@@ -83,12 +83,27 @@ sources tickets edit. A git worktree or tag is not a release mechanism here.
   their subject, and reach the source through a `paths` mapping in
   `tests/kastellan/tsconfig.json`.
 
+- **Step 2 started 2026-12-13:** kastellan ticket 01 ran through the loop on
+  the pinned release and is `done`. Tickets 02 to 07 were released, then put
+  back to `ready-for-human` by the user; ticket 07's version criterion now
+  forbids packing or pinning a release.
+
 ## Consequences for existing artifacts
 
 - `.scratch/pipelines/sandcastle/spec.md` and its tickets 01 to 04 target a
   module beside the entry in `.sandcastle/`. They must not be released as
   written; step 3 above replaces them.
 - The kastellan half (`.scratch/pipelines/kastellan/`) looks unaffected.
+
+## Rules the step 3 respec must carry
+
+- No ticket edits `.sandcastle/`. Until the switch, `main.mts` and its prompts
+  are still read live from the checkout, so they must hold still while the
+  loop builds their replacement in `kastellan/src/`.
+- The switch to the thin entry is one commit made by hand, outside the loop:
+  cut and pin a release that contains the loop and handlers, replace
+  `.sandcastle/main.mts` with the thin entry, and remove the prompt files
+  from `.sandcastle/`.
 
 ## Verified facts used
 
@@ -117,7 +132,7 @@ sources tickets edit. A git worktree or tag is not a release mechanism here.
 
 ## Not verified
 
-- `npm run board` and the `kastellan board` command against a tarball install
+- `npm run dashboard` and the `kastellan dashboard` command against a tarball install
   (the root script runs `kastellan/src/cli.ts`, so the dashboard stays live).
 - The `kastellan` command run from outside a project makes npx download tsx,
   because its shebang resolves tsx from the working directory.
