@@ -1,6 +1,6 @@
 {
   "name": "@ylefoll/kastellan",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Distributable AFK orchestrator, board and audit trail, layered on @ai-hero/sandcastle.",
   "license": "MIT",
   "type": "module",
