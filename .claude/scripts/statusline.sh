@@ -46,6 +46,8 @@ elif [ -n "${ANTHROPIC_AUTH_TOKEN:-}" ]; then
   vector="auth token"
 elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
   vector="API key …${ANTHROPIC_API_KEY: -4}"
+elif [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+  vector="setup-token"
 elif [ -n "$email" ]; then
   case "$user_tier" in
     *max_5x*) tier="Max 5x" price='$100/mo' ;;
@@ -70,3 +72,4 @@ else
   login="$vector"
 fi
 [ -n "$login" ] && printf '\033[2m | %s\033[0m' "$login"
+exit 0
