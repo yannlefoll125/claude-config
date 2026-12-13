@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "sandcastle": "npx tsx .sandcastle/main.mts",
-    "board": "tsx watch kastellan/src/cli.ts board",
+    "dashboard": "tsx watch kastellan/src/cli.ts dashboard",
     "kastellan:pack": "sh -c 'npm version \"${1:-minor}\" --prefix kastellan --no-git-tag-version && mkdir -p releases && npm pack ./kastellan --pack-destination releases' --",
     "kastellan:pack:snapshot": "node kastellan/scripts/pack-snapshot.mjs"
   },

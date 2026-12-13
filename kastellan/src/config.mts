@@ -8,7 +8,7 @@ export type KastellanConfig = {
   tracker: { kind: string; root: string };
   recorder: boolean;
   audit: { enabled: boolean; commit: boolean };
-  board: { port: number };
+  dashboard: { port: number };
   paths: { status: string; audit: string; logs: string };
 };
 
@@ -16,7 +16,7 @@ export const defaultConfig = (): KastellanConfig => ({
   tracker: { kind: "local-md", root: ".scratch" },
   recorder: true,
   audit: { enabled: true, commit: true },
-  board: { port: 4173 },
+  dashboard: { port: 4173 },
   paths: { status: ".sandcastle/status.json", audit: ".sandcastle/audit.jsonl", logs: ".sandcastle/logs" },
 });
 

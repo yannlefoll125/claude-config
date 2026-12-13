@@ -19,7 +19,7 @@ export type InitOptions = {
   model?: string;
   sandbox?: string;
   imageName?: string;
-  boardPort?: number;
+  dashboardPort?: number;
   recorder?: boolean;
   audit?: boolean;
   auditCommit?: boolean;
@@ -116,7 +116,7 @@ function nonDefaults(o: InitOptions): Record<string, unknown> {
   if (o.audit !== undefined && o.audit !== d.audit.enabled) audit.enabled = o.audit;
   if (o.auditCommit !== undefined && o.auditCommit !== d.audit.commit) audit.commit = o.auditCommit;
   if (Object.keys(audit).length) out.audit = audit;
-  if (o.boardPort !== undefined && o.boardPort !== d.board.port) out.board = { port: o.boardPort };
+  if (o.dashboardPort !== undefined && o.dashboardPort !== d.dashboard.port) out.dashboard = { port: o.dashboardPort };
   return out;
 }
 

@@ -230,7 +230,7 @@ export function instrument(sc: SandcastleModule, cfg: InstrumentConfig) {
     createSandbox,
     /** Advance the plan cycle on both streams. */
     setCycle: (cycle: number, max?: number) => { recorder.setCycle(cycle, max); audit.setCycle(cycle); },
-    /** Mark an already-finished leg failed on the live board (today's `recorder.fail(fastId)` at escalation). */
+    /** Mark an already-finished leg failed on the live dashboard (today's `recorder.fail(fastId)` at escalation). */
     markFailed: (tag: RunTag) => recorder.fail(tag.runId),
   };
 }

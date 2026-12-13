@@ -1,20 +1,20 @@
-# Issue board server: start the real server on an ephemeral port against a
+# Kastellan Dashboard server: start the real server on an ephemeral port against a
 # fixture tracker tree and assert on the JSON it serves.
 
-# start_board <root> [board args...] — sets BOARD_URL; server is killed on test exit.
-start_board() {
-  BOARD_LOG="$TEST_TMP/board.log"
-  (cd "$(dirname "$1")" && KASTELLAN_BOARD_PORT=0 npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" board "$@") >"$BOARD_LOG" 2>&1 &
-  BOARD_PID=$!
-  trap 'kill "$BOARD_PID" 2>/dev/null; teardown_test' EXIT
+# start_dashboard <root> [dashboard args...] — sets DASHBOARD_URL; server is killed on test exit.
+start_dashboard() {
+  DASHBOARD_LOG="$TEST_TMP/dashboard.log"
+  (cd "$(dirname "$1")" && KASTELLAN_DASHBOARD_PORT=0 npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" dashboard "$@") >"$DASHBOARD_LOG" 2>&1 &
+  DASHBOARD_PID=$!
+  trap 'kill "$DASHBOARD_PID" 2>/dev/null; teardown_test' EXIT
   local i
   for i in $(seq 100); do
-    BOARD_URL="$(grep -o 'http://localhost:[0-9]*' "$BOARD_LOG" || true)"
-    [ -n "$BOARD_URL" ] && return 0
+    DASHBOARD_URL="$(grep -o 'http://localhost:[0-9]*' "$DASHBOARD_LOG" || true)"
+    [ -n "$DASHBOARD_URL" ] && return 0
     sleep 0.1
   done
-  cat "$BOARD_LOG" >&2
-  fail "board server did not start"
+  cat "$DASHBOARD_LOG" >&2
+  fail "dashboard server did not start"
 }
 
 make_fixture() {
@@ -30,8 +30,8 @@ make_fixture() {
 
 test_board_serves_lanes_cards_and_bodies() {
   make_fixture
-  start_board "$FIX"
-  run curl -fsS "$BOARD_URL/api/board"
+  start_dashboard "$FIX"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   assert_status 0
   local lanes cards
   lanes="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.name).join(","))')"
@@ -43,14 +43,14 @@ test_board_serves_lanes_cards_and_bodies() {
 
 test_board_reflects_edits_and_is_read_only() {
   make_fixture
-  start_board "$FIX"
+  start_dashboard "$FIX"
   printf '# 01: First\n\nStatus: done\n' > "$FIX/alpha/issues/01-first.md"
-  run curl -fsS "$BOARD_URL/api/board"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   case "$output" in *'"status":"done"'*) ;; *) fail "edit not reflected" ;; esac
-  run curl -sS -o /dev/null -w '%{http_code}' -X POST "$BOARD_URL/api/board"
+  run curl -sS -o /dev/null -w '%{http_code}' -X POST "$DASHBOARD_URL/api/dashboard"
   assert_eq 405 "$output"
-  run curl -fsS "$BOARD_URL/"
-  case "$output" in *"Issue board"*) ;; *) fail "page not served" ;; esac
+  run curl -fsS "$DASHBOARD_URL/"
+  case "$output" in *"Kastellan Dashboard"*) ;; *) fail "page not served" ;; esac
 }
 
 test_board_maps_statuses_to_columns() {
@@ -61,8 +61,8 @@ test_board_maps_statuses_to_columns() {
   done
   printf '# T nostatus\n\nno status line here\n' > "$R/e/issues/nostatus.md"
   printf '# W\n\nType: research\nStatus: claimed\n' > "$R/e/issues/wf.md"
-  start_board "$R"
-  run curl -fsS "$BOARD_URL/api/board"
+  start_dashboard "$R"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   local got
   got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.flatMap(l=>l.cards.map(c=>c.id.split("/").pop()+"|"+c.status+"|"+c.column+"|"+c.type)).join("\n"))')"
   local want='bogus-status.md|bogus-status|inbox|null
@@ -92,8 +92,8 @@ test_board_flags_blocked_cards() {
   printf '# 01 other lane\n\nStatus: ready-for-agent\n' > "$R/f/issues/01-x.md"
   printf '# 02 cross\n\n**Blocked by:** 01\n\nStatus: ready-for-agent\n' > "$R/f/issues/02-y.md"
   printf '# 03 cross-lane\n\n**Blocked by:** 02\n\nStatus: ready-for-agent\n' > "$R/f/issues/03-z.md"
-  start_board "$R"
-  run curl -fsS "$BOARD_URL/api/board"
+  start_dashboard "$R"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   local got
   got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.flatMap(l=>l.cards.map(c=>l.name+c.id.split("/").pop().slice(0,2)+"="+c.blocked)).join(" "))')"
   local want='e01=false e02=false e03=true e04=false e05=true e06=true e07=false f01=false f02=true f03=true'
@@ -109,8 +109,8 @@ test_board_sub_effort_lanes_are_scoped_and_labeled() {
   printf '# 01: C\n\nStatus: needs-triage\nBlocked by: 01\n' > "$R/umb/two/issues/01-c.md"
   printf '# 01: D\n\nStatus: done\n' > "$R/umb/one/deep/issues/01-d.md"
   printf '# X\n' > "$R/umb/plain/x.md"
-  start_board "$R"
-  run curl -fsS "$BOARD_URL/api/board"
+  start_dashboard "$R"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   local got
   got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.label+"|"+l.parent+"|"+l.cards.map(c=>c.id.replace(".scratch/","")).join(",")).join("\n"))')"
   local want='umb / one|umb|umb/one/issues/01-a.md,umb/one/issues/02-b.md
@@ -121,8 +121,8 @@ umb|null|umb/issues/01-p.md'
 
 test_board_payload_carries_full_body_and_path_per_card() {
   make_fixture
-  start_board "$FIX"
-  run curl -fsS "$BOARD_URL/api/board"
+  start_dashboard "$FIX"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   local got
   got="$(printf '%s' "$output" | node -e 'const fs=require("fs");const b=JSON.parse(fs.readFileSync(0));const bad=[];for(const l of b.lanes)for(const c of l.cards){const f=process.argv[1]+"/"+c.id;if(c.body!==fs.readFileSync(f,"utf8")||!c.id.startsWith(".scratch/")||c.id.startsWith("/"))bad.push(c.id)}console.log(bad.join(",")||"ok")' "$(dirname "$FIX")")"
   [ "$got" = "ok" ] || fail "cards with wrong body/path: $got"
@@ -143,10 +143,10 @@ test_board_lane_chrome_flags_counts_spec_and_order() {
   printf '# 1\n\nStatus: done\n' > "$R/cat/issues/01.md"
   # equal mtimes everywhere: ties fall back to name order
   find "$R" -exec touch -d '2026-01-01 00:00:00' {} +
-  start_board "$R"
+  start_dashboard "$R"
   local want got
   for want in 1 2; do
-    run curl -fsS "$BOARD_URL/api/board"
+    run curl -fsS "$DASHBOARD_URL/api/dashboard"
     got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.name+"|"+l.allDone+"|"+Object.values(l.counts).join("")+"|"+l.spec).join("\n"))')"
     [ "$got" = "bob|false|00210|.scratch/bob/spec.md
 zed|false|10000|null
@@ -168,8 +168,8 @@ test_board_lanes_ordered_by_recency() {
   touch -d '2026-01-02' "$R/bb/issues/01.md"
   touch -d '2026-01-09' "$R/cc/issues/01.md"
   touch -d '2026-01-03' "$R/dd/issues/01.md"
-  start_board "$R"
-  lane_order() { run curl -fsS "$BOARD_URL/api/board"; got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.name).join(","))')"; }
+  start_dashboard "$R"
+  lane_order() { run curl -fsS "$DASHBOARD_URL/api/dashboard"; got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.map(l=>l.name).join(","))')"; }
   lane_order
   [ "$got" = "aa,bb,cc,dd" ] || fail "order was: $got"
   touch -d '2026-02-01' "$R/bb/issues/01.md"
@@ -192,10 +192,10 @@ test_board_script_restarts_server_on_code_change() {
   mkdir -p "$copy/.scratch"
   cp -r "$REPO/kastellan/src" "$copy/src"
   echo '{"type":"module"}' > "$copy/package.json"
-  cmd="$(node -e 'console.log(require(process.argv[1]).scripts.board)' "$REPO/package.json")"
+  cmd="$(node -e 'console.log(require(process.argv[1]).scripts.dashboard)' "$REPO/package.json")"
   cmd="${cmd//kastellan\/src\/cli.ts/$copy/src/cli.ts}"
   cd "$REPO"
-  PATH="$REPO/node_modules/.bin:$PATH" KASTELLAN_BOARD_PORT=0 setsid bash -c "exec $cmd $copy/.scratch" >"$log" 2>&1 &
+  PATH="$REPO/node_modules/.bin:$PATH" KASTELLAN_DASHBOARD_PORT=0 setsid bash -c "exec $cmd $copy/.scratch" >"$log" 2>&1 &
   WATCH_PID=$!
   trap 'kill -- -"$WATCH_PID" 2>/dev/null; teardown_test' EXIT
   for i in $(seq 100); do
@@ -204,12 +204,12 @@ test_board_script_restarts_server_on_code_change() {
     sleep 0.1
   done
   [ -n "$url" ] || { cat "$log" >&2; fail "watched server did not start"; }
-  run curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/board"
+  run curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/dashboard"
   assert_eq 405 "$output"
-  sed -i 's/writeHead(405,/writeHead(418,/' "$copy/src/board/server.mts"
+  sed -i 's/writeHead(405,/writeHead(418,/' "$copy/src/dashboard/server.mts"
   for i in $(seq 100); do
     url="$(latest_url)"
-    code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/board" 2>/dev/null || true)"
+    code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$url/api/dashboard" 2>/dev/null || true)"
     [ "$code" = 418 ] && return 0
     sleep 0.1
   done
@@ -219,10 +219,10 @@ test_board_script_restarts_server_on_code_change() {
 
 test_board_poll_carries_page_hash_that_tracks_page_file() {
   make_fixture
-  cp "$REPO/kastellan/src/board/index.html" "$TEST_TMP/page.html"
-  KASTELLAN_BOARD_PAGE="$TEST_TMP/page.html" start_board "$FIX"
+  cp "$REPO/kastellan/src/dashboard/index.html" "$TEST_TMP/page.html"
+  KASTELLAN_DASHBOARD_PAGE="$TEST_TMP/page.html" start_dashboard "$FIX"
   local h1 h2 h3
-  hash_of() { curl -fsS "$BOARD_URL/api/board" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).pageHash||"")'; }
+  hash_of() { curl -fsS "$DASHBOARD_URL/api/dashboard" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).pageHash||"")'; }
   h1="$(hash_of)"
   [ -n "$h1" ] || fail "no pageHash in poll"
   printf '<!-- x -->' >> "$TEST_TMP/page.html"
@@ -235,16 +235,16 @@ test_board_poll_carries_page_hash_that_tracks_page_file() {
 
 test_board_tabs_follow_config_toggles() {
   make_fixture
-  start_board "$FIX"
-  run curl -fsS "$BOARD_URL/api/board"
+  start_dashboard "$FIX"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   case "$output" in *'"tabs":{"sandcastle":true,"audit":true}'*) ;; *) fail "default tabs: $output" ;; esac
-  kill "$BOARD_PID"
-  KASTELLAN_AUDIT_ENABLED=0 KASTELLAN_RECORDER=false start_board "$FIX"
-  run curl -fsS "$BOARD_URL/api/board"
+  kill "$DASHBOARD_PID"
+  KASTELLAN_AUDIT_ENABLED=0 KASTELLAN_RECORDER=false start_dashboard "$FIX"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   case "$output" in *'"tabs":{"sandcastle":false,"audit":false}'*) ;; *) fail "off tabs: $output" ;; esac
-  run curl -sS -o /dev/null -w '%{http_code}' "$BOARD_URL/api/audit"
+  run curl -sS -o /dev/null -w '%{http_code}' "$DASHBOARD_URL/api/audit"
   assert_eq 404 "$output"
-  run curl -sS -o /dev/null -w '%{http_code}' "$BOARD_URL/api/sandcastle"
+  run curl -sS -o /dev/null -w '%{http_code}' "$DASHBOARD_URL/api/sandcastle"
   assert_eq 404 "$output"
 }
 
@@ -252,29 +252,41 @@ test_board_reads_shared_config_file_for_port_and_root() {
   make_fixture
   mkdir -p "$TEST_TMP/fixture/.sandcastle"
   printf '{"tracker":{"root":".scratch"},"audit":{"enabled":false}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
-  start_board "$FIX"
-  run curl -fsS "$BOARD_URL/api/board"
+  start_dashboard "$FIX"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
   case "$output" in *'"audit":false'*) ;; *) fail "config file ignored: $output" ;; esac
 }
 
 test_board_port_flag_overrides_env_and_config() {
   make_fixture
   mkdir -p "$TEST_TMP/fixture/.sandcastle"
-  printf '{"board":{"port":1}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  printf '{"dashboard":{"port":1}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
   local port=$((20000 + RANDOM % 20000))
-  start_board "$FIX" --port "$port"
-  assert_eq "http://localhost:$port" "$BOARD_URL"
-  run curl -fsS -o /dev/null -w '%{http_code}' "$BOARD_URL/api/board"
+  start_dashboard "$FIX" --port "$port"
+  assert_eq "http://localhost:$port" "$DASHBOARD_URL"
+  run curl -fsS -o /dev/null -w '%{http_code}' "$DASHBOARD_URL/api/dashboard"
   assert_eq 200 "$output"
 }
 
 test_board_port_flag_rejects_non_numeric() {
   make_fixture
-  run bash -c 'cd "$1" && npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" board --port abc 2>&1' _ "$TEST_TMP/fixture"
+  run bash -c 'cd "$1" && npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" dashboard --port abc 2>&1' _ "$TEST_TMP/fixture"
   case "$output" in *'--port must be an integer'*) ;; *) fail "no port error: $output" ;; esac
 }
 
 test_board_page_renders_unknown_roles_generically() {
-  run grep -c 'r.role ?? "?"' "$REPO/kastellan/src/board/index.html"
+  run grep -c 'r.role ?? "?"' "$REPO/kastellan/src/dashboard/index.html"
   assert_eq 1 "$output"
+}
+
+test_dashboard_old_board_names_no_longer_work() {
+  make_fixture
+  run bash -c 'cd "$1" && npx --prefix "$REPO" tsx "$REPO/kastellan/src/cli.ts" board 2>&1' _ "$TEST_TMP/fixture"
+  assert_status 2
+  case "$output" in *usage*dashboard*) ;; *) fail "no usage for old command: $output" ;; esac
+  mkdir -p "$TEST_TMP/fixture/.sandcastle"
+  printf '{"board":{"port":1}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  KASTELLAN_BOARD_PORT=1 start_dashboard "$FIX" --port 0
+  run curl -sS -o /dev/null -w '%{http_code}' "$DASHBOARD_URL/api/board"
+  assert_eq 404 "$output"
 }

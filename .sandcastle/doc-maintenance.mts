@@ -105,7 +105,7 @@ export interface DocLegOptions<R extends DocRunResult> {
   branch: string;
   /** Starts one Documenter run in the ticket's sandbox. */
   run: () => Promise<R>;
-  /** Marks a finished run failed on the board (soft failure: Incomplete). */
+  /** Marks a finished run failed on the dashboard (soft failure: Incomplete). */
   markFailed: (result: R) => void;
   repo?: string;
   retries?: number;

@@ -18,7 +18,7 @@
 - The AFK loop runs a packed kastellan release, never `kastellan/src/` (`docs/adr/0013-the-loop-runs-a-pinned-kastellan-release.md`). The root `package.json` pins `file:releases/ylefoll-kastellan-<version>.tgz`; `releases/` is tracked. `kastellan/` is not an npm workspace: with a workspace of the same name npm silently links the source and ignores the pin.
 - Advancing the pin is a manual step between loop runs, with the suite green, never something the loop or a ticket does: `npm run kastellan:pack [patch|minor|major]` (bumps `kastellan/package.json`, packs into `releases/`), then `npm install ./releases/ylefoll-kastellan-<version>.tgz`, then commit the tarball, both lockfiles and both `package.json` files together. Falling back is reverting that commit and running `npm install`.
 - Tests reach kastellan by path (`kastellan/src/...`) so they test what tickets edit. The typecheck-only consumer fixtures in `tests/kastellan/` keep the by-name import and map it to the source through `paths` in their `tsconfig.json`. Only `.sandcastle/main.mts` resolves the name to the pinned release.
-- `npm run board` and `kastellan:pack:snapshot` still use the source directly (the snapshot goes to the gitignored `dist/`).
+- `npm run dashboard` and `kastellan:pack:snapshot` still use the source directly (the snapshot goes to the gitignored `dist/`).
 - Verified 2026-12-13: in this Sandbox the repo mount refuses symlink creation, so `npm install` fails here on the `.bin` links. Verify installs in a clone under the home directory (`npm ci` there), and run the real `npm install` on the host.
 
 <!-- claude-config:begin agent-skills 8e6fbeaa0132 -->

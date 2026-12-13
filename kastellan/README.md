@@ -1,6 +1,6 @@
 # @ylefoll/kastellan
 
-AFK orchestrator pieces layered on `@ai-hero/sandcastle`: status recorder, audit trail, board.
+AFK orchestrator pieces layered on `@ai-hero/sandcastle`: status recorder, audit trail, dashboard.
 
 ## Drop-in module
 
@@ -13,8 +13,8 @@ Same-shaped `run` / `createSandbox` as sandcastle. Importing it reads
 `.sandcastle/kastellan.json` plus `KASTELLAN_*` env, derives session facts, and starts
 recording. Also exported: `config` (the loaded config).
 
-- `setCycle(cycle, max?)` — optional; advances the plan cycle on board and audit.
-- `markFailed(tag)` — marks a finished run failed on the live board.
+- `setCycle(cycle, max?)` — optional; advances the plan cycle on dashboard and audit.
+- `markFailed(tag)` — marks a finished run failed on the live dashboard.
 
 Bagless runs are already instrumented (role = run `name`, else `"agent"`). The bag only
 improves metadata.
@@ -26,7 +26,7 @@ Every `run(...)`, `sandbox.run(...)` and `createSandbox(...)` accepts an optiona
 
 | field | meaning |
 | --- | --- |
-| `role` | any string; `planner`, `implementer`, `reviewer`, `merger` get special board treatment |
+| `role` | any string; `planner`, `implementer`, `reviewer`, `merger` get special dashboard treatment |
 | `model` | model name (sandcastle providers do not expose it, so pass it) |
 | `ticket` | ticket id the run works on |
 | `branch` | branch the run works on (`createSandbox` defaults it to the sandbox branch) |
@@ -43,7 +43,7 @@ Escalation idiom:
 ```ts
 const fast = await run({ name: "impl-fast", /* ... */, kastellan: { role: "implementer", model: "haiku", ticket: id } });
 if (fast.commits.length === 0) {
-  markFailed(fast.kastellan);                    // red on the live board
+  markFailed(fast.kastellan);                    // red on the live dashboard
   await run({ name: "impl-strong", /* ... */,
     kastellan: { role: "implementer", model: "opus", ticket: id, escalatesFrom: fast.kastellan } });
 }

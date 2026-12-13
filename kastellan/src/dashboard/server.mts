@@ -1,6 +1,6 @@
-// Read-only issue board: scans a tracker root and serves the board as JSON
+// Read-only dashboard: scans a tracker root and serves the tracker board as JSON
 // plus one static page. No mutating endpoint exists (non-GET/HEAD → 405).
-// Config (shared loader): tracker.root, paths.status, paths.audit, board.port, recorder, audit.enabled;
+// Config (shared loader): tracker.root, paths.status, paths.audit, dashboard.port, recorder, audit.enabled;
 // KASTELLAN_* env overrides apply. Disabled sources have no tab and their endpoint 404s.
 import { createServer, type Server } from "node:http";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
@@ -11,7 +11,7 @@ import { loadConfig, type KastellanConfig } from "../config.mts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-export type BoardOptions = {
+export type DashboardOptions = {
   /** Project directory; config file and relative paths resolve against it. Default: process.cwd(). */
   cwd?: string;
   env?: NodeJS.ProcessEnv;
@@ -20,11 +20,11 @@ export type BoardOptions = {
   /** Page file override (else the packaged index.html). */
   page?: string;
   config?: KastellanConfig;
-  /** Port override (else config board.port, which already honours KASTELLAN_BOARD_PORT). */
+  /** Port override (else config dashboard.port, which already honours KASTELLAN_DASHBOARD_PORT). */
   port?: number;
 };
 
-export function startBoard(opts: BoardOptions = {}): Promise<{ server: Server; port: number; url: string }> {
+export function startDashboard(opts: DashboardOptions = {}): Promise<{ server: Server; port: number; url: string }> {
   const cwd = resolve(opts.cwd ?? process.cwd());
   const cfg = opts.config ?? loadConfig({ cwd, env: opts.env });
   const root = resolve(cwd, opts.root ?? cfg.tracker.root);
@@ -33,10 +33,10 @@ export function startBoard(opts: BoardOptions = {}): Promise<{ server: Server; p
   const statusFile = resolve(cwd, cfg.paths.status);
   const auditFile = resolve(cwd, cfg.paths.audit);
   const tabs = { sandcastle: cfg.recorder, audit: cfg.audit.enabled };
-  // Page file served at "/"; its content hash rides the board poll so open tabs can self-reload.
-  const pageFile = resolve(opts.page ?? (opts.env ?? process.env).KASTELLAN_BOARD_PAGE ?? join(here, "index.html"));
+  // Page file served at "/"; its content hash rides the dashboard poll so open tabs can self-reload.
+  const pageFile = resolve(opts.page ?? (opts.env ?? process.env).KASTELLAN_DASHBOARD_PAGE ?? join(here, "index.html"));
   const pageHash = () => createHash("sha256").update(readFileSync(pageFile)).digest("hex").slice(0, 16);
-  const port = opts.port ?? cfg.board.port;
+  const port = opts.port ?? cfg.dashboard.port;
 
   const dirs = (p: string) =>
     readdirSync(p, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
@@ -138,7 +138,7 @@ export function startBoard(opts: BoardOptions = {}): Promise<{ server: Server; p
       return;
     }
     const path = new URL(req.url ?? "/", "http://x").pathname;
-    if (path === "/api/board") {
+    if (path === "/api/dashboard") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({ ...scan(), tabs, pageHash: pageHash() }));
     } else if (path === "/api/sandcastle" && tabs.sandcastle) {

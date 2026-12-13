@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Issue board</title>
+<title>Kastellan Dashboard</title>
 <style>
   body { font: 14px system-ui, sans-serif; margin: 1rem; }
   .lane { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1rem; padding: .5rem 1rem; }
@@ -48,7 +48,7 @@
   #panel pre { background: #f6f6f6; padding: .5rem; overflow: auto; }
   #panel code { background: #f0f0f0; }
 </style>
-<h1>Issue board</h1>
+<h1>Kastellan Dashboard</h1>
 <div class="tabs">
   <button id="tab-board" class="active">Board</button>
   <button id="tab-sandcastle">Sandcastle</button>
@@ -63,7 +63,7 @@
   let pageHash = null; // first hash seen; a later different one means the page changed on disk
   async function tick() {
     try {
-      const text = await (await fetch("/api/board", { cache: "no-store" })).text();
+      const text = await (await fetch("/api/dashboard", { cache: "no-store" })).text();
       if (text !== last) {
         last = text;
         const data = JSON.parse(text);
@@ -337,9 +337,9 @@
     }
   }
   for (const t of TABS) document.getElementById("tab-" + t).onclick = () => selectTab(t);
-  // Tabs render only for enabled sources (config recorder / audit.enabled); /api/board reports them.
+  // Tabs render only for enabled sources (config recorder / audit.enabled); /api/dashboard reports them.
   async function init() {
-    try { Object.assign(enabled, (await (await fetch("/api/board", { cache: "no-store" })).json()).tabs ?? {}); } catch (e) { /* keep all */ }
+    try { Object.assign(enabled, (await (await fetch("/api/dashboard", { cache: "no-store" })).json()).tabs ?? {}); } catch (e) { /* keep all */ }
     for (const t of TABS) if (!enabled[t]) { document.getElementById("tab-" + t).hidden = true; document.getElementById(t).hidden = true; }
     tick();
     if (enabled.sandcastle) { tickSc(); setInterval(tickSc, 3000); setInterval(() => { if (scData) renderSc(scData); }, 1000); }

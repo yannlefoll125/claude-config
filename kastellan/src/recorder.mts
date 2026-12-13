@@ -1,10 +1,10 @@
 // Status recorder: writes the current Sandcastle session's agents to a JSON
-// file the board serves. Best-effort — every failure is swallowed so recording
+// file the dashboard serves. Best-effort — every failure is swallowed so recording
 // can never fail the run. Never reads process argv or environment.
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-// Any string; the canonical four keep special board affordances.
+// Any string; the canonical four keep special dashboard affordances.
 export type Role = "planner" | "implementer" | "reviewer" | "merger" | (string & {});
 type Agent = {
   id: string; name: string; role: Role; status: "queued" | "running" | "finished" | "failed";

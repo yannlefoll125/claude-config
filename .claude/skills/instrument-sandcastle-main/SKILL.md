@@ -1,12 +1,12 @@
 ---
 name: instrument-sandcastle-main
-description: Instrument a hand-written sandcastle main file for the kastellan board and audit trail — swap the import to the drop-in module, add judgment bags (role, ticket, branch, escalation, assess) where the code reveals them, verify with tsc --strict. Use when asked to instrument, wire up, or add kastellan to a custom sandcastle main.
+description: Instrument a hand-written sandcastle main file for the kastellan dashboard and audit trail — swap the import to the drop-in module, add judgment bags (role, ticket, branch, escalation, assess) where the code reveals them, verify with tsc --strict. Use when asked to instrument, wire up, or add kastellan to a custom sandcastle main.
 argument-hint: 'path to the main file — omit to find it under .sandcastle/'
 ---
 
 Upgrade a custom sandcastle main file to carry kastellan metadata. API reference: `node_modules/@ylefoll/kastellan/README.md` (drop-in module, judgment bag, result tag, escalation, assess). Read it first; cite it, don't restate it.
 
-Scope: import swap, bags, typecheck. No runtime validation, no board contract beyond the drop-in module (which reads the project's shared kastellan config).
+Scope: import swap, bags, typecheck. No runtime validation, no dashboard contract beyond the drop-in module (which reads the project's shared kastellan config).
 
 ## Steps
 

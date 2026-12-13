@@ -145,23 +145,23 @@ cfg() { # cfg <dir> <js over config object c>; env passes through
 test_config_defaults_when_file_absent() {
   mkdir -p "$TEST_TMP/c1"
   cfg "$TEST_TMP/c1" 'JSON.stringify(c)'
-  assert_eq '{"tracker":{"kind":"local-md","root":".scratch"},"recorder":true,"audit":{"enabled":true,"commit":true},"board":{"port":4173},"paths":{"status":".sandcastle/status.json","audit":".sandcastle/audit.jsonl","logs":".sandcastle/logs"}}' "$output"
+  assert_eq '{"tracker":{"kind":"local-md","root":".scratch"},"recorder":true,"audit":{"enabled":true,"commit":true},"dashboard":{"port":4173},"paths":{"status":".sandcastle/status.json","audit":".sandcastle/audit.jsonl","logs":".sandcastle/logs"}}' "$output"
 }
 
 test_config_partial_file_keeps_other_defaults() {
   mkdir -p "$TEST_TMP/c2/.sandcastle"
-  echo '{"board":{"port":9000},"audit":{"commit":false}}' > "$TEST_TMP/c2/.sandcastle/kastellan.json"
-  cfg "$TEST_TMP/c2" '[c.board.port,c.audit.commit,c.audit.enabled,c.recorder,c.tracker.root].join("|")'
+  echo '{"dashboard":{"port":9000},"audit":{"commit":false}}' > "$TEST_TMP/c2/.sandcastle/kastellan.json"
+  cfg "$TEST_TMP/c2" '[c.dashboard.port,c.audit.commit,c.audit.enabled,c.recorder,c.tracker.root].join("|")'
   assert_eq "9000|false|true|true|.scratch" "$output"
 }
 
 test_config_env_overrides_file_for_every_key() {
   mkdir -p "$TEST_TMP/c3/.sandcastle"
-  echo '{"board":{"port":9000},"recorder":true,"tracker":{"root":"x"}}' > "$TEST_TMP/c3/.sandcastle/kastellan.json"
-  KASTELLAN_BOARD_PORT=1234 KASTELLAN_RECORDER=false KASTELLAN_TRACKER_ROOT=y KASTELLAN_TRACKER_KIND=k \
+  echo '{"dashboard":{"port":9000},"recorder":true,"tracker":{"root":"x"}}' > "$TEST_TMP/c3/.sandcastle/kastellan.json"
+  KASTELLAN_DASHBOARD_PORT=1234 KASTELLAN_RECORDER=false KASTELLAN_TRACKER_ROOT=y KASTELLAN_TRACKER_KIND=k \
   KASTELLAN_AUDIT_ENABLED=0 KASTELLAN_AUDIT_COMMIT=off KASTELLAN_PATHS_STATUS=s KASTELLAN_PATHS_AUDIT=a KASTELLAN_PATHS_LOGS=l \
     cfg "$TEST_TMP/c3" 'JSON.stringify(c)'
-  assert_eq '{"tracker":{"kind":"k","root":"y"},"recorder":false,"audit":{"enabled":false,"commit":false},"board":{"port":1234},"paths":{"status":"s","audit":"a","logs":"l"}}' "$output"
+  assert_eq '{"tracker":{"kind":"k","root":"y"},"recorder":false,"audit":{"enabled":false,"commit":false},"dashboard":{"port":1234},"paths":{"status":"s","audit":"a","logs":"l"}}' "$output"
 }
 
 test_config_variant_is_env_only() {
@@ -173,7 +173,7 @@ test_config_variant_is_env_only() {
 
 test_config_bad_env_value_fails_loudly() {
   mkdir -p "$TEST_TMP/c5"
-  KASTELLAN_BOARD_PORT=abc run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/cfg.mts" "$TEST_TMP/c5" ""
+  KASTELLAN_DASHBOARD_PORT=abc run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/cfg.mts" "$TEST_TMP/c5" ""
   assert_status 1
 }
 
@@ -219,9 +219,9 @@ test_init_blank_scaffolds_tracker_config_and_dropin_import() {
 
 test_init_writes_only_non_default_config() {
   make_init_project
-  run kinit --template simple-loop --board-port 5000 --recorder true --audit false
+  run kinit --template simple-loop --dashboard-port 5000 --recorder true --audit false
   assert_status 0
-  assert_eq '{"audit":{"enabled":false},"board":{"port":5000}}' "$(tr -d ' \n' < "$TEST_TMP/proj/.sandcastle/kastellan.json")"
+  assert_eq '{"audit":{"enabled":false},"dashboard":{"port":5000}}' "$(tr -d ' \n' < "$TEST_TMP/proj/.sandcastle/kastellan.json")"
 }
 
 test_init_all_five_templates_scaffold() {
@@ -263,4 +263,11 @@ test_init_unknown_template_aborts() {
   run kinit --template nope
   assert_status 1
   [ ! -e "$TEST_TMP/proj/.sandcastle" ] || fail ".sandcastle written"
+}
+
+test_config_ignores_old_board_names() {
+  mkdir -p "$TEST_TMP/c6/.sandcastle"
+  echo '{"board":{"port":9000}}' > "$TEST_TMP/c6/.sandcastle/kastellan.json"
+  KASTELLAN_BOARD_PORT=1234 cfg "$TEST_TMP/c6" 'c.dashboard.port'
+  assert_eq 4173 "$output"
 }
