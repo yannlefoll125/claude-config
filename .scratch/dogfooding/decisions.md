@@ -1,0 +1,116 @@
+# Dogfooding structure: decisions
+
+Grilled and walked one by one on 2026-12-13. Problem statement and the facts
+behind it: the AFK loop merges tickets into the checkout it runs from (kastellan
+is consumed through the workspace link, `.sandcastle/main.mts` and its prompts
+are read live).
+
+## Principle
+
+Sources and runtime are separate things. The loop runs deliverables, never the
+sources tickets edit. A git worktree or tag is not a release mechanism here.
+
+## Decisions
+
+1. **Scope of protection.** The structure must remove (a) a bad merge leaving
+   the loop unable to start and (b) a mid-run mismatch between a rewritten
+   prompt and the orchestrator code in memory. A red merge landing on `master`
+   is ordinary merge quality and is out of scope.
+2. **Mechanical merge gate.** Deferred to its own ticket later.
+3. **Kastellan runtime is a release.** The loop runs a packed kastellan
+   release, not the workspace sources. (Supersedes the earlier "pin worktree
+   at a tag" answer.)
+4. **Release storage and pin.** Packed tarballs are committed to the repo in a
+   tracked releases directory; the root `package.json` pins one. Advancing is
+   one manual commit: pack, bump the pin, install. Reverting it falls back.
+   Never done by the loop.
+5. **Handler.** "Handler" (also "pipeline handler"; "executor" is not used) is
+   the named unit that runs one pipeline: a name, an optional settings schema,
+   a run function. This is the handler of the sandcastle spec, but it lives in
+   the kastellan package. Kastellan ships named handlers; a project can
+   register its own.
+6. **Legs and prompts.** A handler has one prompt per leg. Shipped handlers'
+   prompts ship inside the kastellan release. A project may override a shipped
+   handler's prompt per leg, in the pipeline table.
+7. **The loop.** The loop around the handlers (planner run, work-list guard,
+   merge, reconcile, and their three prompts) moves into kastellan as one
+   shipped loop, built so further named loops can be added later. No second
+   loop is designed now.
+8. **Project side.** `.sandcastle/main.mts` is thin and project-owned: it
+   registers handlers and points at the pipeline table. The project also owns
+   the table, its own handlers and their prompts, `CODING_STANDARDS.md`, and
+   state and secrets (`.env`, `audit.jsonl`, `status.json`).
+9. **Distribution to other projects.** Through the existing claude-config
+   install and push channel, no registry, and only for projects that opt in to
+   kastellan (interpretation: a skills subscription alone does not bring it).
+10. **Order of work.**
+    1. Set up the committed, pinned kastellan release by hand, outside the loop.
+    2. Release the seven kastellan-half tickets through the loop.
+    3. Revise the sandcastle spec (`/to-spec`, then `/to-tickets`) so the loop,
+       handlers and prompts land in the kastellan package; release it. The
+       final switch to the thin entry is made by hand with a release bump.
+
+11. **Opt-in to kastellan delivery.** A key in the project's Intent file
+    (`.claude/claude-config.json`). Whether Apply or the install script places
+    the tarball is left to the spec. Constraint: kastellan will move to its
+    own repo later, so claude-config only ever consumes kastellan as a release
+    tarball and kastellan knows nothing about claude-config.
+12. **Loop prompts.** The loop's own three prompts (plan, merge, reconcile)
+    are fixed in the release for now, with no project override. A loop section
+    in the pipeline table is a possible later addition.
+13. **Compatibility.** Below 1.0, breaking changes to the entry imports, the
+    table format or the handler API are allowed in any release, provided the
+    release notes say what to change and the loop refuses to start with a
+    message naming the mismatch.
+14. **No npm workspace.** The root drops `workspaces`, pins
+    `file:releases/ylefoll-kastellan-<version>.tgz`, and takes over kastellan's
+    dev dependencies (`typescript`, `@types/node`). `kastellan:pack` is
+    rewritten without the workspace flag (`npm version <bump> --prefix
+    kastellan --no-git-tag-version && npm pack ./kastellan --pack-destination
+    <dir>` worked in testing).
+15. **Tests test source.** Every kastellan test reaches the source by path
+    (`kastellan/src/...`), changed as part of the hand-made pin set-up. Only
+    the loop's entry imports the package by name.
+
+## Consequences for existing artifacts
+
+- `.scratch/pipelines/sandcastle/spec.md` and its tickets 01 to 04 target a
+  module beside the entry in `.sandcastle/`. They must not be released as
+  written; step 3 above replaces them.
+- The kastellan half (`.scratch/pipelines/kastellan/`) looks unaffected.
+
+## Verified facts used
+
+- Sandcastle's target repo is its `cwd` option (default `process.cwd()`);
+  `promptFile` resolves against the process working directory and accepts
+  absolute paths; `<cwd>/.sandcastle/` is hard-wired for `.env`, worktrees and
+  patches.
+- Kastellan reads `kastellan.json` and writes status and audit relative to the
+  process working directory.
+- `dist/` is gitignored; tarballs 0.1.0, 0.2.0 and a 0.3.0 snapshot exist
+  locally only. The package is not on the public npm registry.
+- Sandcastle ships its templates as `main.mts` plus prompts under
+  `dist/templates/`; this repo's `.sandcastle/` grew from
+  `parallel-planner-with-review`.
+
+- Tested in a scratch replica (node 24.19, npm 11.17, tsx 4.23): while
+  `kastellan` is a root workspace, npm silently keeps the symlink to source
+  whatever the dependency spec (`--install-links` no help, `overrides` fails
+  with `EOVERRIDE`). Without the workspace, the tarball installs as a real
+  directory, `npm ci` reproduces it, `tsc --strict --noEmit -p kastellan`
+  passes from the root, and tsx runs both the imports and the `kastellan`
+  command from the tarball install. `kastellan:pack` fails without the
+  workspace; `kastellan:pack:snapshot` works unchanged.
+- With a warm npm cache, `npm ci` installed the cached original of a tampered
+  tarball without complaint; with an empty cache it failed with `EINTEGRITY`.
+
+## Not verified
+
+- The full test suite under the no-workspace arrangement.
+- Which tests import `@ylefoll/kastellan` by name was read from the files
+  (`tests/kastellan.sh` smoke test, `tests/kastellan/*.mts`), not confirmed
+  by a run.
+- `npm run board` and the `kastellan board` command against a tarball install
+  (the root script runs `kastellan/src/cli.ts`, so the dashboard stays live).
+- The `kastellan` command run from outside a project makes npx download tsx,
+  because its shebang resolves tsx from the working directory.
