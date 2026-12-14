@@ -1,7 +1,7 @@
 // local-md tracker: reads and mutates the markdown tickets under a tracker root.
 // Ticket id = repo-relative (cwd-relative) path of the ticket file.
 import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { loadConfig } from "./config.mts";
 import { pipelineNames } from "./pipelines.mts";
 import { hasLabel, isClosed, parseTicket, stripBold } from "./tickets.mts";
@@ -52,7 +52,7 @@ export function listReady(types: string[], root = trackerRoot()): Ticket[] {
   const all = ticketFiles(root).map((f) => ({ f, t: parse(f, untyped) }));
   const closedBlocker = (dir: string, n: string) => {
     const hit = all.find(({ f }) => {
-      if (join(f, "..") !== dir) return false;
+      if (dirname(f) !== dir) return false;
       const base = f.slice(dir.length + 1);
       return base.startsWith(`${n}-`) || base.replace(/\.md$/, "") === n;
     });
@@ -62,7 +62,7 @@ export function listReady(types: string[], root = trackerRoot()): Ticket[] {
     .filter(({ f, t }) =>
       !isClosed(t.status) && !!t.type && types.includes(t.type) &&
       (!label || hasLabel(t.body, label)) &&
-      t.blockedBy.every((n) => closedBlocker(join(f, ".."), n)))
+      t.blockedBy.every((n) => closedBlocker(dirname(f), n)))
     .map(({ t: { body: _b, ...t } }) => t);
 }
 
