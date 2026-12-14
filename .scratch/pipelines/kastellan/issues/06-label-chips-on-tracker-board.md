@@ -11,7 +11,7 @@ stories 49, 50 and 52; the choice comes from the board treatment answer
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -29,3 +29,7 @@ stories 49, 50 and 52; the choice comes from the board treatment answer
       fixture tree) assert `labels` on cards for tickets with no label, one
       label and several labels.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
