@@ -34,15 +34,15 @@ export interface Classification {
   warnings: string[];
 }
 
+const git = (repo: string, args: string[]): string => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+
 interface Change {
   status: string;
   path: string;
 }
 
 const changes = (repo: string, sha: string): Change[] =>
-  execFileSync("git", ["-C", repo, "diff-tree", "--root", "--no-commit-id", "-r", "--name-status", sha], {
-    encoding: "utf8",
-  })
+  git(repo, ["diff-tree", "--root", "--no-commit-id", "-r", "--name-status", sha])
     .split("\n")
     .filter(Boolean)
     .map((line) => {
@@ -153,8 +153,6 @@ export const runDocumenterLeg = async <R extends DocRunResult>(opts: DocLegOptio
 // ---------------------------------------------------------------------------
 // Reconciler gate, leg, and backstop
 // ---------------------------------------------------------------------------
-
-const git = (repo: string, args: string[]): string => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
 
 const bullets = (items: string[], none: string): string =>
   items.length ? items.map((i) => `- ${i}`).join("\n") : none;
