@@ -91,8 +91,12 @@ try {
   } else {
     console.warn(`${me}: warning: the release notes have no "Unreleased" section; adding an empty one for ${version}`);
     const entry = `## ${version}\n\nNothing was recorded for this release.\n\n`;
-    const at = notes.search(/^## /m);
-    writeFileSync(notesPath, at < 0 ? `${notes.replace(/\s*$/, "\n\n")}${entry.trimEnd()}\n` : notes.slice(0, at) + entry + notes.slice(at));
+    const firstSection = notes.search(/^## /m);
+    if (firstSection < 0) {
+      writeFileSync(notesPath, `${notes.trimEnd()}\n\n${entry.trimEnd()}\n`);
+    } else {
+      writeFileSync(notesPath, notes.slice(0, firstSection) + entry + notes.slice(firstSection));
+    }
   }
 
   step = "pack";
