@@ -10,7 +10,7 @@ weaker than running the suite now. See the spec's "Sequence" (step 3) and
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The gate accepts a record only when all of this holds: the filter is
@@ -47,3 +47,7 @@ weaker than running the suite now. See the spec's "Sequence" (step 3) and
 - [ ] This ticket cuts and pins no release and does not change the package
       version.
 - [ ] The full suite passes.
+
+## Comments
+
+Completed by Sandcastle.
