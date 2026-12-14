@@ -219,18 +219,15 @@ function resolvePrompts(
   for (const h of handlers) {
     const prompts: Record<string, string> = {};
     for (const [leg, def] of Object.entries(h.legs ?? {})) {
+      const where = `kastellan loop: pipeline "${h.name}", leg "${leg}"`;
       const override = overrides.get(h.name)?.[leg];
-      if (override !== undefined) {
-        if (typeof override !== "string" || !override)
-          throw new Refusal(`kastellan loop: pipeline "${h.name}", leg "${leg}": \`prompt\` in ${file} must be a file path`);
-        const path = resolve(cwd, override);
-        if (!existsSync(path)) throw new Refusal(`kastellan loop: pipeline "${h.name}", leg "${leg}": prompt file ${override} does not exist`);
-        prompts[leg] = path;
-      } else {
-        const path = resolve(cwd, def);
-        if (!existsSync(path)) throw new Refusal(`kastellan loop: pipeline "${h.name}", leg "${leg}": default prompt file ${def} does not exist`);
-        prompts[leg] = path;
-      }
+      if (override !== undefined && (typeof override !== "string" || !override))
+        throw new Refusal(`${where}: \`prompt\` in ${file} must be a file path`);
+      const source = override === undefined ? def : override as string;
+      const path = resolve(cwd, source);
+      if (!existsSync(path))
+        throw new Refusal(`${where}: ${override === undefined ? "default prompt" : "prompt"} file ${source} does not exist`);
+      prompts[leg] = path;
     }
     out.set(h.name, prompts);
   }
