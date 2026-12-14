@@ -10,7 +10,7 @@ starting a real server, in a suite that takes about twelve minutes.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] In a full suite run each test name appears once per file that defines
@@ -27,3 +27,7 @@ starting a real server, in a suite that takes about twelve minutes.
       another test file needs the same helpers, not by listing names to
       skip.
 - [ ] The full suite passes.
+
+## Comments
+
+Completed by Sandcastle.
