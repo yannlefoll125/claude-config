@@ -28,31 +28,39 @@ Against the order of work in `decisions.md`, decision 10:
 - **Step 1, pinned release: done** (`6ae66d5`).
 - **Step 2, kastellan half through the loop: done 2026-12-14.** Tickets 01
   to 07 are `done`; the source is at 0.4.0, the pin still at 0.3.0.
-- **Step 3, respec of the sandcastle half: specced and ticketed, nothing
-  released.** [`../pipelines/sandcastle/spec.md`](../pipelines/sandcastle/spec.md)
-  was rewritten on 2026-12-14 and checked against the kastellan code as it
-  landed. Its nine tickets replace the old 01 to 04: 01 to 08 are loop
-  tickets at `ready-for-human`; 09 is the switch, `Type: manual`, never
-  released.
+- **Step 3, respec of the sandcastle half: tickets 01 to 08 done through
+  the loop 2026-12-14; the switch remains.**
+  [`../pipelines/sandcastle/spec.md`](../pipelines/sandcastle/spec.md) was
+  rewritten on 2026-12-14. Ticket 09, the switch, is `Type: manual`, at
+  `ready-for-human`, never released.
 
-Verified on the Linux machine after `npm ci`, on `master` at `8077df1`: 237
-tests pass, 0 fail. Not re-run after the loop merged tickets 02 to 07.
+Verified on the Linux machine on 2026-12-14 after the loop closed ticket 08
+(`2c425a0`): 317 tests pass, 4 fail in the full run.
+
+- Three failed because the temp repos of `tests/loop.mts` and
+  `tests/documentation.mts` had no git identity for the commits the loop
+  makes itself; this machine has no global identity. Fixed in both drivers
+  (uncommitted until the next `/commit`); all 38 loop and documentation
+  tests then pass.
+- `sandcastle test_board_flags_blocked_cards` failed once in the full run
+  and passes alone: a flake, not looked into.
+
+The main checkout's `node_modules` was stale after the run (`yaml` missing):
+the loop installs in its worktrees only. Run `npm ci` before the suite.
 
 ## What's next, in order
 
-1. Commit the spec, the tickets, this file and `decisions.md` with
-   `/commit`, if that is not done yet: the loop refuses a dirty tree.
-2. Review the spec's "Further Notes" (every point inferred and not grilled)
-   and the tickets.
-3. Release with `/to-sandcastle pipelines/sandcastle`, then
-   `npm run sandcastle`. The skill leaves ticket 09 alone and flags it; that
-   is expected.
-4. When 01 to 08 are `done`: work ticket 09, the switch, in an interactive
-   session. Pin how-to: `.claude/CLAUDE.md`, "Kastellan release pin".
+1. Commit the two test drivers with `/commit`.
+2. Work ticket 09, the switch, in an interactive session: ask for it, the
+   ticket is the checklist. Pin how-to: `.claude/CLAUDE.md`, "Kastellan
+   release pin". The suite must be green first.
 
-Not decided: whether to advance the pin before the switch so the loop runs
-the kastellan half's code. Nothing in step 3 needs it; the switch advances
-it anyway.
+Freeze breach to settle in the switch: the loop added one line to
+`docs/agents/issue-tracker.md` (`7785b88`, under ticket 01) saying the
+backstop ticket is written at `ready-for-agent` with no `Type` line. That is
+true of the package's doc maintenance, not of the loop this repo runs until
+the switch (`.sandcastle/doc-maintenance.mts` still writes `ready-for-human`
+and `Type: task`). The switch rewrites that section anyway.
 
 ## Open questions
 

@@ -101,6 +101,11 @@ sources tickets edit. A git worktree or tag is not a release mechanism here.
   merged. The sandcastle half has nine new tickets; the old 01 to 04 were
   removed. Ticket 09 is the hand-made switch and carries `Type: manual`.
 
+- **Step 3 loop tickets done 2026-12-14:** sandcastle tickets 01 to 08 ran
+  through the loop on the 0.3.0 pin and are `done` (`2c425a0`). The freeze
+  held except for one line the loop added to `docs/agents/issue-tracker.md`
+  (`7785b88`); the switch settles it. Only ticket 09, the switch, remains.
+
 ## Consequences for existing artifacts
 
 - `.scratch/pipelines/sandcastle/spec.md` and its tickets 01 to 04 targeted
