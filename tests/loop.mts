@@ -30,9 +30,20 @@ const TABLES: Record<string, string> = {
   anchors: "shared: &m { model: opus }\npipelines:\n  alpha:\n    implement: *m\n  beta:\n    review:\n      <<: *m\n      extra: 1\n",
   "bad-settings": "pipelines:\n  alpha:\n    implement: { model: 5 }\n  beta: {}\n",
 };
+const LEG_TABLES: Record<string, string> = {
+  default: "pipelines:\n  alpha: {}\n  beta: {}\n",
+  override: "pipelines:\n  alpha:\n    implement: { model: x, prompt: custom/impl.md }\n  beta: {}\n",
+  "missing-override": "pipelines:\n  alpha:\n    implement: { model: x, prompt: custom/nope.md }\n  beta: {}\n",
+  "missing-default": "pipelines:\n  alpha: {}\n  beta: {}\n",
+};
+const legMode = mode.startsWith("legs-") ? mode.slice(5) : "";
+if (legMode) {
+  put("defaults/implement.md", "d"); put("defaults/review.md", "d"); put("custom/impl.md", "c");
+  put(".sandcastle/pipelines.yaml", LEG_TABLES[legMode]!);
+}
 const tableMode = mode.replace(/^table-/, "");
 if (mode.startsWith("table-") && tableMode === "missing") { /* no file */ }
-else put(".sandcastle/pipelines.yaml", mode.startsWith("table-") ? TABLES[tableMode]! : "pipelines:\n  alpha: {}\n  beta: {}\n");
+else if (!legMode) put(".sandcastle/pipelines.yaml", mode.startsWith("table-") ? TABLES[tableMode]! : "pipelines:\n  alpha: {}\n  beta: {}\n");
 commitAll("init");
 process.chdir(repo);
 
@@ -40,8 +51,9 @@ const A = ".scratch/e/issues/01-a.md", B = ".scratch/e/issues/02-b.md";
 const seen: Record<string, unknown[]> = {};
 const stub = (name: string, opts: { fail?: boolean; commit?: string } = {}): Handler => ({
   name,
-  run: async (tickets, ctx, settings) => {
+  run: async (tickets, ctx, settings, prompts) => {
     (seen[`${name}:settings`] ??= []).push(settings);
+    (seen[`${name}:prompts`] ??= []).push(prompts);
     (seen[name] ??= []).push(tickets.map((t) => ({ id: t.id, type: t.type, title: t.plannedTitle, branch: t.branch })));
     if (opts.fail) throw new Error(`${name} exploded`);
     const completed = [];
@@ -66,6 +78,10 @@ if (mode.startsWith("table-")) {
   if (tableMode === "bad-settings") handlers = [{ ...stub("alpha"), settings: z.object({ implement: z.object({ model: z.string() }) }) }, stub("beta")];
   if (tableMode === "anchors") scripts = [plan(planA, planB), { name: "impl-alpha" }, { name: "impl-beta" }, plan()];
   if (tableMode === "no-handler" || tableMode === "no-key") handlers = [stub("alpha"), stub("beta")];
+} else if (legMode) {
+  const legs = { implement: join(repo, "defaults/implement.md"), review: join(repo, legMode === "missing-default" ? "defaults/gone.md" : "defaults/review.md") };
+  handlers = [{ ...stub("alpha"), legs, settings: z.object({ implement: z.object({ model: z.string() }).strict().optional() }).strict() }, stub("beta")];
+  scripts = [plan(planA), { name: "impl-alpha" }, plan()];
 } else if (mode === "select") scripts = [plan(planA), { name: "impl-alpha" }, plan()];
 else if (mode === "dirty") put("stray.txt", "x");
 else if (mode === "leftover-log") put(".sandcastle/audit.jsonl", '{"leftover":true}\n');

@@ -150,3 +150,30 @@ test_loop_shipped_prompts_say_what_the_spec_requires() {
   grep -q 'ready-for-agent' "$P/reconcile-prompt.md" || fail "reconcile prompt status"
   if grep -q 'ready-for-human' "$P/reconcile-prompt.md"; then fail "reconcile prompt still files ready-for-human"; fi
 }
+
+test_loop_leg_prompts_default_when_table_is_silent() {
+  lp_ok legs-default
+  assert_eq "implement,review" "$(lp_js 'Object.keys(t.seen["alpha:prompts"][0]).join()')"
+  assert_eq "defaults/implement.md" "$(lp_js 't.seen["alpha:prompts"][0].implement.split("/").slice(-2).join("/")')"
+}
+
+test_loop_leg_prompt_override_replaces_one_leg_only() {
+  lp_ok legs-override
+  assert_eq "custom/impl.md" "$(lp_js 't.seen["alpha:prompts"][0].implement.split("/").slice(-2).join("/")')"
+  assert_eq "defaults/review.md" "$(lp_js 't.seen["alpha:prompts"][0].review.split("/").slice(-2).join("/")')"
+  # the loop's own item is not shown to the strict schema, nor to the handler
+  assert_eq '[{"implement":{"model":"x"}}]' "$(lp_js 'JSON.stringify(t.seen["alpha:settings"])')"
+}
+
+test_loop_refuses_missing_override_prompt_naming_pipeline_leg_and_path() {
+  lp_refused legs-missing-override 'pipeline "alpha", leg "implement": prompt file custom/nope.md does not exist'
+}
+
+test_loop_refuses_missing_default_prompt() {
+  lp_refused legs-missing-default 'pipeline "alpha", leg "review": default prompt file'
+}
+
+test_loop_handler_without_legs_gets_empty_prompts() {
+  lp_ok dispatch
+  assert_eq '[{}]' "$(lp_js 'JSON.stringify(t.seen["alpha:prompts"])')"
+}

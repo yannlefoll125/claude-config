@@ -4,7 +4,7 @@
 // and the reconcile. Nothing else in the package depends on it.
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -62,8 +62,11 @@ export interface Handler {
   name: string;
   /** Optional settings schema (a Standard Schema validator). */
   settings?: unknown;
-  /** `settings` is the pipeline's table entry: validated by `settings` when the handler has a schema. */
-  run: (tickets: PlannedTicket[], ctx: HandlerContext, settings?: unknown) => Promise<HandlerResult>;
+  /** Legs by name, each with the absolute path of its default prompt file. */
+  legs?: Record<string, string>;
+  /** `settings` is the pipeline's table entry: validated by `settings` when the handler has a schema
+   *  (the loop-owned `prompt` items are removed first). `prompts` holds one absolute path per declared leg. */
+  run: (tickets: PlannedTicket[], ctx: HandlerContext, settings?: unknown, prompts?: Record<string, string>) => Promise<HandlerResult>;
 }
 
 export interface LoopOptions {
@@ -106,6 +109,10 @@ export function checkHandlers(handlers: unknown): Handler[] {
     const label = typeof o?.name === "string" && o.name ? `"${o.name}"` : `#${i}`;
     if (typeof o !== "object" || o === null || typeof o.name !== "string" || !o.name || typeof o.run !== "function")
       refuse(`kastellan loop: handler ${label} is malformed: a handler needs a name and a run function`);
+    const legs = (o as { legs?: unknown }).legs;
+    if (legs !== undefined && (typeof legs !== "object" || legs === null || Array.isArray(legs) ||
+      Object.values(legs).some((p) => typeof p !== "string" || !p)))
+      refuse(`kastellan loop: handler ${label} is malformed: legs must map leg names to prompt file paths`);
     if (o.settings !== undefined && (typeof o.settings !== "object" || o.settings === null))
       refuse(`kastellan loop: handler ${label} is malformed: settings must be a schema`);
     if (seen.has(o.name)) refuse(`kastellan loop: handler "${o.name}" is registered twice`);
@@ -162,7 +169,7 @@ const isStandardSchema = (s: unknown): s is StandardSchema =>
   typeof (s as StandardSchema | undefined)?.["~standard"]?.validate === "function";
 
 /** Checks the table against the handlers, validates each pipeline's settings, and returns them by name. */
-async function validateTable(file: string, handlers: Handler[]): Promise<Map<string, unknown>> {
+async function validateTable(file: string, handlers: Handler[]): Promise<{ settings: Map<string, unknown>; overrides: Map<string, Record<string, unknown>> }> {
   let table;
   try { table = loadPipelineTable(file); } catch (e) { throw new Refusal(e instanceof Error ? e.message : String(e)); }
   const registered = new Set(handlers.map((h) => h.name));
@@ -171,8 +178,21 @@ async function validateTable(file: string, handlers: Handler[]): Promise<Map<str
   for (const h of handlers)
     if (!(h.name in table)) throw new Refusal(`kastellan loop: handler "${h.name}" has no entry under \`pipelines\` in ${file}`);
   const settings = new Map<string, unknown>();
+  const overrides = new Map<string, Record<string, unknown>>();
   for (const h of handlers) {
-    let value: unknown = table[h.name];
+    // `prompt` inside a leg's item belongs to the loop: take it out before the handler's schema sees it.
+    const items: Record<string, unknown> = { ...table[h.name] };
+    const found: Record<string, unknown> = {};
+    for (const leg of Object.keys(h.legs ?? {})) {
+      const item = items[leg];
+      if (typeof item === "object" && item !== null && !Array.isArray(item) && "prompt" in item) {
+        const { prompt, ...rest } = item as Record<string, unknown>;
+        found[leg] = prompt;
+        items[leg] = rest;
+      }
+    }
+    overrides.set(h.name, found);
+    let value: unknown = items;
     if (h.settings !== undefined) {
       if (!isStandardSchema(h.settings)) throw new Refusal(`kastellan loop: handler "${h.name}" is malformed: settings must be a schema`);
       const result = (await h.settings["~standard"].validate(value)) as
@@ -188,7 +208,33 @@ async function validateTable(file: string, handlers: Handler[]): Promise<Map<str
     }
     settings.set(h.name, value);
   }
-  return settings;
+  return { settings, overrides };
+}
+
+/** One absolute prompt path per declared leg of each selected handler; refuses when a file is missing. */
+function resolvePrompts(
+  cwd: string, file: string, handlers: Handler[], overrides: Map<string, Record<string, unknown>>,
+): Map<string, Record<string, string>> {
+  const out = new Map<string, Record<string, string>>();
+  for (const h of handlers) {
+    const prompts: Record<string, string> = {};
+    for (const [leg, def] of Object.entries(h.legs ?? {})) {
+      const override = overrides.get(h.name)?.[leg];
+      if (override !== undefined) {
+        if (typeof override !== "string" || !override)
+          throw new Refusal(`kastellan loop: pipeline "${h.name}", leg "${leg}": \`prompt\` in ${file} must be a file path`);
+        const path = resolve(cwd, override);
+        if (!existsSync(path)) throw new Refusal(`kastellan loop: pipeline "${h.name}", leg "${leg}": prompt file ${override} does not exist`);
+        prompts[leg] = path;
+      } else {
+        const path = resolve(cwd, def);
+        if (!existsSync(path)) throw new Refusal(`kastellan loop: pipeline "${h.name}", leg "${leg}": default prompt file ${def} does not exist`);
+        prompts[leg] = path;
+      }
+    }
+    out.set(h.name, prompts);
+  }
+  return out;
 }
 
 /** The selected pipeline names: `--pipelines a,b`, or every table key when the flag is absent. */
@@ -220,8 +266,10 @@ async function cycles(opts: LoopOptions): Promise<void> {
   const maxCycles = opts.maxCycles ?? DEFAULT_MAX_CYCLES;
   const worktree = opts.worktree ?? {};
 
-  const settings = await validateTable(opts.pipelinesFile ?? resolve(cwd, PIPELINES_FILE), handlers);
+  const tableFile = opts.pipelinesFile ?? resolve(cwd, PIPELINES_FILE);
+  const { settings, overrides } = await validateTable(tableFile, handlers);
   const types = selectPipelines(opts.argv ?? process.argv.slice(2), handlers.map((h) => h.name));
+  const prompts = resolvePrompts(cwd, tableFile, handlers.filter((h) => types.includes(h.name)), overrides);
 
   // Only a leftover dirty audit log is auto-committed; any other dirt refuses, before any agent runs.
   const dirty = guardDirtyTree(cwd);
@@ -282,7 +330,7 @@ async function cycles(opts: LoopOptions): Promise<void> {
       // Dispatch by the work-list entry's type; handlers run concurrently, one failing cancels none.
       const handled = handlers.filter((h) => types.includes(h.name) && planned.some((t) => t.type === h.name));
       const settled = await Promise.allSettled(
-        handled.map((h) => h.run(planned.filter((t) => t.type === h.name), ctx, settings.get(h.name))),
+        handled.map((h) => h.run(planned.filter((t) => t.type === h.name), ctx, settings.get(h.name), prompts.get(h.name) ?? {})),
       );
       const completed: CompletedBranch[] = [];
       const docFlags: DocFailureFlag[] = [];
