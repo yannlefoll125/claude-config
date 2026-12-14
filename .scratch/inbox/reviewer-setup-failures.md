@@ -76,3 +76,37 @@ sandcastle 0.19.0 bwrap provider's code. The console lines were:
   terminal scrollback to diagnose this; nothing on disk had the error text.
 - The merge-per-finished-pipeline idea in `cycle-join-latency.md` would make
   this worse unless the sandbox lifetime is fixed first.
+
+## Seen again on 2026-12-14, on the new loop
+
+Added by Claude (session: dogfooding switch), at the user's request ("we'll
+have to deal with this failure, not the first time I see it").
+
+First cycle with two tickets in parallel since the switch to the pinned
+kastellan 0.4.0 release (`kastellan-release` 01 and 02). Ticket 01 finished
+its pipeline first and its worktree was removed; ticket 02's reviewer then
+died on its first command:
+
+    ✗ .scratch/kastellan-release/issues/02-the-release-command.md (sandcastle/kastellan-release-02) failed: ExecError: Command failed (exit 1): git config --global --add safe.directory "/workspaces/claude-config/.sandcastle/worktrees/sandcastle-kastellan-release-02"
+    bwrap: Can't find source path /workspaces/claude-config/.git/worktrees/sandcastle-kastellan-release-01: No such file or directory
+
+Same cause as above. Cost this time: ticket 02 was left out of the cycle's
+merge and re-planned alone in cycle 2 (implementer, then reviewer again).
+
+What changed since the note was written:
+
+- The orchestrator is no longer a top-level script. The cycle and the `task`
+  handler are in the kastellan package, driven in tests through the loop's
+  start function and the scripted fake. The "no test drives it" obstacle is
+  gone.
+- The close is still per pipeline: the `task` handler closes each ticket's
+  sandbox in that ticket's own cleanup. The `documentation` handler is not
+  exposed among its own tickets (one sandbox per cycle), but its sandbox can
+  list `task` worktrees of the same cycle, and the reverse.
+- So the cheapest fix now spans handlers: sandboxes of a cycle would have to
+  stay open until every handler's pipelines have settled, which is the
+  loop's knowledge, not one handler's.
+- A fix is a change to the package. It reaches this repo's loop only when a
+  new release is cut and pinned.
+- Still true: nothing on disk records the error text. This occurrence was
+  again diagnosed from the terminal output the user pasted.
