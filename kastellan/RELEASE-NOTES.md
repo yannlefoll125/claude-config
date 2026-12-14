@@ -1,0 +1,29 @@
+# Release notes
+
+Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
+
+## Next release (after 0.3.0)
+
+### Breaking changes
+
+| before | now | what to change |
+| --- | --- | --- |
+| `kastellan tracker list` printed every open ticket | prints the work list: open, released (carries `tracker.label`), unblocked, of a pipeline type | scripts that wanted every open ticket: use `listOpen()` or read the tracker files; `--types a,b` narrows the list |
+| `kastellan board` | `kastellan dashboard` | rename the command; there is no alias |
+| `board.port` in `.sandcastle/kastellan.json` | `dashboard.port` | rename the key |
+| `KASTELLAN_BOARD_PORT` | `KASTELLAN_DASHBOARD_PORT` | rename the variable |
+| `KASTELLAN_BOARD_PAGE` | `KASTELLAN_DASHBOARD_PAGE` | rename the variable |
+| `kastellan init --board-port` | `kastellan init --dashboard-port` | rename the flag |
+| `/api/board` | `/api/dashboard` | update clients |
+| `kastellan/src/board/` | `kastellan/src/dashboard/` | update any path import |
+
+There are no aliases for the old names.
+
+### Added
+
+- **The loop** (`startLoop`): plan, work by pipeline, merge, reconcile. A project's orchestrator becomes a thin entry that passes handlers, sandbox, worktree set-up, models and cycle cap.
+- **Handlers**: `taskHandler` and `documentationHandler`, plus the `Handler` type for your own. Their prompts ship in the package.
+- **The pipeline table** (`.sandcastle/pipelines.yaml`): per-pipeline models and iteration budgets, YAML anchors, per-leg `prompt` overrides. `--pipelines a,b` (after `--` on the npm line) runs a subset.
+- **The release gate**: `kastellan tracker release` / `unrelease` and the `tracker.label` gate; the loop plans only released, open, unblocked tickets. `kastellan pipelines` lists pipeline names.
+- **Library queries**: `listReady`, `listOpen`, `pipelineNames`, `loadPipelineTable`.
+- **Start-up checks**: the loop refuses to start, naming the problem, on a bad table, bad settings, a table and handlers that disagree, a missing prompt file or an unknown `--pipelines` name.

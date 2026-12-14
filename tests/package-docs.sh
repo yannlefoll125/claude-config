@@ -1,0 +1,33 @@
+# The kastellan package docs: the README covers the loop, and the packed file set carries the release notes.
+
+pack_files() { (cd "$REPO/kastellan" && npm pack --dry-run --json 2>/dev/null) | grep -o '"path": *"[^"]*"'; }
+
+test_dry_run_pack_lists_release_notes_and_every_shipped_prompt() {
+  run pack_files
+  assert_status 0
+  case "$output" in *"RELEASE-NOTES.md"*) ;; *) fail "missing RELEASE-NOTES.md";; esac
+  for p in "$REPO"/kastellan/src/prompts/*.md; do
+    case "$output" in *"src/prompts/$(basename "$p")"*) ;; *) fail "missing src/prompts/$(basename "$p")";; esac
+  done
+}
+
+test_readme_defines_handler_leg_and_loop() {
+  for t in handler leg loop; do
+    run grep -Eq "^- \*\*$t\*\*:" "$REPO/kastellan/README.md"
+    assert_status 0
+  done
+}
+
+test_readme_covers_the_loop_topics() {
+  for t in '--pipelines' 'thin entry' 'documentation-implement-prompt.md' 'task-review-prompt.md' 'elow 1.0' 'RELEASE-NOTES.md' 'plan-prompt.md' 'anchor' 'has no registered handler' 'dirty'; do
+    run grep -qF -- "$t" "$REPO/kastellan/README.md"
+    assert_status 0
+  done
+}
+
+test_release_notes_list_breaking_changes_and_additions() {
+  for t in 'kastellan tracker list' 'kastellan dashboard' 'KASTELLAN_DASHBOARD_PORT' 'Added' 'Breaking' 'startLoop' 'tracker release'; do
+    run grep -qF -- "$t" "$REPO/kastellan/RELEASE-NOTES.md"
+    assert_status 0
+  done
+}

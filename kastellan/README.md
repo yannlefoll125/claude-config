@@ -7,6 +7,10 @@ AFK orchestrator pieces layered on `@ai-hero/sandcastle`: status recorder, audit
 - **Kastellan Dashboard**: the web app, started with `kastellan dashboard`. It holds several boards.
 - **board**: one view inside the Kastellan Dashboard.
 - **tracker board**: the board that shows tracker tickets in columns by `Status:`. Each card shows the ticket's normalized type and one chip per label.
+- **loop**: the cycle runner shipped in the package and started with `startLoop`: plan, work by pipeline, merge, reconcile, repeated until the work list is empty or the cycle cap is hit.
+- **pipeline**: a named route a ticket takes, chosen by its type. It is a key under `pipelines:` in the pipeline table and is run by the handler of the same name.
+- **handler**: the code that runs one pipeline: a name (the pipeline name and the ticket type it handles), an optional settings schema, its legs, and a run function.
+- **leg**: one agent run inside a handler, such as `implement` or `review`. A leg has a default prompt file; the pipeline table can replace it.
 - **work list**: the tickets the loop may plan: open, released, unblocked, and of a wanted type. `listReady` returns it; `kastellan tracker list` prints it.
 
 ## Tickets, types and the release gate
@@ -59,6 +63,147 @@ Exported from the package entry point:
 - `listOpen(root?)`: every open ticket of any type and effort, released or not, same entry shape.
 - `pipelineNames(file?)`: what `kastellan pipelines` prints, as `string[]`.
 
+## The loop
+
+`startLoop(options)` runs the loop. Each cycle:
+
+1. Takes one snapshot: the work list (for the selected pipelines) and the other open tickets (context).
+2. Ends the run cleanly, without starting the planner, when the work list is empty.
+3. Runs the planner. It orders the work-list tickets and infers extra dependencies; context tickets are read-only. The loop refuses a plan that names a ticket outside the work list, naming it, and stops with a non-zero exit.
+4. Groups planned tickets by type and runs each handler concurrently. A failing handler does not cancel the others.
+5. Runs the merger on every branch that is still ahead of the current branch, then closes the tickets the handlers returned (`Status: done`, label left in place).
+6. Runs the reconciler gate and, when it fires, the reconciler. The Documenter and the reconciler keep the doc upkeep behaviour (outcomes read from git, a failed doc pass never blocks a merge, a backstop ticket).
+
+Planner, merger and reconciler run one at a time, since they write the real checkout. The loop stops at `maxCycles` (default 100). It keeps its housekeeping: a leftover audit log alone is committed, stale `sandcastle/*` branches and worktrees at or behind HEAD are removed, and the audit log is committed at the end.
+
+### The thin entry
+
+A project owns a short entry file with no logic. It imports the loop and the handlers by name:
+
+```ts
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+import { startLoop, taskHandler, documentationHandler } from "@ylefoll/kastellan";
+
+await startLoop({
+  handlers: [taskHandler, documentationHandler],
+  sandbox: bwrap(),
+  worktree: {
+    hooks: { sandbox: { onSandboxReady: [{ command: "npm install" }] } },
+    copyToWorktree: ["node_modules"],
+  },
+  plannerModel: "claude-fable-5",
+  mergerModel: "claude-sonnet-5-5",
+  reconcilerModel: "claude-sonnet-5-5",
+  maxCycles: 100,
+});
+```
+
+| option | meaning |
+| --- | --- |
+| `handlers` | the handlers the project uses: shipped ones by reference, its own beside them. Required. |
+| `sandbox` | the Sandcastle sandbox provider. Required. |
+| `worktree` | `hooks` run in each worktree sandbox; `copyToWorktree` lists files copied into it. Default none. |
+| `plannerModel`, `mergerModel`, `reconcilerModel` | model names for those three runs. Required. |
+| `maxCycles` | cycle cap. Default 100. |
+| `pipelinesFile` | the pipeline table. Default `.sandcastle/pipelines.yaml` under `cwd`. |
+| `cwd` | project directory. Default `.`. |
+| `argv` | arguments to read `--pipelines` from. Default the process's own. |
+| `sandcastle` | the Sandcastle module to drive. Default the real one. |
+
+### The pipeline table
+
+A YAML file (default `.sandcastle/pipelines.yaml`). Its root is an object with a required `pipelines` key: pipeline name to an object of settings items. Other top-level keys are ignored; use them as a home for anchors. Models are defined once with a YAML anchor and reused with an alias:
+
+```yaml
+models:
+  fast: &fast claude-sonnet-5-5
+pipelines:
+  task:
+    implement: { model: *fast, escalationModel: claude-opus-5-5, maxIterations: 100 }
+    review: { model: *fast }
+    document: { model: *fast }
+  documentation:
+    implement: { model: *fast, maxIterations: 20 }
+    review: { model: *fast }
+```
+
+The loop checks only the structure (names, then items); the handler's own schema checks the meaning. A leg's settings are an object-valued item named after the leg. In it `prompt` is reserved: a path, relative to the project root, of a file that replaces that leg's default prompt.
+
+### Running a subset: `--pipelines`
+
+`npm run sandcastle -- --pipelines documentation` runs only the named pipelines (comma-separated) for the whole run. Without the flag every pipeline in the table runs. The `--` is required: without it npm swallows the flag. There is no environment variable.
+
+### Start-up refusals
+
+The loop prints what is wrong and exits non-zero, before any agent runs, on:
+
+- a dirty working tree (a leftover audit log alone is committed, not refused);
+- a missing, unparseable or malformed table, or one with no `pipelines` object;
+- settings that fail their handler's schema (the message names the pipeline and the item);
+- a table key with no registered handler ("has no registered handler");
+- a registered handler with no table key;
+- a handler that is malformed (needs a name and a run function; legs must map names to file paths; settings must be a schema; a name registered twice);
+- a `prompt` item naming a file that does not exist (names the pipeline, the leg and the path);
+- an unknown name in `--pipelines` (lists the valid names).
+
+### Shipped handlers
+
+**`task`** works each ticket in its own sandbox and branch, in parallel. A fast attempt runs first; when it throws or commits nothing and the branch is not ahead, one escalation attempt runs with the stronger model (using the implement prompt). When the branch is ahead, the review leg runs, then the Documenter leg. A failed doc pass raises a flag for the reconciler gate; it never blocks the merge. Untyped tickets go here.
+
+| item | keys |
+| --- | --- |
+| `implement` | `model`, `escalationModel`, `maxIterations` |
+| `review` | `model` |
+| `document` | `model` |
+
+**`documentation`** works all `Type: documentation` tickets of a cycle one after another in one sandbox on the fixed branch `sandcastle/documentation`, each seeing the earlier commits. A leg that throws or commits nothing is marked failed, its ticket stays open, and the next ticket runs. One review (one iteration) runs when the branch is ahead. No escalation, no Documenter leg. Only tickets that committed are closed at merge.
+
+| item | keys |
+| --- | --- |
+| `implement` | `model`, `maxIterations` (all required) |
+| `review` | `model` (required) |
+
+### Prompts
+
+Shipped in `src/prompts/` of the package and resolved from there, never from the project's working directory:
+
+| leg | default prompt |
+| --- | --- |
+| `task` implement | `task-implement-prompt.md` |
+| `task` review | `task-review-prompt.md` (reads the project's coding standards file) |
+| `task` document | `task-document-prompt.md` |
+| `documentation` implement | `documentation-implement-prompt.md` |
+| `documentation` review | `documentation-review-prompt.md` |
+
+To replace one, name your own file on the leg's item in the table: `review: { model: *fast, prompt: .sandcastle/my-review.md }`. The loop refuses to start when that file is missing. The loop's own prompts (`plan-prompt.md`, `merge-prompt.md`, `reconcile-prompt.md`) are fixed: no table item overrides them.
+
+### Writing a handler
+
+A handler is an object passed in `handlers`:
+
+```ts
+import { z } from "zod";
+import { shippedPrompt, type Handler } from "@ylefoll/kastellan";
+
+export const myHandler: Handler = {
+  name: "research",                       // pipeline name, table key and ticket type
+  settings: z.object({ implement: z.object({ model: z.string() }) }),
+  legs: { implement: ".sandcastle/research-prompt.md" },
+  run: async (tickets, ctx, settings, prompts) => ({
+    completed: [{ branch: "sandcastle/research-1", tickets: [{ id: tickets[0].id, title: tickets[0].plannedTitle }] }],
+  }),
+};
+```
+
+- `settings` is optional: a Standard Schema validator (zod works). It sees the table entry with the loop-owned `prompt` items removed.
+- `legs` is optional: leg name to the default prompt file (a path from the project root, or an absolute one such as `shippedPrompt(name)` for a file shipped in the package).
+- `run(tickets, ctx, settings, prompts)` gets the planned tickets of its type for the cycle (the work-list entry plus `plannedTitle` and `branch`), the validated settings, and one resolved absolute prompt path per leg. `ctx` has instrumented `run` and `createSandbox`, the `sandbox` provider, the `worktree` set-up, `agent(model)`, `isAheadOfHead(branch)` and `markFailed`.
+- It returns `{ completed, docFlags? }`: the branches it finished, each with the tickets to close. It never merges or closes.
+
+## Compatibility
+
+Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. `RELEASE-NOTES.md` in the package says what to change for each release. The loop refuses to start, naming the mismatch, when the table or a handler does not fit; a removed export fails at import and names itself. The table has no version field.
+
 ## Kastellan Dashboard
 
 `kastellan dashboard [trackerRoot] [--port <n>]` serves the Kastellan Dashboard for the cwd project and prints `Dashboard listening on <url>`. The Sandcastle and audit tabs show only when `recorder` / `audit.enabled` are on.
@@ -81,6 +226,8 @@ The tracker board keeps plain `Status:` columns. Its JSON is served at `/api/das
 Because an empty env var means "not set", set the empty values (ungated, no untyped default) in the config file. `KASTELLAN_DASHBOARD_PAGE` points the dashboard at another page file.
 
 ## Breaking changes (0.4.0)
+
+Also listed, with the loop's additions, in `RELEASE-NOTES.md`.
 
 | before | now |
 | --- | --- |

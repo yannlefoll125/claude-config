@@ -11,7 +11,8 @@
     "./dropin": "./src/dropin.mts"
   },
   "files": [
-    "src"
+    "src",
+    "RELEASE-NOTES.md"
   ],
   "publishConfig": {
     "access": "public"
