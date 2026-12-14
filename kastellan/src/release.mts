@@ -11,7 +11,6 @@ export interface EffortCount { effort: string; releasable: number }
 const LABELS_RE = /^(\**Labels:\**[ \t]*)(.+?)[ \t]*$/m;
 const STATUS_LINE_RE = /^(\**)Status:\**[ \t]*.+$/m;
 
-
 const hasLabel = (body: string, label: string) =>
   labelList(body).some((l) => l.toLowerCase() === label.toLowerCase());
 
