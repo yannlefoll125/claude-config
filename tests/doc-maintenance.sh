@@ -73,12 +73,13 @@ test_reconcile_leg_runs_only_when_gated_in_and_gets_flags() {
 test_reconcile_failure_writes_and_commits_backstop_naming_failed_passes() {
   mkdir "$TEST_TMP/repo"; dm reconcile "$TEST_TMP/repo"
   assert_eq "false|.scratch/doc-upkeep/issues/01-reconciler-failed.md" "$(dm_js 't.failing.ok+"|"+t.failing.backstop')"
-  case "$(dm_js 't.ticket')" in *"T1 (bx): incomplete"*"ready-for-human"*) ;; *) fail "ticket: $DM" ;; esac
+  case "$(dm_js 't.ticket')" in *"T1 (bx): incomplete"*"ready-for-agent"*) ;; *) fail "ticket: $DM" ;; esac
+  case "$(dm_js 't.ticket')" in *"**Type:**"*) fail "backstop must carry no Type line" ;; esac
   assert_eq "doc-upkeep: backstop ticket — Reconciler failed" "$(dm_js 't.committed')"
 }
 
 test_doc_maintenance_typechecks_strict() {
-  printf '{"extends":"../kastellan/tsconfig.json","compilerOptions":{"types":["node"],"typeRoots":["../node_modules/@types"]},"include":["doc-maintenance.mts","kastellan/fake-sandcastle.mts","../.sandcastle/doc-maintenance.mts"]}' > "$REPO/tests/_dm_tsconfig.json"
+  printf '{"extends":"../kastellan/tsconfig.json","compilerOptions":{"types":["node"],"typeRoots":["../node_modules/@types"]},"include":["doc-maintenance.mts","kastellan/fake-sandcastle.mts","../kastellan/src/doc-maintenance.mts"]}' > "$REPO/tests/_dm_tsconfig.json"
   run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/_dm_tsconfig.json"
   rm -f "$REPO/tests/_dm_tsconfig.json"
   assert_status 0

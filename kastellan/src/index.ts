@@ -9,3 +9,4 @@ export * from "./config.mts";
 export * from "./pipelines.mts";
 export { createDropin, type DropinOptions } from "./dropin.mts";
 export { listReady, listOpen, type Ticket } from "./tracker.ts";
+export * from "./doc-maintenance.mts";

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createFake, type ScriptedRun } from "./kastellan/fake-sandcastle.mts";
-import { classifyDocRun, reconcileGate, reconcilerPromptArgs, runReconcilerLeg, runDocumenterLeg, scopeWarnings, withRetry } from "../.sandcastle/doc-maintenance.mts";
+import { classifyDocRun, reconcileGate, reconcilerPromptArgs, runReconcilerLeg, runDocumenterLeg, scopeWarnings, withRetry } from "../kastellan/src/doc-maintenance.mts";
 
 const [mode, repo = ""] = process.argv.slice(2);
 const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
