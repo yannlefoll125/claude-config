@@ -31,7 +31,7 @@ J
 {
   "name": "fx-root",
   "private": true,
-  "scripts": { "test": "node -e \"process.exit(process.env.GATE_RED ? 1 : 0)\"" },
+  "scripts": { "test": "node -e \"if(process.env.GATE_MARK)require('fs').appendFileSync(process.env.GATE_MARK,'x');if(process.env.GATE_TOUCH)require('fs').writeFileSync(process.env.GATE_TOUCH,'x');process.exit(process.env.GATE_RED?1:0)\"" },
   "dependencies": { "@fx/pkg": "file:releases/fx-pkg-0.1.0.tgz" }
 }
 J
@@ -139,6 +139,63 @@ test_release_failure_after_the_bump_restores_everything() {
   assert_eq 0.1.0 "$(version_of)"
   [ ! -f "$FX/releases/fx-pkg-0.2.0.tgz" ] || fail "new tarball left"
   grep -q '0.1.0' "$FX/node_modules/@fx/pkg/package.json" || fail "installed package not restored"
+}
+
+# Refusals: message, exit code, suite not run (marker), tree unchanged.
+refusal_check() { # <message fragment>
+  [ "$status" -eq 1 ] || fail "expected exit 1, got $status"
+  case "$stderr" in *"$1"*) ;; *) fail "message lacks '$1': $stderr";; esac
+  [ ! -e "$TEST_TMP/gate-ran" ] || fail "the suite ran"
+  assert_clean_tree
+  assert_eq 0.1.0 "$(version_of)"
+  [ ! -f "$FX/releases/fx-pkg-0.2.0.tgz" ] || fail "tarball written"
+}
+
+test_release_refuses_with_a_linked_worktree() {
+  make_release_fixture
+  git -C "$FX" worktree add -q "$TEST_TMP/wt" -b wt
+  GATE_MARK="$TEST_TMP/gate-ran" run release
+  refusal_check "worktree prune"
+}
+
+test_release_refuses_when_source_and_pinned_versions_differ() {
+  make_release_fixture
+  (cd "$FX/kastellan" && npm version 0.1.5 --no-git-tag-version >/dev/null)
+  git -C "$FX" commit -qam bump
+  GATE_MARK="$TEST_TMP/gate-ran" run release
+  [ "$status" -eq 1 ] || fail "expected exit 1"
+  case "$stderr" in *0.1.5*0.1.0*) ;; *) fail "versions not named: $stderr";; esac
+  [ ! -e "$TEST_TMP/gate-ran" ] || fail "the suite ran"
+  assert_clean_tree
+}
+
+test_release_refuses_when_the_target_tarball_exists() {
+  make_release_fixture
+  echo keep > "$FX/releases/fx-pkg-0.2.0.tgz"
+  git -C "$FX" add -A && git -C "$FX" commit -qm stray
+  GATE_MARK="$TEST_TMP/gate-ran" run release
+  [ "$status" -eq 1 ] || fail "expected exit 1"
+  case "$stderr" in *fx-pkg-0.2.0.tgz*"never overwritten"*) ;; *) fail "message: $stderr";; esac
+  [ ! -e "$TEST_TMP/gate-ran" ] || fail "the suite ran"
+  assert_eq keep "$(cat "$FX/releases/fx-pkg-0.2.0.tgz")"
+  assert_clean_tree
+}
+
+test_release_refuses_when_installed_packages_do_not_match_the_lockfile() {
+  make_release_fixture
+  rm -rf "$FX/node_modules/@fx"
+  GATE_MARK="$TEST_TMP/gate-ran" run release
+  refusal_check "npm install"
+  [ ! -e "$FX/node_modules/@fx/pkg" ] || fail "a reinstall happened"
+}
+
+test_release_refuses_when_the_source_moves_during_the_gate() {
+  make_release_fixture
+  GATE_TOUCH="$FX/kastellan/src/moved.js" run release
+  [ "$status" -eq 1 ] || fail "expected exit 1"
+  case "$stderr" in *"moved while the gate ran"*) ;; *) fail "message: $stderr";; esac
+  assert_eq 0.1.0 "$(version_of)"
+  [ ! -f "$FX/releases/fx-pkg-0.2.0.tgz" ] || fail "tarball written"
 }
 
 # Checked against this repo's own files, without running a release.

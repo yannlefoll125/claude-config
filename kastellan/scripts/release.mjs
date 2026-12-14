@@ -38,11 +38,6 @@ if (status.length) {
   die(`the working tree is dirty. Commit or discard these first:\n${status.map((l) => `  ${l}`).join("\n")}`);
 }
 
-// The gate: the project's standard test command, output passed through, no way to skip it.
-console.log("release: gate: running `npm test`");
-const gate = spawnSync(npm, ["test"], { cwd: root, stdio: "inherit" });
-if (gate.status !== 0) die(`the gate failed (npm test exited ${gate.status ?? gate.signal}); nothing was changed`);
-
 const pkgPath = join(root, PKG_DIR, "package.json");
 const notesPath = join(root, PKG_DIR, "RELEASE-NOTES.md");
 const rootPkgPath = join(root, "package.json");
@@ -54,6 +49,35 @@ const version = { major: `${maj + 1}.0.0`, minor: `${maj}.${min + 1}.0`, patch: 
 const tarName = `${pkg.name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
 const tarRel = `${RELEASES}/${tarName}`;
 const tarPath = join(root, RELEASES, tarName);
+
+
+// Pre-gate refusals: nothing has changed yet, so each only explains and exits.
+const worktrees = git("worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).length;
+if (worktrees > 1) {
+  die(`the loop has work in flight: this repository has ${worktrees - 1} linked git worktree(s). Finish or merge that work, then clear leftovers from a crashed run with \`git worktree list\`, \`git worktree remove --force <path>\` and \`git worktree prune\`.`);
+}
+const pinned = /(\d+\.\d+\.\d+)\.tgz$/.exec(readJson(rootPkgPath).dependencies?.[pkg.name] ?? "")?.[1];
+if (pinned !== pkg.version) {
+  die(`the source version (${pkg.version}) differs from the pinned version (${pinned ?? "none"}). Revert the source version bump, or pin a release of ${pkg.version}, so they agree.`);
+}
+if (existsSync(tarPath)) {
+  die(`${tarRel} already exists and is never overwritten. Delete it yourself if it is a stray, or pick another level.`);
+}
+const ls = spawnSync(npm, ["ls", "--all"], { cwd: root, encoding: "utf8" });
+if (ls.status !== 0) {
+  die(`the installed packages do not match the lockfile. Run \`npm install\` (or \`npm ci\`) and try again.\n${ls.stdout}${ls.stderr}`);
+}
+
+// The gate: the project's standard test command, output passed through, no way to skip it.
+const startCommit = git("rev-parse", "HEAD").trim();
+console.log("release: gate: running `npm test`");
+const gate = spawnSync(npm, ["test"], { cwd: root, stdio: "inherit" });
+if (gate.status !== 0) die(`the gate failed (npm test exited ${gate.status ?? gate.signal}); nothing was changed`);
+
+const afterTree = git("status", "--porcelain").split("\n").filter(Boolean);
+if (git("rev-parse", "HEAD").trim() !== startCommit || afterTree.length) {
+  die(`the source moved while the gate ran (HEAD was ${startCommit.slice(0, 7)}, tree ${afterTree.length ? "is dirty" : "is clean"}). The gate result no longer describes this source; commit or discard, then run again.`);
+}
 
 let step = "start";
 let installStarted = false;
