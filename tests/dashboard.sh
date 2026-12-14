@@ -17,6 +17,12 @@ start_dashboard() {
   fail "dashboard server did not start"
 }
 
+# pin_mtimes <root> — give every file one timestamp, so lane order (newest activity
+# first, name as tie-break) is name order whatever the gap between fixture writes.
+pin_mtimes() {
+  find "$1" -exec touch -d '2026-01-01 00:00:00' {} +
+}
+
 make_fixture() {
   FIX="$TEST_TMP/fixture/.scratch"
   mkdir -p "$FIX/alpha/issues" "$FIX/beta/issues" "$FIX/inbox" "$FIX/drafty"
@@ -26,6 +32,7 @@ make_fixture() {
   printf '# 01: Beta\n\nStatus: weird\n' > "$FIX/beta/issues/01-beta.md"
   printf '# Stray\n' > "$FIX/inbox/stray.md"
   printf '# Draft\n' > "$FIX/drafty/draft.md"
+  pin_mtimes "$FIX"
 }
 
 test_board_serves_lanes_cards_and_bodies() {
@@ -110,6 +117,7 @@ test_board_flags_blocked_cards() {
   printf '# 01 other lane\n\nStatus: ready-for-agent\n' > "$R/f/issues/01-x.md"
   printf '# 02 cross\n\n**Blocked by:** 01\n\nStatus: ready-for-agent\n' > "$R/f/issues/02-y.md"
   printf '# 03 cross-lane\n\n**Blocked by:** 02\n\nStatus: ready-for-agent\n' > "$R/f/issues/03-z.md"
+  pin_mtimes "$R"
   start_dashboard "$R"
   run curl -fsS "$DASHBOARD_URL/api/dashboard"
   local got
@@ -140,6 +148,7 @@ test_board_sub_effort_lanes_are_scoped_and_labeled() {
   printf '# 01: C\n\nStatus: needs-triage\nBlocked by: 01\n' > "$R/umb/two/issues/01-c.md"
   printf '# 01: D\n\nStatus: done\n' > "$R/umb/one/deep/issues/01-d.md"
   printf '# X\n' > "$R/umb/plain/x.md"
+  pin_mtimes "$R"
   start_dashboard "$R"
   run curl -fsS "$DASHBOARD_URL/api/dashboard"
   local got
@@ -173,7 +182,7 @@ test_board_lane_chrome_flags_counts_spec_and_order() {
   printf '# 1\n\nStatus: needs-info\n' > "$R/zed/issues/01.md"
   printf '# 1\n\nStatus: done\n' > "$R/cat/issues/01.md"
   # equal mtimes everywhere: ties fall back to name order
-  find "$R" -exec touch -d '2026-01-01 00:00:00' {} +
+  pin_mtimes "$R"
   start_dashboard "$R"
   local want got
   for want in 1 2; do
