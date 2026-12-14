@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { loadConfig } from "./config.mts";
-import { isClosed, parseTicket, stripBold as strip } from "./tickets.mts";
+import { isClosed, parseTicket, stripBold } from "./tickets.mts";
 
 export interface Ticket {
   id: string;
@@ -56,7 +56,7 @@ export function close(id: string): boolean {
   const file = fileOf(id);
   let body = readFileSync(file, "utf8");
   const cur = body.match(STATUS_RE)?.[2];
-  if (cur && strip(cur).toLowerCase() === "done") return false;
+  if (cur && stripBold(cur).toLowerCase() === "done") return false;
   if (cur) body = body.replace(STATUS_RE, (_m, pre) => `${pre}done`);
   else body = /^#\s.*$/m.test(body)
     ? body.replace(/^(#\s.*)$/m, "$1\n\nStatus: done")
