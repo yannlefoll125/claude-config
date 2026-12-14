@@ -9,7 +9,7 @@ The dirty-tree refusal already exists from ticket 02.
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] Refused when the loop has work in flight: the repository has a linked
@@ -35,3 +35,7 @@ The dirty-tree refusal already exists from ticket 02.
 - [ ] This ticket cuts and pins no release and does not change the package
       version.
 - [ ] The full suite passes.
+
+## Comments
+
+Completed by Sandcastle.
