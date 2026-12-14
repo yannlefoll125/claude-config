@@ -45,6 +45,7 @@ For automation, a ticket's **id is its repo-relative path** (e.g. `.scratch/<fea
 
 - Tickets live at `.scratch/doc-upkeep/issues/NN-<slug>.md`, with the usual `NN-` numbering.
 - Published at `Status: ready-for-human` with `Type: task`. The planner ignores them until the user releases one.
+- Exception: the orchestrator backstop ticket is written at `Status: ready-for-agent` with no `Type` line.
 - Writers: parallel Documenters (on their ticket branches), the serialized Reconciler, and the orchestrator backstop when the Reconciler leg fails.
 - Accepted race: parallel Documenters may pick the same `NN`. Ids are paths, so nothing breaks; the user's review is where duplicates get deduped.
 
