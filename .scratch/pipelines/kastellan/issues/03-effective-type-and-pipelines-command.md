@@ -18,7 +18,7 @@ and "Configuration" decisions and user stories 29 to 32, 38 to 41 and 51.
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -48,3 +48,7 @@ and "Configuration" decisions and user stories 29 to 32, 38 to 41 and 51.
       normalized type on cards; the driver-script seam covers the new config
       key and the library query.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
