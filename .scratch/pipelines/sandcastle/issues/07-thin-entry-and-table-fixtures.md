@@ -15,7 +15,7 @@ decisions, the second Testing seam, and user stories 7 to 9, 11 to 13 and
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -42,3 +42,7 @@ decisions, the second Testing seam, and user stories 7 to 9, 11 to 13 and
       `/to-sandcastle` skill or the agent docs (`docs/agents/`) is added,
       edited or removed.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
