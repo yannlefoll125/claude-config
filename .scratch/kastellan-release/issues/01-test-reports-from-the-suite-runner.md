@@ -35,3 +35,12 @@ and user stories 21 to 27 and 30 to 32 (`../spec.md`).
       history inside the fixture, never into this repo's history file.
 - [ ] No release is cut or pinned and the package version is not changed.
 - [ ] The full suite passes.
+
+## Comments
+
+Done (notes for ticket 04): `tests/run` appends one JSON line per completed run
+to `.test-reports/history.jsonl` at the repo root (gitignored). Fields:
+`schemaVersion`, `startCommit`, `endCommit`, `startClean`, `endClean` (booleans),
+`filter` (empty for a full run), `passed`, `failed`, `failedNames`
+(`"<file> <test>"`), `startedAt`, `endedAt` (UTC ISO). Interrupted runs (INT/TERM)
+write nothing; a write failure warns on stderr only. Tests: `tests/test-report.sh`.

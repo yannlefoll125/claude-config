@@ -1,0 +1,114 @@
+# Test reports left by tests/run. Each test drives a copy of the runner in a
+# small fixture git repo and reads the record it leaves there; the real
+# history file is never touched.
+
+# make_report_fixture — fixture repo with a copy of the runner and a tiny
+# green test file; sets FIX and HISTORY.
+make_report_fixture() {
+  FIX="$TEST_TMP/fixture"
+  HISTORY="$FIX/.test-reports/history.jsonl"
+  mkdir -p "$FIX/tests"
+  git -C "$FIX" init -q
+  git -C "$FIX" config user.name fixture
+  git -C "$FIX" config user.email fixture@example.invalid
+  cp "$REPO/tests/run" "$FIX/tests/run"
+  printf '.test-reports/\n' > "$FIX/.gitignore"
+  printf 'setup_test() { :; }\nteardown_test() { :; }\n' > "$FIX/tests/helpers.sh"
+  printf 'test_alpha() { true; }\ntest_beta() { true; }\n' > "$FIX/tests/one.sh"
+  git -C "$FIX" add -A
+  git -C "$FIX" commit -qm init
+}
+
+# last_record — newest history line.
+last_record() { tail -n 1 "$HISTORY"; }
+
+test_report_full_green_run_records_it() {
+  make_report_fixture
+  out="$("$FIX/tests/run")"
+  [ "$out" = "$(printf 'ok   one test_alpha\nok   one test_beta\n2 passed, 0 failed')" ] || fail "output changed: $out"
+  rec="$(last_record)"
+  head="$(git -C "$FIX" rev-parse HEAD)"
+  [ "$(jq -r .startCommit <<<"$rec")" = "$head" ] || fail "start commit: $rec"
+  [ "$(jq -r .endCommit <<<"$rec")" = "$head" ] || fail "end commit: $rec"
+  [ "$(jq -r .startClean <<<"$rec")" = true ] || fail "start clean: $rec"
+  [ "$(jq -r .endClean <<<"$rec")" = true ] || fail "end clean: $rec"
+  [ "$(jq -r .filter <<<"$rec")" = "" ] || fail "filter: $rec"
+  [ "$(jq -r .passed <<<"$rec")" = 2 ] || fail "passed: $rec"
+  [ "$(jq -r .failed <<<"$rec")" = 0 ] || fail "failed: $rec"
+  [ "$(jq -c .failedNames <<<"$rec")" = '[]' ] || fail "names: $rec"
+  jq -e '(.startedAt | test("^[0-9]{4}-")) and (.endedAt | test("^[0-9]{4}-"))' <<<"$rec" >/dev/null || fail "times: $rec"
+}
+
+test_report_failure_records_names_and_keeps_exit_code() {
+  make_report_fixture
+  printf 'test_bad() { false; }\n' > "$FIX/tests/two.sh"
+  code=0
+  "$FIX/tests/run" >"$TEST_TMP/out" 2>&1 || code=$?
+  [ "$code" -eq 1 ] || fail "exit code $code"
+  grep -qx '2 passed, 1 failed' "$TEST_TMP/out" || fail "summary changed"
+  rec="$(last_record)"
+  [ "$(jq -r .passed <<<"$rec")" = 2 ] || fail "passed: $rec"
+  [ "$(jq -r .failed <<<"$rec")" = 1 ] || fail "failed: $rec"
+  [ "$(jq -c .failedNames <<<"$rec")" = '["two test_bad"]' ] || fail "names: $rec"
+}
+
+test_report_filtered_run_records_the_filter() {
+  make_report_fixture
+  "$FIX/tests/run" alpha >/dev/null
+  rec="$(last_record)"
+  [ "$(jq -r .filter <<<"$rec")" = alpha ] || fail "filter: $rec"
+  [ "$(jq -r .passed <<<"$rec")" = 1 ] || fail "passed: $rec"
+}
+
+test_report_dirty_tree_is_recorded() {
+  make_report_fixture
+  echo change >> "$FIX/tests/helpers.sh"
+  "$FIX/tests/run" >/dev/null
+  rec="$(last_record)"
+  [ "$(jq -r .startClean <<<"$rec")" = false ] || fail "start clean: $rec"
+  [ "$(jq -r .endClean <<<"$rec")" = false ] || fail "end clean: $rec"
+}
+
+test_report_commit_during_run_splits_start_and_end() {
+  make_report_fixture
+  start="$(git -C "$FIX" rev-parse HEAD)"
+  printf 'test_commit() { git -C "$REPO" commit -q --allow-empty -m mid; }\n' > "$FIX/tests/two.sh"
+  git -C "$FIX" add -A
+  git -C "$FIX" commit -qm add-two
+  start="$(git -C "$FIX" rev-parse HEAD)"
+  "$FIX/tests/run" >/dev/null
+  rec="$(last_record)"
+  [ "$(jq -r .startCommit <<<"$rec")" = "$start" ] || fail "start: $rec"
+  [ "$(jq -r .endCommit <<<"$rec")" = "$(git -C "$FIX" rev-parse HEAD)" ] || fail "end: $rec"
+  [ "$(jq -r .startCommit <<<"$rec")" != "$(jq -r .endCommit <<<"$rec")" ] || fail "commits equal: $rec"
+}
+
+test_report_two_runs_leave_two_records() {
+  make_report_fixture
+  "$FIX/tests/run" >/dev/null
+  "$FIX/tests/run" beta >/dev/null
+  [ "$(wc -l < "$HISTORY")" -eq 2 ] || fail "expected two lines"
+  [ "$(head -n 1 "$HISTORY" | jq -r .filter)" = "" ] || fail "first record lost"
+  [ "$(last_record | jq -r .filter)" = beta ] || fail "second record wrong"
+}
+
+test_report_unwritable_history_warns_without_failing() {
+  make_report_fixture
+  printf 'blocked' > "$FIX/.test-reports"
+  code=0
+  "$FIX/tests/run" >"$TEST_TMP/out" 2>"$TEST_TMP/err" || code=$?
+  [ "$code" -eq 0 ] || fail "exit code $code"
+  grep -q 'could not write the test report' "$TEST_TMP/err" || fail "no warning"
+}
+
+test_report_interrupted_run_writes_nothing() {
+  make_report_fixture
+  printf 'test_slow() { sleep 31.37; }\n' > "$FIX/tests/two.sh"
+  "$FIX/tests/run" >/dev/null 2>&1 &
+  pid=$!
+  sleep 1
+  kill -TERM "$pid"
+  pkill -f 'sleep 31.37' || true
+  wait "$pid" 2>/dev/null || true
+  [ ! -e "$HISTORY" ] || fail "record written: $(cat "$HISTORY")"
+}
