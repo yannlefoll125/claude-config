@@ -9,6 +9,7 @@ and user stories 21 to 27 and 30 to 32 (`../spec.md`).
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 - [ ] A completed run appends one record to a history file in the project
       the runner belongs to: a full run and a filtered run, a green run and

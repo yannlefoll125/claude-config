@@ -11,6 +11,7 @@ weaker than running the suite now. See the spec's "Sequence" (step 3) and
 **Blocked by:** 01, 02
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 - [ ] The gate accepts a record only when all of this holds: the filter is
       empty; no test failed and at least one passed; the start commit and

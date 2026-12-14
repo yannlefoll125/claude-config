@@ -10,6 +10,7 @@ The dirty-tree refusal already exists from ticket 02.
 **Blocked by:** 02
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 - [ ] Refused when the loop has work in flight: the repository has a linked
       git worktree. The message says how to clear a worktree left behind by

@@ -14,6 +14,7 @@ and user stories 1 to 12, 14, 16 to 19, 34, 41 to 61 (`../spec.md`).
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 The command
 
