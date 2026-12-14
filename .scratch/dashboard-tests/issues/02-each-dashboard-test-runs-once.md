@@ -11,6 +11,7 @@ starting a real server, in a suite that takes about twelve minutes.
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 - [ ] In a full suite run each test name appears once per file that defines
       it; no dashboard test is reported under the Sandcastle-tab or the

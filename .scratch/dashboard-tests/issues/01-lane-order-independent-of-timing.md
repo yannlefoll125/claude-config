@@ -16,6 +16,7 @@ tests.
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 - [ ] `test_board_flags_blocked_cards` gives the same result whatever the
       gap between the writes of its two lanes.
