@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+// Cuts and pins a kastellan release from the project in the current directory, or stops and
+// leaves the tree as it found it. Never commits, tags or pushes.
+//   node kastellan/scripts/release.mjs [patch|minor|major]      (default minor)
+// Sequence: parse level, refuse a dirty tree, run the gate (`npm test`), bump the version,
+// name the release in the notes, pack into releases/, install the tarball at the root, verify.
+// A failure or interrupt after the first change restores tracked files and removes the tarball.
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const PKG_DIR = "kastellan";
+const RELEASES = "releases";
+const LEVELS = ["patch", "minor", "major"];
+const root = process.cwd();
+const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+const me = "release";
+
+const die = (msg, code = 1) => {
+  console.error(`${me}: ${msg}`);
+  process.exit(code);
+};
+const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
+const run = (cmd, args, opts = {}) => {
+  const r = spawnSync(cmd, args, { cwd: root, stdio: "inherit", ...opts });
+  if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")} exited ${r.status ?? r.signal}`);
+};
+
+const level = process.argv[2] ?? "minor";
+if (process.argv.length > 3 || !LEVELS.includes(level)) {
+  console.error(`usage: release [${LEVELS.join("|")}]   (default minor)`);
+  process.exit(2);
+}
+
+const status = git("status", "--porcelain").split("\n").filter(Boolean);
+if (status.length) {
+  die(`the working tree is dirty. Commit or discard these first:\n${status.map((l) => `  ${l}`).join("\n")}`);
+}
+
+// The gate: the project's standard test command, output passed through, no way to skip it.
+console.log("release: gate: running `npm test`");
+const gate = spawnSync(npm, ["test"], { cwd: root, stdio: "inherit" });
+if (gate.status !== 0) die(`the gate failed (npm test exited ${gate.status ?? gate.signal}); nothing was changed`);
+
+const pkgPath = join(root, PKG_DIR, "package.json");
+const notesPath = join(root, PKG_DIR, "RELEASE-NOTES.md");
+const rootPkgPath = join(root, "package.json");
+const pkg = readJson(pkgPath);
+const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(pkg.version);
+if (!m) die(`version "${pkg.version}" is not a plain x.y.z release`);
+const [maj, min, pat] = m.slice(1).map(Number);
+const version = { major: `${maj + 1}.0.0`, minor: `${maj}.${min + 1}.0`, patch: `${maj}.${min}.${pat + 1}` }[level];
+const tarName = `${pkg.name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
+const tarRel = `${RELEASES}/${tarName}`;
+const tarPath = join(root, RELEASES, tarName);
+
+let step = "start";
+let installStarted = false;
+let changed = false;
+const touched = [`${PKG_DIR}/package.json`, `${PKG_DIR}/RELEASE-NOTES.md`, "package.json", "package-lock.json"];
+
+function rollback() {
+  console.error(`${me}: failed at step "${step}"; restoring the tree`);
+  try {
+    const tracked = touched.filter((f) => git("ls-files", f).trim());
+    execFileSync("git", ["checkout", "HEAD", "--", ...tracked], { cwd: root, stdio: "inherit" });
+    rmSync(tarPath, { force: true });
+    if (installStarted) run(npm, ["install"]);
+  } catch (e) {
+    console.error(`${me}: restore failed too: ${e.message}. Run \`git status\` and \`git checkout HEAD -- .\` by hand.`);
+  }
+}
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => {
+    if (changed) rollback();
+    process.exit(130);
+  });
+}
+
+try {
+  step = "bump";
+  changed = true;
+  run(npm, ["version", version, "--no-git-tag-version", "--prefix", PKG_DIR]);
+  if (readJson(pkgPath).version !== version) throw new Error(`package version is not ${version} after the bump`);
+
+  step = "release notes";
+  const notes = readFileSync(notesPath, "utf8");
+  if (/^## Unreleased\s*$/m.test(notes)) {
+    writeFileSync(notesPath, notes.replace(/^## Unreleased\s*$/m, `## ${version}`));
+  } else {
+    console.warn(`${me}: warning: the release notes have no "Unreleased" section; adding an empty one for ${version}`);
+    const entry = `## ${version}\n\nNothing was recorded for this release.\n\n`;
+    const firstSection = notes.search(/^## /m);
+    if (firstSection < 0) {
+      writeFileSync(notesPath, `${notes.trimEnd()}\n\n${entry.trimEnd()}\n`);
+    } else {
+      writeFileSync(notesPath, notes.slice(0, firstSection) + entry + notes.slice(firstSection));
+    }
+  }
+
+  step = "pack";
+  run(npm, ["pack", `./${PKG_DIR}`, "--pack-destination", RELEASES]);
+  if (!existsSync(tarPath)) throw new Error(`${tarRel} was not written`);
+
+  step = "install";
+  installStarted = true;
+  run(npm, ["install", `./${tarRel}`]);
+
+  step = "verify";
+  const pin = readJson(rootPkgPath).dependencies?.[pkg.name];
+  if (pin !== `file:${tarRel}`) throw new Error(`the root pin is "${pin}", expected file:${tarRel}`);
+  const installed = join(root, "node_modules", ...pkg.name.split("/"));
+  const iv = readJson(join(installed, "package.json")).version;
+  if (iv !== version) throw new Error(`the installed package reports ${iv}, expected ${version}`);
+  for (const f of readJson(pkgPath).files ?? []) {
+    const r = spawnSync("diff", ["-r", join(root, PKG_DIR, f), join(installed, f)], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`installed ${f} differs from the source:\n${r.stdout}${r.stderr}`);
+  }
+  const listing = execFileSync("tar", ["-tzf", tarPath], { encoding: "utf8" }).split("\n");
+  const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+  const prompts = existsSync(join(root, PKG_DIR, "src", "prompts")) ? walk(join(root, PKG_DIR, "src", "prompts")) : [];
+  const wanted = ["RELEASE-NOTES.md", ...prompts.map((p) => p.slice(join(root, PKG_DIR).length + 1).replaceAll("\\", "/"))];
+  for (const w of wanted) if (!listing.includes(`package/${w}`)) throw new Error(`${tarRel} does not contain ${w}`);
+  const bin = Object.keys(readJson(pkgPath).bin ?? {})[0];
+  if (!bin) throw new Error("the package declares no command line to smoke-check");
+  const binPath = join(root, "node_modules", ".bin", process.platform === "win32" ? `${bin}.cmd` : bin);
+  const smoke = spawnSync(binPath, ["pipelines", ".sandcastle/pipelines.yaml"], { cwd: root, encoding: "utf8" });
+  if (smoke.status !== 0) throw new Error(`\`${bin} pipelines\` exited ${smoke.status}: ${smoke.stderr}`);
+} catch (e) {
+  console.error(`${me}: ${e.message}`);
+  rollback();
+  process.exit(1);
+}
+
+const files = git("status", "--porcelain").split("\n").filter(Boolean);
+console.log(`
+release: ${pkg.name} ${version} is cut and pinned. Nothing is committed.
+Tarball: ${tarRel}
+Changed files:
+${files.map((l) => `  ${l}`).join("\n")}
+
+Suggested commit message:
+  kastellan: release ${version}
+
+Way back: revert that commit, then run \`npm install\`. Earlier tarballs stay in ${RELEASES}/.
+Before the commit: discard instead with \`git checkout HEAD -- .\`, \`git clean -f ${RELEASES}\`, \`npm install\`.`);
