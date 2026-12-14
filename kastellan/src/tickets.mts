@@ -20,11 +20,16 @@ export function blockerNums(body: string): string[] {
   return line.replace(/\([^)]*\)/g, "").match(/\b\d+\b/g) ?? [];
 }
 
-export function parseTicket(body: string, fallbackTitle: string) {
+/** Effective type: `Type:` lowercased, or `untyped` (the tracker.untyped config) when absent; "" = no type. */
+export const effectiveType = (type: string | null, untyped: string): string | null =>
+  type ? type.toLowerCase() : untyped || null;
+
+export function parseTicket(body: string, fallbackTitle: string, untyped = "task") {
+  const type = field(body, "Type");
   return {
     title: body.match(/^#\s+(.+)$/m)?.[1].trim() ?? fallbackTitle,
     status: field(body, "Status"),
-    type: field(body, "Type"),
+    type: effectiveType(type, untyped),
     blockedBy: blockerNums(body),
   };
 }

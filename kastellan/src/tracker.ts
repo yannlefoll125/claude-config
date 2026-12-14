@@ -9,6 +9,7 @@ export interface Ticket {
   id: string;
   title: string;
   status: string | null;
+  type: string | null;
   blockedBy: string[];
 }
 
@@ -29,15 +30,16 @@ function ticketFiles(dir: string, inIssues = false): string[] {
   return out;
 }
 
-function parse(file: string): Ticket & { body: string } {
+function parse(file: string, untyped: string): Ticket & { body: string } {
   const body = readFileSync(file, "utf8");
-  const { title, status, blockedBy } = parseTicket(body, file);
-  return { id: relative(process.cwd(), file), title, status, blockedBy, body };
+  const { title, status, type, blockedBy } = parseTicket(body, file, untyped);
+  return { id: relative(process.cwd(), file), title, status, type, blockedBy, body };
 }
 
 export function listOpen(root = trackerRoot()): Ticket[] {
+  const { untyped } = loadConfig().tracker;
   return ticketFiles(root)
-    .map(parse)
+    .map((f) => parse(f, untyped))
     .filter((t) => !isClosed(t.status))
     .map(({ body: _b, ...t }) => t);
 }

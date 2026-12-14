@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@ylefoll/kastellan": "file:releases/ylefoll-kastellan-0.3.0.tgz",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   }
 }

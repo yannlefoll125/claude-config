@@ -108,6 +108,71 @@ test_tracker_list_omits_wontfix() {
   assert_eq "0" "$(jq_node 't.filter(x=>x.title.includes("Nope")).length')"
 }
 
+test_tracker_list_carries_normalized_effective_type() {
+  make_tracker_fixture
+  printf '# 07: A\n\n**Type:** Documentation\nStatus: ready-for-agent\n' > "$FIX/alpha/issues/07-a.md"
+  printf '# 08: B\n\nType: documentation\nStatus: ready-for-agent\n' > "$FIX/alpha/issues/08-b.md"
+  printf '# 09: C\n\nType:  DOCUMENTATION \nStatus: ready-for-agent\n' > "$FIX/alpha/issues/09-c.md"
+  run kast tracker list
+  assert_status 0
+  assert_eq "task|documentation|documentation|documentation" "$(jq_node '[t[0],t[3],t[4],t[5]].map(x=>x.type).join("|")')"
+}
+
+test_tracker_untyped_default_comes_from_config_and_empty_means_no_type() {
+  make_tracker_fixture
+  mkdir -p "$TEST_TMP/fixture/.sandcastle"
+  echo '{"tracker":{"untyped":"chore"}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  run kast tracker list
+  assert_eq "chore" "$(jq_node 't[0].type')"
+  echo '{"tracker":{"untyped":""}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  run kast tracker list
+  assert_eq "null" "$(jq_node 'JSON.stringify(t[0].type)')"
+}
+
+test_pipelines_prints_table_keys_one_per_line() {
+  mkdir -p "$TEST_TMP/fixture/.sandcastle"
+  printf 'pipelines:\n  task:\n    a: 1\n  documentation:\n    b: 2\n' > "$TEST_TMP/fixture/.sandcastle/pipelines.yaml"
+  run kast pipelines
+  assert_status 0
+  assert_eq "task
+documentation" "$output"
+}
+
+test_pipelines_missing_table_prints_task() {
+  mkdir -p "$TEST_TMP/fixture"
+  run kast pipelines
+  assert_status 0
+  assert_eq "task" "$output"
+}
+
+test_pipelines_reads_custom_path() {
+  mkdir -p "$TEST_TMP/fixture"
+  printf 'pipelines:\n  research: {}\n' > "$TEST_TMP/fixture/other.yaml"
+  run kast pipelines other.yaml
+  assert_status 0
+  assert_eq "research" "$output"
+}
+
+test_pipelines_unparseable_or_shapeless_table_is_an_error_naming_the_file() {
+  mkdir -p "$TEST_TMP/fixture"
+  printf 'pipelines: [unclosed\n' > "$TEST_TMP/fixture/bad.yaml"
+  run kast pipelines bad.yaml
+  assert_status 1
+  [[ "$stderr" == *bad.yaml* ]] || fail "stderr: $stderr"
+  printf 'other: 1\n' > "$TEST_TMP/fixture/nopipes.yaml"
+  run kast pipelines nopipes.yaml
+  assert_status 1
+  [[ "$stderr" == *nopipes.yaml* ]] || fail "stderr: $stderr"
+}
+
+test_pipeline_names_query_is_exported_from_entry_point() {
+  mkdir -p "$TEST_TMP/q"
+  printf 'pipelines:\n  task: {}\n  docs: {}\n' > "$TEST_TMP/q/p.yaml"
+  run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/pipelines.mts" "$TEST_TMP/q/p.yaml" "$TEST_TMP/q/none.yaml"
+  assert_status 0
+  assert_eq "task,docs task" "$output"
+}
+
 # --- instrument() wrapper (seam 2: scripted fake, assertions on status file + audit JSONL) ---
 
 drive() { run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/driver.mts" "$1" "$TEST_TMP/out"; assert_status 0; DRIVE="$(printf '%s\n' "$output" | tail -n1)"; }
@@ -164,7 +229,7 @@ cfg() { # cfg <dir> <js over config object c>; env passes through
 test_config_defaults_when_file_absent() {
   mkdir -p "$TEST_TMP/c1"
   cfg "$TEST_TMP/c1" 'JSON.stringify(c)'
-  assert_eq '{"tracker":{"kind":"local-md","root":".scratch"},"recorder":true,"audit":{"enabled":true,"commit":true},"dashboard":{"port":4173},"paths":{"status":".sandcastle/status.json","audit":".sandcastle/audit.jsonl","logs":".sandcastle/logs"}}' "$output"
+  assert_eq '{"tracker":{"kind":"local-md","root":".scratch","untyped":"task"},"recorder":true,"audit":{"enabled":true,"commit":true},"dashboard":{"port":4173},"paths":{"status":".sandcastle/status.json","audit":".sandcastle/audit.jsonl","logs":".sandcastle/logs"}}' "$output"
 }
 
 test_config_partial_file_keeps_other_defaults() {
@@ -177,10 +242,10 @@ test_config_partial_file_keeps_other_defaults() {
 test_config_env_overrides_file_for_every_key() {
   mkdir -p "$TEST_TMP/c3/.sandcastle"
   echo '{"dashboard":{"port":9000},"recorder":true,"tracker":{"root":"x"}}' > "$TEST_TMP/c3/.sandcastle/kastellan.json"
-  KASTELLAN_DASHBOARD_PORT=1234 KASTELLAN_RECORDER=false KASTELLAN_TRACKER_ROOT=y KASTELLAN_TRACKER_KIND=k \
+  KASTELLAN_DASHBOARD_PORT=1234 KASTELLAN_RECORDER=false KASTELLAN_TRACKER_ROOT=y KASTELLAN_TRACKER_KIND=k KASTELLAN_TRACKER_UNTYPED=u \
   KASTELLAN_AUDIT_ENABLED=0 KASTELLAN_AUDIT_COMMIT=off KASTELLAN_PATHS_STATUS=s KASTELLAN_PATHS_AUDIT=a KASTELLAN_PATHS_LOGS=l \
     cfg "$TEST_TMP/c3" 'JSON.stringify(c)'
-  assert_eq '{"tracker":{"kind":"k","root":"y"},"recorder":false,"audit":{"enabled":false,"commit":false},"dashboard":{"port":1234},"paths":{"status":"s","audit":"a","logs":"l"}}' "$output"
+  assert_eq '{"tracker":{"kind":"k","root":"y","untyped":"u"},"recorder":false,"audit":{"enabled":false,"commit":false},"dashboard":{"port":1234},"paths":{"status":"s","audit":"a","logs":"l"}}' "$output"
 }
 
 test_config_variant_is_env_only() {

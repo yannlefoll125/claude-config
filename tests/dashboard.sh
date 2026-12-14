@@ -61,21 +61,23 @@ test_board_maps_statuses_to_columns() {
   done
   printf '# T nostatus\n\nno status line here\n' > "$R/e/issues/nostatus.md"
   printf '# W\n\nType: research\nStatus: claimed\n' > "$R/e/issues/wf.md"
+  printf '# D\n\n**Type:**  Documentation \nStatus: claimed\n' > "$R/e/issues/doc.md"
   start_dashboard "$R"
   run curl -fsS "$DASHBOARD_URL/api/dashboard"
   local got
   got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.flatMap(l=>l.cards.map(c=>c.id.split("/").pop()+"|"+c.status+"|"+c.column+"|"+c.type)).join("\n"))')"
-  local want='bogus-status.md|bogus-status|inbox|null
-claimed.md|claimed|ready-for-agent|null
-done.md|done|done|null
-needs-info.md|needs-info|inbox|null
-needs-triage.md|needs-triage|inbox|null
-nostatus.md|null|inbox|null
-ready-for-agent.md|ready-for-agent|ready-for-agent|null
-ready-for-human.md|ready-for-human|ready-for-human|null
-resolved.md|resolved|done|null
+  local want='bogus-status.md|bogus-status|inbox|task
+claimed.md|claimed|ready-for-agent|task
+doc.md|claimed|ready-for-agent|documentation
+done.md|done|done|task
+needs-info.md|needs-info|inbox|task
+needs-triage.md|needs-triage|inbox|task
+nostatus.md|null|inbox|task
+ready-for-agent.md|ready-for-agent|ready-for-agent|task
+ready-for-human.md|ready-for-human|ready-for-human|task
+resolved.md|resolved|done|task
 wf.md|claimed|ready-for-agent|research
-wontfix.md|wontfix|wontfix|null'
+wontfix.md|wontfix|wontfix|task'
   [ "$got" = "$want" ] || fail "mapping was: $got"
 }
 
@@ -205,6 +207,7 @@ test_board_script_restarts_server_on_code_change() {
   mkdir -p "$copy/.scratch"
   cp -r "$REPO/kastellan/src" "$copy/src"
   echo '{"type":"module"}' > "$copy/package.json"
+  ln -s "$REPO/node_modules" "$copy/node_modules"
   cmd="$(node -e 'console.log(require(process.argv[1]).scripts.dashboard)' "$REPO/package.json")"
   cmd="${cmd//kastellan\/src\/cli.ts/$copy/src/cli.ts}"
   cd "$REPO"

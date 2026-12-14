@@ -3,6 +3,7 @@
 import { parseArgs } from "node:util";
 import { startDashboard } from "./dashboard/server.mts";
 import { init } from "./init.mts";
+import { pipelineNames } from "./pipelines.mts";
 import { close, listOpen, view } from "./tracker.ts";
 
 const [group, cmd, id] = process.argv.slice(2);
@@ -25,6 +26,8 @@ try {
     process.stdout.write(view(id));
   } else if (group === "tracker" && cmd === "close" && id) {
     console.log(close(id) ? `closed ${id}` : `already closed ${id}`);
+  } else if (group === "pipelines") {
+    console.log(pipelineNames(cmd).join("\n"));
   } else if (group === "init") {
     const { values } = parseArgs({
       args: process.argv.slice(3),
@@ -43,7 +46,7 @@ try {
     });
     console.log(`Scaffolded ${r.dir} (${r.files.join(", ")})`);
   } else {
-    console.error("usage: kastellan init --template <t> [flags] | dashboard [trackerRoot] [--port <n>] | tracker list | view <id> | close <id>");
+    console.error("usage: kastellan init --template <t> [flags] | dashboard [trackerRoot] [--port <n>] | pipelines [file] | tracker list | view <id> | close <id>");
     process.exit(2);
   }
 } catch (e) {
