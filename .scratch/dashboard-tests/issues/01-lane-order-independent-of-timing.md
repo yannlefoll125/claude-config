@@ -15,7 +15,7 @@ tests.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] `test_board_flags_blocked_cards` gives the same result whatever the
@@ -32,3 +32,7 @@ tests.
       second one is added.
 - [ ] No change to the dashboard server's behaviour.
 - [ ] The full suite passes.
+
+## Comments
+
+Completed by Sandcastle.
