@@ -12,7 +12,7 @@ table" and "Start-up" decisions and user stories 17 and 19 to 22.
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -36,3 +36,7 @@ table" and "Start-up" decisions and user stories 17 and 19 to 22.
       `/to-sandcastle` skill or the agent docs (`docs/agents/`) is added,
       edited or removed.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
