@@ -50,7 +50,6 @@ const tarName = `${pkg.name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`
 const tarRel = `${RELEASES}/${tarName}`;
 const tarPath = join(root, RELEASES, tarName);
 
-
 // Pre-gate refusals: nothing has changed yet, so each only explains and exits.
 const worktrees = git("worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).length;
 if (worktrees > 1) {
