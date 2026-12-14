@@ -52,8 +52,8 @@ export function startDashboard(opts: DashboardOptions = {}): Promise<{ server: S
 
   function readCard(file: string) {
     const body = readFileSync(file, "utf8");
-    const { title, status, type } = parseTicket(body, basename(file), cfg.tracker.untyped);
-    return { id: relative(idBase, file), title, status, type, column: columnOf(status), body };
+    const { title, status, type, labels } = parseTicket(body, basename(file), cfg.tracker.untyped);
+    return { id: relative(idBase, file), title, status, type, labels, column: columnOf(status), body };
   }
 
   const hasIssues = (d: string) => existsSync(join(d, "issues")) && statSync(join(d, "issues")).isDirectory();

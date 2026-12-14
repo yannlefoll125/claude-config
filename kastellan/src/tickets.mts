@@ -20,13 +20,15 @@ export function blockerNums(body: string): string[] {
   return line.replace(/\([^)]*\)/g, "").match(/\b\d+\b/g) ?? [];
 }
 
+/** Every label on the `Labels:` line, file order, case preserved; [] when there is none. */
+export function labelList(body: string): string[] {
+  const raw = body.match(/^\**Labels:\**[ \t]*(.+?)[ \t]*$/m)?.[1] ?? "";
+  return raw.split(",").map((s) => stripBold(s)).filter(Boolean);
+}
+
 /** Effective type: `Type:` lowercased, or `untyped` (the tracker.untyped config) when absent; "" = no type. */
 export const effectiveType = (type: string | null, untyped: string): string | null =>
   type ? type.toLowerCase() : untyped || null;
-
-/** The `Labels:` line as a list of names (bold and spacing stripped). */
-export const labelList = (body: string): string[] =>
-  (body.match(/^\**Labels:\**[ \t]*(.+?)[ \t]*$/m)?.[1] ?? "").split(",").map(stripBold).filter(Boolean);
 
 export const hasLabel = (body: string, label: string) =>
   labelList(body).some((l) => l.toLowerCase() === label.toLowerCase());

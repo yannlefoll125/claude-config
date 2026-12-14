@@ -15,6 +15,7 @@
   .wip { margin-right: .3rem; color: #d07000; }
   .wip.live { animation: wip-pulse 1s ease-in-out infinite; }
   @keyframes wip-pulse { 50% { opacity: .25; } }
+  .badge.label { background: #e4f3e4; }
   .badge.type { background: #dde8ff; }
   .badge { background: #eee; border-radius: 4px; padding: 0 .4rem; font-size: 12px; margin-left: .4rem; }
   .tabs { margin-bottom: 1rem; }
@@ -156,6 +157,7 @@
             card.prepend(g);
           }
           if (c.type) card.append(el("span", "badge type", c.type));
+          for (const l of c.labels || []) card.append(el("span", "badge label", l));
           card.append(el("span", "badge", c.status ?? "(no status)"));
           card.onclick = () => { openId = c.id; showPanel(); };
           col.append(card);
