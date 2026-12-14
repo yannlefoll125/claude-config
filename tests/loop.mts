@@ -2,11 +2,12 @@
 // start function with stub handlers and the scripted fake, and prints a JSON summary on the last line
 // (also when the loop exits early, e.g. on a refusal).
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { createFake, type ScriptedRun } from "./kastellan/fake-sandcastle.mts";
 import { startLoop, type Handler } from "../kastellan/src/loop.mts";
+import { taskHandler } from "../kastellan/src/task-handler.mts";
 
 const [mode = "", repo = "", ...extraArgs] = process.argv.slice(2);
 const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
@@ -18,7 +19,11 @@ const commitAll = (msg = "c") => { git("add", "-A"); git("-c", "user.name=t", "-
 git("init", "-q", "-b", "main");
 put(".gitignore", ".sandcastle/status.json\n.sandcastle/logs/\n");
 put(".sandcastle/audit.jsonl", "");
-if (mode !== "empty" && mode !== "leftover-log") {
+const taskMode = mode.startsWith("task-") ? mode.slice(5) : "";
+if (taskMode) {
+  ticket("01-a", "A one", "Labels: Sandcastle");
+  ticket("02-b", "B two", "Labels: Sandcastle");
+} else if (mode !== "empty" && mode !== "leftover-log") {
   ticket("01-a", "A one", "Type: alpha\nLabels: Sandcastle");
   ticket("02-b", "B two", "Type: beta\nLabels: Sandcastle");
   ticket("03-ctx", "Context three", "Type: alpha", "ready-for-human");
@@ -41,10 +46,13 @@ if (legMode) {
   put("defaults/implement.md", "d"); put("defaults/review.md", "d"); put("custom/impl.md", "c");
   put(".sandcastle/pipelines.yaml", LEG_TABLES[legMode]!);
 }
+const TASK_TABLE = "pipelines:\n  task:\n    implement: { model: m-fast, escalationModel: m-esc, maxIterations: 7 }\n    review: { model: m-rev }\n    document: { model: m-doc }\n";
+if (taskMode) put(".sandcastle/pipelines.yaml", TASK_TABLE);
 const tableMode = mode.replace(/^table-/, "");
 if (mode.startsWith("table-") && tableMode === "missing") { /* no file */ }
-else if (!legMode) put(".sandcastle/pipelines.yaml", mode.startsWith("table-") ? TABLES[tableMode]! : "pipelines:\n  alpha: {}\n  beta: {}\n");
+else if (!legMode && !taskMode) put(".sandcastle/pipelines.yaml", mode.startsWith("table-") ? TABLES[tableMode]! : "pipelines:\n  alpha: {}\n  beta: {}\n");
 commitAll("init");
+if (taskMode === "ahead") { git("branch", "sandcastle/e-01"); git("worktree", "prune"); put("pre.txt", "x"); git("add", "pre.txt"); const base = git("rev-parse", "HEAD"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "pre"); git("branch", "-f", "sandcastle/e-01", "HEAD"); git("reset", "-q", "--hard", base); }
 process.chdir(repo);
 
 const A = ".scratch/e/issues/01-a.md", B = ".scratch/e/issues/02-b.md";
@@ -82,6 +90,20 @@ if (mode.startsWith("table-")) {
   const legs = { implement: join(repo, "defaults/implement.md"), review: join(repo, legMode === "missing-default" ? "defaults/gone.md" : "defaults/review.md") };
   handlers = [{ ...stub("alpha"), legs, settings: z.object({ implement: z.object({ model: z.string() }).strict().optional() }).strict() }, stub("beta")];
   scripts = [plan(planA), { name: "impl-alpha" }, plan()];
+} else if (taskMode) {
+  handlers = [taskHandler];
+  const c = (file: string) => ({ commit: { file } });
+  const tail = [{ name: "reviewer" }, { name: "documenter" }];
+  const cases: Record<string, ScriptedRun[]> = {
+    plain: [plan(planA), { name: "implementer", ...c("a.txt") }, ...tail, { name: "merger" }, { name: "reconciler" }, plan()],
+    "no-commit": [plan(planA), { name: "implementer" }, { name: "implementer-escalated", ...c("a.txt") }, ...tail, { name: "merger" }, plan()],
+    throws: [plan(planA), { name: "implementer", failWith: "boom" }, { name: "implementer-escalated", ...c("a.txt") }, ...tail, { name: "merger" }, plan()],
+    ahead: [plan(planA), { name: "implementer" }, ...tail, { name: "merger" }, plan()],
+    "nothing": [plan(planA), { name: "implementer" }, { name: "implementer-escalated" }, plan()],
+    "doc-fails": [plan(planA), { name: "implementer", ...c("a.txt") }, { name: "reviewer" }, { name: "documenter", failWith: "doc boom" }, { name: "documenter", failWith: "doc boom" }, { name: "merger" }, { name: "reconciler" }, plan()],
+    two: [plan(planA, planB), { name: "implementer", ...c("a.txt") }, { name: "implementer", ...c("b.txt") }, { name: "reviewer" }, { name: "reviewer" }, { name: "documenter" }, { name: "documenter" }, { name: "merger" }, plan()],
+  };
+  scripts = cases[taskMode]!;
 } else if (mode === "select") scripts = [plan(planA), { name: "impl-alpha" }, plan()];
 else if (mode === "dirty") put("stray.txt", "x");
 else if (mode === "leftover-log") put(".sandcastle/audit.jsonl", '{"leftover":true}\n');
@@ -108,6 +130,9 @@ process.on("exit", () => {
   console.log(JSON.stringify({
     names, seen, extraLeft, log: git("log", "--format=%s").split("\n"),
     planner: call("planner"), merger: call("merger"), reconciler: call("reconciler"),
+    calls: fake.calls.map((c) => ({ name: c.name, branch: c.branch, model: ((c.options.agent as { model?: string } | undefined)?.model), maxIterations: c.options.maxIterations, promptFile: c.options.promptFile })),
+    audit: (() => { try { return readFileSync(join(repo, ".sandcastle/audit.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } })(),
+    closes: fake.log.filter((l) => l.startsWith("close:")),
     branches: fake.calls.filter((c) => c.branch).map((c) => c.branch),
   }));
 });

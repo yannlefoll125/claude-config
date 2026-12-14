@@ -11,3 +11,4 @@ export { createDropin, type DropinOptions } from "./dropin.mts";
 export { listReady, listOpen, type Ticket } from "./tracker.ts";
 export * from "./doc-maintenance.mts";
 export * from "./loop.mts";
+export * from "./task-handler.mts";

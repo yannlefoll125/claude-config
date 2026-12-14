@@ -177,3 +177,61 @@ test_loop_handler_without_legs_gets_empty_prompts() {
   lp_ok dispatch
   assert_eq '[{}]' "$(lp_js 'JSON.stringify(t.seen["alpha:prompts"])')"
 }
+
+# The `task` handler, worked through the loop with untyped tickets.
+tk() { lp_ok "task-$1"; }
+tk_names() { lp_js 't.names.join("|")'; }
+
+test_task_plain_path_implements_reviews_documents_and_merges() {
+  tk plain
+  assert_eq "planner|implementer|reviewer|documenter|merger|reconciler|planner" "$(tk_names)"
+  assert_eq "implementer:implementer:.scratch/e/issues/01-a.md|reviewer:reviewer:.scratch/e/issues/01-a.md|documenter:documenter:.scratch/e/issues/01-a.md" \
+    "$(lp_js 't.audit.slice(1,4).map(r=>[r.agent,r.role,r.ticket].join(":")).join("|")')"
+  assert_eq "close:sandcastle/e-01" "$(lp_js 't.closes.join("|")')"
+  assert_eq "- sandcastle/e-01" "$(lp_js 't.merger.promptArgs.BRANCHES')"
+  assert_eq "- .scratch/e/issues/01-a.md: Plan A" "$(lp_js 't.merger.promptArgs.ISSUES')"
+}
+
+test_task_takes_models_budget_and_prompts_from_the_table() {
+  tk plain
+  assert_eq "m-fast|7|m-rev|1|m-doc|1" "$(lp_js '(a=>[a[1].model,t.calls[1].maxIterations,a[2].model,t.calls[2].maxIterations,a[3].model,t.calls[3].maxIterations])(t.audit).join("|")')"
+  assert_eq "task-implement-prompt.md|task-review-prompt.md|task-document-prompt.md" "$(lp_js 't.calls.slice(1,4).map(c=>c.promptFile.split("/").pop()).join("|")')"
+}
+
+test_task_escalates_after_a_run_that_commits_nothing() {
+  tk no-commit
+  assert_eq "planner|implementer|implementer-escalated|reviewer|documenter|merger|planner" "$(tk_names)"
+  assert_eq "m-esc|7" "$(lp_js '[t.audit[2].model,t.calls[2].maxIterations].join("|")')"
+  assert_eq "true" "$(lp_js 't.calls[1].promptFile===t.calls[2].promptFile')"
+  assert_eq "true" "$(lp_js 't.audit[2].escalatesFrom===t.audit[1].recordId&&t.audit[1].outcome==="failed"')"
+}
+
+test_task_escalates_after_a_throw() {
+  tk throws
+  assert_eq "planner|implementer|implementer-escalated|reviewer|documenter|merger|planner" "$(tk_names)"
+}
+
+test_task_no_escalation_when_branch_is_already_ahead_and_review_runs() {
+  tk ahead
+  assert_eq "planner|implementer|reviewer|documenter|merger|planner" "$(tk_names)"
+}
+
+test_task_nothing_produced_means_no_review_no_documenter_no_merge() {
+  tk nothing
+  assert_eq "planner|implementer|implementer-escalated|planner" "$(tk_names)"
+  assert_eq "close:sandcastle/e-01" "$(lp_js 't.closes.join("|")')"
+}
+
+test_task_doc_failure_raises_a_flag_and_never_blocks_the_branch() {
+  tk doc-fails
+  assert_eq "planner|implementer|reviewer|documenter|documenter|merger|reconciler|planner" "$(tk_names)"
+  case "$(lp_js 't.reconciler.promptArgs.FAILED_PASSES')" in *"01-a.md (sandcastle/e-01): errored"*) ;; *) fail "flag: $LP" ;; esac
+}
+
+test_task_runs_two_tickets_on_two_branches() {
+  tk two
+  assert_eq "sandcastle/e-01|sandcastle/e-02" "$(lp_js 't.branches.filter((b,i,a)=>a.indexOf(b)===i).sort().join("|")')"
+  assert_eq "- sandcastle/e-01
+- sandcastle/e-02" "$(lp_js 't.merger.promptArgs.BRANCHES')"
+  assert_eq "2" "$(lp_js 't.closes.length')"
+}
