@@ -4,10 +4,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { z } from "zod";
 import { createFake, type ScriptedRun } from "./kastellan/fake-sandcastle.mts";
 import { startLoop, type Handler } from "../kastellan/src/loop.mts";
 
-const [mode = "", repo = ""] = process.argv.slice(2);
+const [mode = "", repo = "", ...extraArgs] = process.argv.slice(2);
 const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
 const put = (f: string, body: string) => { mkdirSync(dirname(join(repo, f)), { recursive: true }); writeFileSync(join(repo, f), body); };
 const ticket = (n: string, title: string, extra: string, status = "ready-for-agent") =>
@@ -23,6 +24,15 @@ if (mode !== "empty" && mode !== "leftover-log") {
   ticket("03-ctx", "Context three", "Type: alpha", "ready-for-human");
   ticket("04-blocked", "Blocked four", "Type: alpha\nLabels: Sandcastle\nBlocked by: 03");
 }
+const TABLES: Record<string, string> = {
+  missing: "", unparseable: "pipelines: [unclosed\n", "no-envelope": "other: 1\n", "bad-shape": "pipelines:\n  alpha: 3\n  beta: {}\n",
+  "no-handler": "pipelines:\n  alpha: {}\n  beta: {}\n  gamma: {}\n", "no-key": "pipelines:\n  alpha: {}\n",
+  anchors: "shared: &m { model: opus }\npipelines:\n  alpha:\n    implement: *m\n  beta:\n    review:\n      <<: *m\n      extra: 1\n",
+  "bad-settings": "pipelines:\n  alpha:\n    implement: { model: 5 }\n  beta: {}\n",
+};
+const tableMode = mode.replace(/^table-/, "");
+if (mode.startsWith("table-") && tableMode === "missing") { /* no file */ }
+else put(".sandcastle/pipelines.yaml", mode.startsWith("table-") ? TABLES[tableMode]! : "pipelines:\n  alpha: {}\n  beta: {}\n");
 commitAll("init");
 process.chdir(repo);
 
@@ -30,7 +40,8 @@ const A = ".scratch/e/issues/01-a.md", B = ".scratch/e/issues/02-b.md";
 const seen: Record<string, unknown[]> = {};
 const stub = (name: string, opts: { fail?: boolean; commit?: string } = {}): Handler => ({
   name,
-  run: async (tickets, ctx) => {
+  run: async (tickets, ctx, settings) => {
+    (seen[`${name}:settings`] ??= []).push(settings);
     (seen[name] ??= []).push(tickets.map((t) => ({ id: t.id, type: t.type, title: t.plannedTitle, branch: t.branch })));
     if (opts.fail) throw new Error(`${name} exploded`);
     const completed = [];
@@ -51,7 +62,12 @@ let scripts: ScriptedRun[] = [];
 let handlers: unknown[] = [stub("alpha"), stub("beta")];
 let maxCycles: number | undefined;
 let extraLeft = false;
-if (mode === "dirty") put("stray.txt", "x");
+if (mode.startsWith("table-")) {
+  if (tableMode === "bad-settings") handlers = [{ ...stub("alpha"), settings: z.object({ implement: z.object({ model: z.string() }) }) }, stub("beta")];
+  if (tableMode === "anchors") scripts = [plan(planA, planB), { name: "impl-alpha" }, { name: "impl-beta" }, plan()];
+  if (tableMode === "no-handler" || tableMode === "no-key") handlers = [stub("alpha"), stub("beta")];
+} else if (mode === "select") scripts = [plan(planA), { name: "impl-alpha" }, plan()];
+else if (mode === "dirty") put("stray.txt", "x");
 else if (mode === "leftover-log") put(".sandcastle/audit.jsonl", '{"leftover":true}\n');
 else if (mode === "bad-handler") handlers = [stub("alpha"), { name: "broken" }];
 else if (mode === "planner-args") scripts = [plan()];
@@ -81,5 +97,5 @@ process.on("exit", () => {
 });
 await startLoop({
   handlers: handlers as Handler[], sandbox: undefined as never, plannerModel: "m-plan", mergerModel: "m-merge",
-  reconcilerModel: "m-rec", sandcastle: fake, maxCycles, worktree: { hooks: { sandbox: { onSandboxReady: [{ command: "true" }] } }, copyToWorktree: ["node_modules"] },
+  reconcilerModel: "m-rec", sandcastle: fake, maxCycles, argv: extraArgs, worktree: { hooks: { sandbox: { onSandboxReady: [{ command: "true" }] } }, copyToWorktree: ["node_modules"] },
 });

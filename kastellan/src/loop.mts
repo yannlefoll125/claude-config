@@ -5,7 +5,8 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import * as realSandcastle from "@ai-hero/sandcastle";
 import type { AgentProvider, CreateSandboxOptions, SandboxProvider } from "@ai-hero/sandcastle";
@@ -14,6 +15,7 @@ import { commitAuditLog, guardDirtyTree } from "./audit-git.mts";
 import { reconcileGate, reconcilerPromptArgs, runReconcilerLeg, type DocFailureFlag } from "./doc-maintenance.mts";
 import { createDropin } from "./dropin.mts";
 import type { InstrumentedRun, InstrumentedSandbox, Meta, SandcastleModule } from "./instrument.mts";
+import { loadPipelineTable, PIPELINES_FILE } from "./pipelines.mts";
 import { listOpen, listReady, type Ticket } from "./tracker.ts";
 
 export const DEFAULT_MAX_CYCLES = 100;
@@ -60,7 +62,8 @@ export interface Handler {
   name: string;
   /** Optional settings schema (a Standard Schema validator). */
   settings?: unknown;
-  run: (tickets: PlannedTicket[], ctx: HandlerContext) => Promise<HandlerResult>;
+  /** `settings` is the pipeline's table entry: validated by `settings` when the handler has a schema. */
+  run: (tickets: PlannedTicket[], ctx: HandlerContext, settings?: unknown) => Promise<HandlerResult>;
 }
 
 export interface LoopOptions {
@@ -75,6 +78,10 @@ export interface LoopOptions {
   sandcastle?: SandcastleModule;
   /** Working directory of the project; default ".". */
   cwd?: string;
+  /** The pipeline table; default the package's standard location under `cwd`. */
+  pipelinesFile?: string;
+  /** Process arguments to read `--pipelines` from; default the process's own. */
+  argv?: string[];
 }
 
 const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), "prompts");
@@ -150,6 +157,53 @@ const renderTickets = (tickets: Ticket[], empty: string): string =>
 
 class Refusal extends Error {}
 
+type StandardSchema = { "~standard": { validate: (v: unknown) => unknown } };
+const isStandardSchema = (s: unknown): s is StandardSchema =>
+  typeof (s as StandardSchema | undefined)?.["~standard"]?.validate === "function";
+
+/** Checks the table against the handlers, validates each pipeline's settings, and returns them by name. */
+async function validateTable(file: string, handlers: Handler[]): Promise<Map<string, unknown>> {
+  let table;
+  try { table = loadPipelineTable(file); } catch (e) { throw new Refusal(e instanceof Error ? e.message : String(e)); }
+  const registered = new Set(handlers.map((h) => h.name));
+  for (const name of Object.keys(table))
+    if (!registered.has(name)) throw new Refusal(`kastellan loop: ${file} names pipeline "${name}", which has no registered handler`);
+  for (const h of handlers)
+    if (!(h.name in table)) throw new Refusal(`kastellan loop: handler "${h.name}" has no entry under \`pipelines\` in ${file}`);
+  const settings = new Map<string, unknown>();
+  for (const h of handlers) {
+    let value: unknown = table[h.name];
+    if (h.settings !== undefined) {
+      if (!isStandardSchema(h.settings)) throw new Refusal(`kastellan loop: handler "${h.name}" is malformed: settings must be a schema`);
+      const result = (await h.settings["~standard"].validate(value)) as
+        { issues?: readonly { message: string; path?: readonly (PropertyKey | { key: PropertyKey })[] }[]; value?: unknown };
+      if (result.issues) {
+        const lines = result.issues.map((i) => {
+          const path = (i.path ?? []).map((k) => String(typeof k === "object" ? k.key : k));
+          return `  item ${path[0] ? `"${path[0]}"` : "(whole pipeline)"}${path.length > 1 ? ` (${path.join(".")})` : ""}: ${i.message}`;
+        });
+        throw new Refusal(`kastellan loop: settings of pipeline "${h.name}" in ${file} are invalid:\n${lines.join("\n")}`);
+      }
+      value = result.value;
+    }
+    settings.set(h.name, value);
+  }
+  return settings;
+}
+
+/** The selected pipeline names: `--pipelines a,b`, or every table key when the flag is absent. */
+function selectPipelines(argv: string[], all: string[]): string[] {
+  const { values } = parseArgs({ args: argv, options: { pipelines: { type: "string" } }, strict: false, allowPositionals: true });
+  const raw = values.pipelines;
+  if (raw === undefined) return all;
+  const names = typeof raw === "string" ? raw.split(",").map((n) => n.trim()).filter(Boolean) : [];
+  if (names.length === 0) throw new Refusal(`kastellan loop: --pipelines needs names; valid names: ${all.join(", ")}`);
+  const unknown = names.filter((n) => !all.includes(n));
+  if (unknown.length > 0)
+    throw new Refusal(`kastellan loop: unknown pipeline ${unknown.map((n) => `"${n}"`).join(", ")} in --pipelines; valid names: ${all.join(", ")}`);
+  return [...new Set(names)];
+}
+
 /** Runs the loop. A refusal prints its message and exits non-zero (after the audit log is committed). */
 export async function startLoop(opts: LoopOptions): Promise<void> {
   try {
@@ -166,11 +220,13 @@ async function cycles(opts: LoopOptions): Promise<void> {
   const maxCycles = opts.maxCycles ?? DEFAULT_MAX_CYCLES;
   const worktree = opts.worktree ?? {};
 
+  const settings = await validateTable(opts.pipelinesFile ?? resolve(cwd, PIPELINES_FILE), handlers);
+  const types = selectPipelines(opts.argv ?? process.argv.slice(2), handlers.map((h) => h.name));
+
   // Only a leftover dirty audit log is auto-committed; any other dirt refuses, before any agent runs.
   const dirty = guardDirtyTree(cwd);
   if (dirty) refuse("Working tree is dirty — commit or stash before running Sandcastle:\n" + dirty);
 
-  const types = handlers.map((h) => h.name);
   const sc = opts.sandcastle ?? (realSandcastle as unknown as SandcastleModule);
   const dropin = createDropin(sc, { cwd });
   const { run, createSandbox, setCycle, markFailed } = dropin;
@@ -224,9 +280,9 @@ async function cycles(opts: LoopOptions): Promise<void> {
       for (const t of planned) console.log(`  ${t.id}: ${t.plannedTitle} → ${t.branch}`);
 
       // Dispatch by the work-list entry's type; handlers run concurrently, one failing cancels none.
-      const handled = handlers.filter((h) => planned.some((t) => t.type === h.name));
+      const handled = handlers.filter((h) => types.includes(h.name) && planned.some((t) => t.type === h.name));
       const settled = await Promise.allSettled(
-        handled.map((h) => h.run(planned.filter((t) => t.type === h.name), ctx)),
+        handled.map((h) => h.run(planned.filter((t) => t.type === h.name), ctx, settings.get(h.name))),
       );
       const completed: CompletedBranch[] = [];
       const docFlags: DocFailureFlag[] = [];

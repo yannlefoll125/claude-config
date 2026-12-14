@@ -83,6 +83,55 @@ test_loop_stops_at_the_cycle_cap() {
   assert_eq "planner|impl-alpha|planner|impl-alpha" "$(lp_js 't.names.join("|")')"
 }
 
+lp_refused() { # mode, expected text, [extra args]
+  mkdir "$TEST_TMP/repo"; lp "$1" "$TEST_TMP/repo" "${@:3}"
+  assert_status 1
+  case "$output" in *"$2"*) ;; *) fail "refusal lacks '$2': $output" ;; esac
+  assert_eq "[]" "$(lp_js 'JSON.stringify(t.names)')"
+}
+
+test_loop_refuses_missing_table() { lp_refused table-missing "pipelines.yaml is missing"; }
+test_loop_refuses_unparseable_table() { lp_refused table-unparseable "cannot parse"; }
+test_loop_refuses_table_without_pipelines_key() { lp_refused table-no-envelope "no \`pipelines\` object"; }
+test_loop_refuses_pipeline_that_is_not_an_object() { lp_refused table-bad-shape 'pipeline "alpha" must be an object'; }
+test_loop_refuses_table_key_without_handler() { lp_refused table-no-handler 'pipeline "gamma", which has no registered handler'; }
+test_loop_refuses_handler_without_table_key() { lp_refused table-no-key 'handler "beta" has no entry'; }
+test_loop_refuses_settings_failing_schema_naming_pipeline_and_item() {
+  lp_refused table-bad-settings 'pipeline "alpha"'
+  case "$output" in *'item "implement"'*) ;; *) fail "item not named: $output" ;; esac
+}
+
+test_loop_anchored_values_reach_handlers_resolved() {
+  lp_ok table-anchors
+  assert_eq '[{"implement":{"model":"opus"}}]' "$(lp_js 'JSON.stringify(t.seen["alpha:settings"])')"
+  assert_eq '[{"review":{"model":"opus","extra":1}}]' "$(lp_js 'JSON.stringify(t.seen["beta:settings"])')"
+}
+
+test_loop_without_flag_every_pipeline_is_selected() {
+  lp_ok dispatch
+  assert_eq "alpha, beta" "$(lp_js 't.planner.promptArgs.PIPELINES')"
+}
+
+test_loop_flag_narrows_the_run_and_leaves_other_tickets_alone() {
+  mkdir "$TEST_TMP/repo"; lp select "$TEST_TMP/repo" --pipelines alpha
+  assert_status 0
+  assert_eq "alpha" "$(lp_js 't.planner.promptArgs.PIPELINES')"
+  assert_eq "true" "$(lp_js 't.planner.promptArgs.WORK_LIST.includes("01-a.md") && !t.planner.promptArgs.WORK_LIST.includes("02-b.md")')"
+  assert_eq "undefined" "$(lp_js 'typeof t.seen.beta')"
+  assert_eq "false" "$(grep -q 'Status: done' "$TEST_TMP/repo/.scratch/e/issues/02-b.md" && echo true || echo false)"
+}
+
+test_loop_flag_accepts_comma_separated_names() {
+  mkdir "$TEST_TMP/repo"; lp dispatch "$TEST_TMP/repo" --pipelines=alpha,beta
+  assert_status 0
+  assert_eq "alpha, beta" "$(lp_js 't.planner.promptArgs.PIPELINES')"
+}
+
+test_loop_unknown_pipeline_in_flag_names_it_and_lists_valid_names() {
+  lp_refused select 'unknown pipeline "nope"' --pipelines alpha,nope
+  case "$output" in *"valid names: alpha, beta"*) ;; *) fail "valid names not listed: $output" ;; esac
+}
+
 test_loop_package_typechecks_strict_with_its_driver() {
   printf '{"extends":"../kastellan/tsconfig.json","compilerOptions":{"types":["node"],"typeRoots":["../node_modules/@types"]},"include":["loop.mts","kastellan/fake-sandcastle.mts","../kastellan/src/loop.mts"]}' > "$REPO/tests/_loop_tsconfig.json"
   run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/_loop_tsconfig.json"
