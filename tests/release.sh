@@ -13,7 +13,7 @@ make_release_fixture() {
   git init -q
   git config user.email fx@example.com
   git config user.name Fx
-  printf 'node_modules/\n' > .gitignore
+  printf 'node_modules/\n.test-reports/\n' > .gitignore
   cat > kastellan/package.json <<'J'
 {
   "name": "@fx/pkg",
@@ -196,6 +196,80 @@ test_release_refuses_when_the_source_moves_during_the_gate() {
   case "$stderr" in *"moved while the gate ran"*) ;; *) fail "message: $stderr";; esac
   assert_eq 0.1.0 "$(version_of)"
   [ ! -f "$FX/releases/fx-pkg-0.2.0.tgz" ] || fail "tarball written"
+}
+
+# Gate reuse: records go in the fixture's history file; the mark tells a rerun from a reuse.
+put_record() { # <jq-ish overrides as JS object literal>
+  local head; head="$(git -C "$FX" rev-parse HEAD)"
+  mkdir -p "$FX/.test-reports"
+  node -e 'const h=process.argv[1];const r=Object.assign({schemaVersion:1,startCommit:h,endCommit:h,startClean:true,endClean:true,filter:"",passed:5,failed:0,failedNames:[],startedAt:"2026-12-14T10:00:00Z",endedAt:"2026-12-14T10:01:00Z"},eval("("+process.argv[2]+")"));console.log(JSON.stringify(r))' "$head" "${1:-{\}}" >> "$FX/.test-reports/history.jsonl"
+}
+gate_reuse_check() { # <expect: reused|ran>
+  assert_status 0
+  if [ "$1" = reused ]; then
+    [ ! -e "$TEST_TMP/gate-ran" ] || fail "the suite ran"
+    case "$output$stderr" in *"gate: reused"*) ;; *) fail "no reuse message: $output";; esac
+  else
+    [ -e "$TEST_TMP/gate-ran" ] || fail "the suite did not run"
+    case "$output$stderr" in *"gate: reused"*) fail "claimed reuse";; esac
+  fi
+}
+release_marked() { GATE_MARK="$TEST_TMP/gate-ran" run release; }
+
+test_release_reuses_a_qualifying_report_and_names_commit_and_time() {
+  make_release_fixture
+  put_record '{endedAt:"2026-12-14T09:00:00Z"}'
+  put_record '{endedAt:"2026-12-14T11:22:33Z"}'
+  put_record '{endedAt:"2026-12-14T10:00:00Z"}'
+  release_marked
+  gate_reuse_check reused
+  case "$output" in *"$(git -C "$FX" rev-parse --short HEAD)"*"2026-12-14T11:22:33Z"*) ;; *) fail "commit/newest time not named: $output";; esac
+  assert_eq 0.2.0 "$(version_of)"
+}
+
+test_release_reuse_skips_unreadable_lines_beside_a_good_record() {
+  make_release_fixture
+  mkdir -p "$FX/.test-reports"; printf 'garbage{\n' > "$FX/.test-reports/history.jsonl"
+  put_record
+  printf 'more garbage\n' >> "$FX/.test-reports/history.jsonl"
+  release_marked
+  gate_reuse_check reused
+}
+
+# One case per way of not qualifying: the suite must run.
+assert_rerun_with() { # <record overrides>
+  make_release_fixture
+  put_record "$1"
+  release_marked
+  gate_reuse_check ran
+}
+test_release_reruns_when_the_record_is_of_another_commit() { assert_rerun_with '{startCommit:"abc",endCommit:"abc"}'; }
+test_release_reruns_when_the_record_has_a_filter() { assert_rerun_with '{filter:"release"}'; }
+test_release_reruns_when_the_record_has_a_failure() { assert_rerun_with '{failed:1,failedNames:["a b"]}'; }
+test_release_reruns_when_the_record_has_zero_passed() { assert_rerun_with '{passed:0}'; }
+test_release_reruns_when_the_record_tree_was_dirty_at_the_start() { assert_rerun_with '{startClean:false}'; }
+test_release_reruns_when_the_record_tree_was_dirty_at_the_end() { assert_rerun_with '{endClean:false}'; }
+test_release_reruns_when_the_record_start_and_end_commits_differ() { assert_rerun_with '{startCommit:"abc"}'; }
+
+test_release_reruns_without_a_history_file() {
+  make_release_fixture
+  release_marked
+  gate_reuse_check ran
+}
+
+test_release_reruns_when_the_only_line_is_unreadable() {
+  make_release_fixture
+  mkdir -p "$FX/.test-reports"; printf 'not json\n' > "$FX/.test-reports/history.jsonl"
+  release_marked
+  gate_reuse_check ran
+}
+
+test_release_a_later_commit_invalidates_earlier_reports() {
+  make_release_fixture
+  put_record
+  echo x > "$FX/tracker.md"; git -C "$FX" add -A; git -C "$FX" commit -qm tracker
+  release_marked
+  gate_reuse_check ran
 }
 
 # Checked against this repo's own files, without running a release.

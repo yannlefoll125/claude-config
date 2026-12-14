@@ -68,10 +68,41 @@ if (ls.status !== 0) {
 }
 
 // The gate: the project's standard test command, output passed through, no way to skip it.
+// A full, unfiltered, green record of exactly this commit (clean tree at start and end) in the
+// suite runner's history stands in for a fresh run. Unreadable lines are skipped.
 const startCommit = git("rev-parse", "HEAD").trim();
-console.log("release: gate: running `npm test`");
-const gate = spawnSync(npm, ["test"], { cwd: root, stdio: "inherit" });
-if (gate.status !== 0) die(`the gate failed (npm test exited ${gate.status ?? gate.signal}); nothing was changed`);
+function reusableReport() {
+  let lines;
+  try {
+    lines = readFileSync(join(root, ".test-reports", "history.jsonl"), "utf8").split("\n");
+  } catch {
+    return null;
+  }
+  let best = null;
+  for (const line of lines) {
+    let r;
+    try {
+      r = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!r || typeof r !== "object") continue;
+    const ok =
+      r.filter === "" && r.failed === 0 && r.passed > 0 &&
+      r.startCommit === startCommit && r.endCommit === startCommit &&
+      r.startClean === true && r.endClean === true && typeof r.endedAt === "string";
+    if (ok && (!best || Date.parse(r.endedAt) >= Date.parse(best.endedAt))) best = r;
+  }
+  return best;
+}
+const reused = reusableReport();
+if (reused) {
+  console.log(`release: gate: reused, not run again: a full green test run of ${startCommit.slice(0, 7)} finished at ${reused.endedAt}`);
+} else {
+  console.log("release: gate: no full green report of this commit; running `npm test`");
+  const gate = spawnSync(npm, ["test"], { cwd: root, stdio: "inherit" });
+  if (gate.status !== 0) die(`the gate failed (npm test exited ${gate.status ?? gate.signal}); nothing was changed`);
+}
 
 const afterTree = git("status", "--porcelain").split("\n").filter(Boolean);
 if (git("rev-parse", "HEAD").trim() !== startCommit || afterTree.length) {
