@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run the CLI-seam test suite: every tests/*.sh except helpers.sh.
+# Shared helpers other test files source live under tests/lib/, which is not globbed.
 # Usage: tests/run [name-filter]   (runs only test_* functions matching the filter)
 # Each test_* function runs in its own subshell with a fresh scratch dir; see helpers.sh.
 set -euo pipefail

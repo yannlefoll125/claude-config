@@ -1,5 +1,5 @@
 # Audit tab seam: real audit writer -> JSONL -> real dashboard server -> JSON from /api/audit.
-source "$TESTS_DIR/dashboard.sh"
+source "$TESTS_DIR/lib/dashboard.sh"
 
 start_audit_dashboard() {
   mkdir -p "$TEST_TMP/empty/.scratch"

@@ -1,6 +1,6 @@
 # Sandcastle tab seam: synthetic lifecycle events -> recorder -> real dashboard
-# server -> JSON from /api/sandcastle. Needs start_dashboard from dashboard.sh.
-source "$TESTS_DIR/dashboard.sh"
+# server -> JSON from /api/sandcastle. Needs start_dashboard from lib/dashboard.sh.
+source "$TESTS_DIR/lib/dashboard.sh"
 
 # start_sc_dashboard — dashboard on an empty tracker, serving $SC_STATUS.
 start_sc_dashboard() {
