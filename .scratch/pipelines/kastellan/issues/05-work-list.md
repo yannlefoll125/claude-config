@@ -15,7 +15,7 @@ shape, for the orchestrator to use as planner context. See the spec's
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -44,3 +44,7 @@ shape, for the orchestrator to use as planner context. See the spec's
       the untyped default; the driver-script seam covers the two library
       queries. Existing tests asserting the old list meaning are updated.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
