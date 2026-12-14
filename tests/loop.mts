@@ -1,0 +1,85 @@
+// Driver for tests/loop.sh: builds a temp git repo with a fixture tracker tree, drives the package's
+// start function with stub handlers and the scripted fake, and prints a JSON summary on the last line
+// (also when the loop exits early, e.g. on a refusal).
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { createFake, type ScriptedRun } from "./kastellan/fake-sandcastle.mts";
+import { startLoop, type Handler } from "../kastellan/src/loop.mts";
+
+const [mode = "", repo = ""] = process.argv.slice(2);
+const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
+const put = (f: string, body: string) => { mkdirSync(dirname(join(repo, f)), { recursive: true }); writeFileSync(join(repo, f), body); };
+const ticket = (n: string, title: string, extra: string, status = "ready-for-agent") =>
+  put(`.scratch/e/issues/${n}.md`, `# ${title}\n\nStatus: ${status}\n${extra}\n\nbody of ${n}\n`);
+const commitAll = (msg = "c") => { git("add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg); };
+
+git("init", "-q", "-b", "main");
+put(".gitignore", ".sandcastle/status.json\n.sandcastle/logs/\n");
+put(".sandcastle/audit.jsonl", "");
+if (mode !== "empty" && mode !== "leftover-log") {
+  ticket("01-a", "A one", "Type: alpha\nLabels: Sandcastle");
+  ticket("02-b", "B two", "Type: beta\nLabels: Sandcastle");
+  ticket("03-ctx", "Context three", "Type: alpha", "ready-for-human");
+  ticket("04-blocked", "Blocked four", "Type: alpha\nLabels: Sandcastle\nBlocked by: 03");
+}
+commitAll("init");
+process.chdir(repo);
+
+const A = ".scratch/e/issues/01-a.md", B = ".scratch/e/issues/02-b.md";
+const seen: Record<string, unknown[]> = {};
+const stub = (name: string, opts: { fail?: boolean; commit?: string } = {}): Handler => ({
+  name,
+  run: async (tickets, ctx) => {
+    (seen[name] ??= []).push(tickets.map((t) => ({ id: t.id, type: t.type, title: t.plannedTitle, branch: t.branch })));
+    if (opts.fail) throw new Error(`${name} exploded`);
+    const completed = [];
+    for (const t of tickets) {
+      const sb = await ctx.createSandbox({ branch: t.branch, sandbox: ctx.sandbox, hooks: ctx.worktree.hooks, copyToWorktree: ctx.worktree.copyToWorktree });
+      await sb.run({ name: `impl-${name}`, maxIterations: 1, agent: ctx.agent("m"), sandbox: ctx.sandbox, promptFile: "x.md" } as never);
+      await sb.close();
+      completed.push({ branch: t.branch, tickets: [{ id: t.id, title: t.plannedTitle }] });
+    }
+    return { completed, docFlags: opts.fail ? [] : [{ ticket: tickets[0]!.id, branch: tickets[0]!.branch, outcome: "incomplete" as const }] };
+  },
+});
+const plan = (...issues: { id: string; title: string; branch: string }[]): ScriptedRun => ({ name: "planner", output: { issues } });
+const planA = { id: A, title: "Plan A", branch: "sandcastle/e-01" };
+const planB = { id: B, title: "Plan B", branch: "sandcastle/e-02" };
+
+let scripts: ScriptedRun[] = [];
+let handlers: unknown[] = [stub("alpha"), stub("beta")];
+let maxCycles: number | undefined;
+let extraLeft = false;
+if (mode === "dirty") put("stray.txt", "x");
+else if (mode === "leftover-log") put(".sandcastle/audit.jsonl", '{"leftover":true}\n');
+else if (mode === "bad-handler") handlers = [stub("alpha"), { name: "broken" }];
+else if (mode === "planner-args") scripts = [plan()];
+else if (mode === "guard") scripts = [plan(planA, { id: ".scratch/e/issues/03-ctx.md", title: "x", branch: "sandcastle/e-03" })];
+else if (mode === "dispatch") {
+  scripts = [plan(planA, planB), { name: "impl-alpha", commit: { file: "a.txt" } }, { name: "impl-beta", commit: { file: "b.txt" } }, { name: "merger" }, { name: "reconciler" }, plan()];
+} else if (mode === "one-fails") {
+  handlers = [stub("alpha"), stub("beta", { fail: true })];
+  scripts = [plan(planA, planB), { name: "impl-alpha", commit: { file: "docs/shared.md" } }, { name: "merger" }, { name: "reconciler" }, plan()];
+} else if (mode === "no-merge") {
+  scripts = [plan(planA), { name: "impl-alpha" }, plan()];
+} else if (mode === "cap") {
+  maxCycles = 2;
+  scripts = [plan(planA), { name: "impl-alpha" }, plan(planA), { name: "impl-alpha" }, plan(planA)];
+  extraLeft = true;
+}
+
+const fake = createFake(scripts, { repo });
+process.on("exit", () => {
+  const names = fake.calls.map((c) => c.name);
+  const call = (n: string) => fake.calls.find((c) => c.name === n)?.options as Record<string, unknown> | undefined;
+  console.log(JSON.stringify({
+    names, seen, extraLeft, log: git("log", "--format=%s").split("\n"),
+    planner: call("planner"), merger: call("merger"), reconciler: call("reconciler"),
+    branches: fake.calls.filter((c) => c.branch).map((c) => c.branch),
+  }));
+});
+await startLoop({
+  handlers: handlers as Handler[], sandbox: undefined as never, plannerModel: "m-plan", mergerModel: "m-merge",
+  reconcilerModel: "m-rec", sandcastle: fake, maxCycles, worktree: { hooks: { sandbox: { onSandboxReady: [{ command: "true" }] } }, copyToWorktree: ["node_modules"] },
+});

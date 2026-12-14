@@ -1,0 +1,285 @@
+// The loop: one self-contained unit with a start function. Given the handlers a project registers and
+// the project-dependent options, it runs the whole cycle: start-up guards and housekeeping, one
+// work-list snapshot, the planner, the plan guard, dispatch to handlers by ticket type, the merge
+// and the reconcile. Nothing else in the package depends on it.
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as realSandcastle from "@ai-hero/sandcastle";
+import type { AgentProvider, CreateSandboxOptions, SandboxProvider } from "@ai-hero/sandcastle";
+import { z } from "zod";
+import { commitAuditLog, guardDirtyTree } from "./audit-git.mts";
+import { reconcileGate, reconcilerPromptArgs, runReconcilerLeg, type DocFailureFlag } from "./doc-maintenance.mts";
+import { createDropin } from "./dropin.mts";
+import type { InstrumentedRun, InstrumentedSandbox, Meta, SandcastleModule } from "./instrument.mts";
+import { listOpen, listReady, type Ticket } from "./tracker.ts";
+
+export const DEFAULT_MAX_CYCLES = 100;
+
+/** The worktree set-up: hooks run in each worktree sandbox, and files copied into it. */
+export interface WorktreeSetup {
+  hooks?: CreateSandboxOptions["hooks"];
+  copyToWorktree?: string[];
+}
+
+/** A work-list entry plus the planner's title and branch. */
+export interface PlannedTicket extends Ticket {
+  plannedTitle: string;
+  branch: string;
+}
+
+/** What a handler is given to start instrumented runs and sandboxes. */
+export interface HandlerContext {
+  run: InstrumentedRun;
+  createSandbox: (options: CreateSandboxOptions & { kastellan?: Meta }) => Promise<InstrumentedSandbox>;
+  sandbox: SandboxProvider;
+  worktree: WorktreeSetup;
+  /** The agent provider for a model name. */
+  agent: (model: string) => AgentProvider;
+  /** True when the branch has commits the current branch lacks. */
+  isAheadOfHead: (branch: string) => Promise<boolean>;
+  /** Mark an already-finished leg failed on the dashboard. */
+  markFailed: ReturnType<typeof createDropin>["markFailed"];
+}
+
+/** A branch a handler completed and the tickets to close on it. */
+export interface CompletedBranch {
+  branch: string;
+  tickets: { id: string; title: string }[];
+}
+
+export interface HandlerResult {
+  completed: CompletedBranch[];
+  docFlags?: DocFailureFlag[];
+}
+
+/** A handler: the pipeline name is the ticket type it handles. It never merges or closes. */
+export interface Handler {
+  name: string;
+  /** Optional settings schema (a Standard Schema validator). */
+  settings?: unknown;
+  run: (tickets: PlannedTicket[], ctx: HandlerContext) => Promise<HandlerResult>;
+}
+
+export interface LoopOptions {
+  handlers: Handler[];
+  sandbox: SandboxProvider;
+  worktree?: WorktreeSetup;
+  plannerModel: string;
+  mergerModel: string;
+  reconcilerModel: string;
+  maxCycles?: number;
+  /** The Sandcastle module to drive; default is the real one. Runs are instrumented either way. */
+  sandcastle?: SandcastleModule;
+  /** Working directory of the project; default ".". */
+  cwd?: string;
+}
+
+const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), "prompts");
+/** Absolute path of a prompt shipped inside the package. */
+export const shippedPrompt = (name: string): string => join(PROMPTS, name);
+
+const planSchema = z.object({
+  issues: z.array(z.object({ id: z.string(), title: z.string(), branch: z.string() })),
+});
+
+export function refuse(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+/** Refuse (naming it) any registered handler without a name and a run function, or a bad settings entry. */
+export function checkHandlers(handlers: unknown): Handler[] {
+  if (!Array.isArray(handlers)) refuse("kastellan loop: handlers must be an array of { name, settings?, run }");
+  const seen = new Set<string>();
+  handlers.forEach((h: unknown, i) => {
+    const o = h as { name?: unknown; run?: unknown; settings?: unknown } | null;
+    const label = typeof o?.name === "string" && o.name ? `"${o.name}"` : `#${i}`;
+    if (typeof o !== "object" || o === null || typeof o.name !== "string" || !o.name || typeof o.run !== "function")
+      refuse(`kastellan loop: handler ${label} is malformed: a handler needs a name and a run function`);
+    if (o.settings !== undefined && (typeof o.settings !== "object" || o.settings === null))
+      refuse(`kastellan loop: handler ${label} is malformed: settings must be a schema`);
+    if (seen.has(o.name)) refuse(`kastellan loop: handler "${o.name}" is registered twice`);
+    seen.add(o.name);
+  });
+  return handlers as Handler[];
+}
+
+const git = (cwd: string, args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
+
+// createSandbox() reuses an existing branch of the requested name, so a leftover sandcastle/* branch at
+// or behind HEAD would check out a stale tree. Delete those (and their worktrees); a branch ahead of HEAD
+// carries unmerged work and is kept.
+function deleteStaleSandcastleBranches(cwd: string): void {
+  git(cwd, ["worktree", "prune"]);
+  const stale = git(cwd, ["for-each-ref", "--format=%(refname:short)", "--merged=HEAD", "refs/heads/sandcastle/"])
+    .split("\n").filter(Boolean);
+  if (stale.length === 0) return;
+  const worktreeFor = new Map<string, string>();
+  let path = "";
+  for (const line of git(cwd, ["worktree", "list", "--porcelain"]).split("\n")) {
+    if (line.startsWith("worktree ")) path = line.slice("worktree ".length);
+    else if (line.startsWith("branch refs/heads/")) worktreeFor.set(line.slice("branch refs/heads/".length), path);
+  }
+  for (const branch of stale) {
+    const worktree = worktreeFor.get(branch);
+    if (worktree) {
+      console.log(`Removing leftover worktree ${worktree}`);
+      git(cwd, ["worktree", "remove", "--force", worktree]);
+    }
+    console.log(`Deleting stale branch ${branch} (at or behind HEAD)`);
+    git(cwd, ["branch", "-D", branch]);
+  }
+}
+
+const makeIsAheadOfHead = (cwd: string) => async (branch: string): Promise<boolean> => {
+  const child = spawn("git", ["rev-list", "--count", `HEAD..${branch}`], { cwd, stdio: ["ignore", "pipe", "inherit"] });
+  const closed = once(child, "close");
+  let count = "";
+  for await (const chunk of child.stdout) count += String(chunk);
+  await closed;
+  return child.exitCode === 0 && Number(count.trim()) > 0;
+};
+
+const renderTickets = (tickets: Ticket[], empty: string): string =>
+  tickets.length === 0
+    ? empty
+    : tickets.map((t) => `${t.id}\n\n${readFileSync(t.id, "utf8").trimEnd()}`).join("\n\n---\n\n");
+
+class Refusal extends Error {}
+
+/** Runs the loop. A refusal prints its message and exits non-zero (after the audit log is committed). */
+export async function startLoop(opts: LoopOptions): Promise<void> {
+  try {
+    await cycles(opts);
+  } catch (e) {
+    if (e instanceof Refusal) refuse(e.message);
+    throw e;
+  }
+}
+
+async function cycles(opts: LoopOptions): Promise<void> {
+  const cwd = opts.cwd ?? ".";
+  const handlers = checkHandlers(opts.handlers);
+  const maxCycles = opts.maxCycles ?? DEFAULT_MAX_CYCLES;
+  const worktree = opts.worktree ?? {};
+
+  // Only a leftover dirty audit log is auto-committed; any other dirt refuses, before any agent runs.
+  const dirty = guardDirtyTree(cwd);
+  if (dirty) refuse("Working tree is dirty — commit or stash before running Sandcastle:\n" + dirty);
+
+  const types = handlers.map((h) => h.name);
+  const sc = opts.sandcastle ?? (realSandcastle as unknown as SandcastleModule);
+  const dropin = createDropin(sc, { cwd });
+  const { run, createSandbox, setCycle, markFailed } = dropin;
+  const agent = (model: string): AgentProvider => realSandcastle.claudeCode(model);
+  const isAheadOfHead = makeIsAheadOfHead(cwd);
+  const ctx: HandlerContext = { run, createSandbox, sandbox: opts.sandbox, worktree, agent, isAheadOfHead, markFailed };
+
+  try {
+    for (let cycle = 1; cycle <= maxCycles; cycle++) {
+      console.log(`\n=== Iteration ${cycle}/${maxCycles} ===\n`);
+      setCycle(cycle, maxCycles);
+      deleteStaleSandcastleBranches(cwd);
+
+      // One snapshot per cycle: the work list for the registered handlers, and the open tickets.
+      const workList = listReady(types);
+      const open = listOpen();
+      if (workList.length === 0) {
+        console.log("No tickets on the work list. Exiting.");
+        break;
+      }
+      const inWork = new Set(workList.map((t) => t.id));
+      const context = open.filter((t) => !inWork.has(t.id));
+
+      const plan = await run({
+        kastellan: { role: "planner", model: opts.plannerModel },
+        sandbox: opts.sandbox,
+        name: "planner",
+        maxIterations: 1,
+        agent: agent(opts.plannerModel),
+        promptFile: shippedPrompt("plan-prompt.md"),
+        promptArgs: {
+          WORK_LIST: renderTickets(workList, "(none)"),
+          CONTEXT: renderTickets(context, "(none)"),
+          PIPELINES: types.join(", "),
+        },
+        output: realSandcastle.Output.object({ tag: "plan", schema: planSchema }),
+      });
+
+      const byId = new Map(workList.map((t) => [t.id, t]));
+      const planned: PlannedTicket[] = [];
+      for (const p of plan.output.issues) {
+        const entry = byId.get(p.id);
+        if (!entry) throw new Refusal(`kastellan loop: the plan names "${p.id}", which is not on the work list; stopping`);
+        planned.push({ ...entry, plannedTitle: p.title, branch: p.branch });
+      }
+      if (planned.length === 0) {
+        console.log("Nothing planned. Exiting.");
+        break;
+      }
+      console.log(`Planning complete. ${planned.length} ticket(s):`);
+      for (const t of planned) console.log(`  ${t.id}: ${t.plannedTitle} → ${t.branch}`);
+
+      // Dispatch by the work-list entry's type; handlers run concurrently, one failing cancels none.
+      const handled = handlers.filter((h) => planned.some((t) => t.type === h.name));
+      const settled = await Promise.allSettled(
+        handled.map((h) => h.run(planned.filter((t) => t.type === h.name), ctx)),
+      );
+      const completed: CompletedBranch[] = [];
+      const docFlags: DocFailureFlag[] = [];
+      settled.forEach((s, i) => {
+        if (s.status === "rejected") console.error(`  ✗ handler ${handled[i]!.name} failed: ${s.reason}`);
+        else {
+          completed.push(...s.value.completed);
+          docFlags.push(...(s.value.docFlags ?? []));
+        }
+      });
+
+      // Only branches still ahead of the current branch go to the merger.
+      const ahead = await Promise.all(completed.map((c) => isAheadOfHead(c.branch)));
+      const toMerge = completed.filter((_, i) => ahead[i]);
+      if (toMerge.length === 0) {
+        console.log("No branches ahead of HEAD. Nothing to merge.");
+        continue;
+      }
+
+      const preMergeHead = git(cwd, ["rev-parse", "HEAD"]).trim();
+      await run({
+        kastellan: { role: "merger", model: opts.mergerModel },
+        sandbox: opts.sandbox,
+        name: "merger",
+        maxIterations: 1,
+        agent: agent(opts.mergerModel),
+        promptFile: shippedPrompt("merge-prompt.md"),
+        promptArgs: {
+          BRANCHES: toMerge.map((c) => `- ${c.branch}`).join("\n"),
+          ISSUES: toMerge.flatMap((c) => c.tickets).map((t) => `- ${t.id}: ${t.title}`).join("\n"),
+        },
+      });
+      console.log("\nBranches merged.");
+
+      const gate = reconcileGate(cwd, preMergeHead, toMerge.map((c) => c.branch), docFlags);
+      const reconciled = await runReconcilerLeg({
+        gate,
+        repo: cwd,
+        run: () =>
+          run({
+            kastellan: { role: "reconciler", model: opts.reconcilerModel },
+            sandbox: opts.sandbox,
+            name: "reconciler",
+            maxIterations: 1,
+            agent: agent(opts.reconcilerModel),
+            promptFile: shippedPrompt("reconcile-prompt.md"),
+            promptArgs: reconcilerPromptArgs(preMergeHead, gate),
+          }),
+      });
+      if (reconciled.backstop) console.log(`  backstop ticket: ${reconciled.backstop}`);
+    }
+  } finally {
+    try { commitAuditLog(cwd); } catch (e) { console.error("audit: commit failed", e instanceof Error ? e.message : e); }
+  }
+  console.log("\nAll done.");
+}
