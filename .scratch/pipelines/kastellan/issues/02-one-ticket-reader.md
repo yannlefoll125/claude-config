@@ -15,7 +15,7 @@ and "Configuration" decisions and user stories 42 and 43.
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -37,3 +37,7 @@ and "Configuration" decisions and user stories 42 and 43.
       root, the environment override and `wontfix`; tests at the dashboard
       server seam cover the two blocking cases.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
