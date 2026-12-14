@@ -12,3 +12,4 @@ export { listReady, listOpen, type Ticket } from "./tracker.ts";
 export * from "./doc-maintenance.mts";
 export * from "./loop.mts";
 export * from "./task-handler.mts";
+export * from "./handlers/documentation.mts";
