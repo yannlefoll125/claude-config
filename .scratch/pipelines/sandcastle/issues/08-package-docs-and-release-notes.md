@@ -9,7 +9,7 @@ stories 64, 79 and 80.
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -42,3 +42,7 @@ stories 64, 79 and 80.
       `/to-sandcastle` skill or the agent docs (`docs/agents/`) is added,
       edited or removed.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
