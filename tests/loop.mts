@@ -17,6 +17,8 @@ const ticket = (n: string, title: string, extra: string, status = "ready-for-age
 const commitAll = (msg = "c") => { git("add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg); };
 
 git("init", "-q", "-b", "main");
+// The loop commits in this repo itself, with no global identity to fall back on.
+git("config", "user.name", "t"); git("config", "user.email", "t@t");
 put(".gitignore", ".sandcastle/status.json\n.sandcastle/logs/\n");
 put(".sandcastle/audit.jsonl", "");
 const taskMode = mode.startsWith("task-") ? mode.slice(5) : "";

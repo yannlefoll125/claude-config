@@ -13,6 +13,8 @@ const put = (f: string, body: string) => { mkdirSync(dirname(join(repo, f)), { r
 const D = (n: number) => `.scratch/e/issues/0${n}-d.md`;
 
 git("init", "-q", "-b", "main");
+// The loop commits in this repo itself, with no global identity to fall back on.
+git("config", "user.name", "t"); git("config", "user.email", "t@t");
 put(".gitignore", ".sandcastle/status.json\n.sandcastle/logs/\n");
 put(".sandcastle/audit.jsonl", "");
 for (const n of [1, 2, 3]) put(D(n), `# Doc ${n}\n\nStatus: ready-for-agent\nType: documentation\nLabels: Sandcastle\n\nbody\n`);
