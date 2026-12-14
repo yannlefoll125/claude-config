@@ -26,17 +26,17 @@ export const documentationHandler: Handler = {
     });
     const done: { id: string; title: string }[] = [];
     try {
+      const implementModel = settings.implement.model;
       for (const t of tickets) {
-        const model = settings.implement.model;
         try {
           const r = await sandbox.run({
             name: "implementer",
             maxIterations: settings.implement.maxIterations,
-            agent: ctx.agent(model),
+            agent: ctx.agent(implementModel),
             promptFile: prompts.implement!,
             promptArgs: { TASK_ID: t.id, ISSUE_TITLE: t.plannedTitle, BRANCH: branch },
             kastellan: {
-              role: "implementer", model, ticket: t.id,
+              role: "implementer", model: implementModel, ticket: t.id,
               assess: async (res) => (res.commits.length === 0 ? { outcome: "failed" } : {}),
             },
           });
