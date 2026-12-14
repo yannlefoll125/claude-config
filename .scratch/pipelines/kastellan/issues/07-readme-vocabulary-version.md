@@ -16,7 +16,7 @@ to 55.
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -34,3 +34,7 @@ to 55.
       Do not pack or pin a release: the root `package.json` pin, `releases/`
       and the lockfiles stay unchanged (see `docs/adr/0013-the-loop-runs-a-pinned-kastellan-release.md`).
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
