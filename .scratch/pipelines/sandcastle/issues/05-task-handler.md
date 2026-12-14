@@ -15,7 +15,7 @@ table" and "Prompts shipped in the release" decisions and user stories 13,
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -54,3 +54,7 @@ table" and "Prompts shipped in the release" decisions and user stories 13,
       `/to-sandcastle` skill or the agent docs (`docs/agents/`) is added,
       edited or removed.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.

@@ -14,7 +14,7 @@ the release" decisions and user stories 13 and 49 to 63.
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -61,3 +61,7 @@ the release" decisions and user stories 13 and 49 to 63.
       `/to-sandcastle` skill or the agent docs (`docs/agents/`) is added,
       edited or removed.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
