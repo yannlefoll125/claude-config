@@ -6,7 +6,7 @@ import process from "node:process";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { z } from "zod";
-import { DEFAULT_DOC_RETRIES, reconcileGate, reconcilerPromptArgs, runDocumenterLeg, runReconcilerLeg, type DocFailureFlag } from "../../.sandcastle/doc-maintenance.mts";
+import { DEFAULT_DOC_RETRIES, reconcileGate, reconcilerPromptArgs, runDocumenterLeg, runReconcilerLeg, type DocFailureFlag } from "@ylefoll/kastellan";
 import { commitAuditLog, guardDirtyTree, instrument } from "@ylefoll/kastellan";
 
 if (process.env.KASTELLAN_TYPECHECK_ONLY !== "run") {

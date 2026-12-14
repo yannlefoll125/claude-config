@@ -25,28 +25,43 @@ A big effort addressed incrementally (e.g. a large Jira story used as an umbrell
 
 Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed). When working a sub-effort, the sub-effort directory is the target.
 
-Implementation tickets are published at `Status: ready-for-human` — this is this repo's "unless instructed otherwise" for `/to-tickets`' triage label. `ready-for-agent` is not a publishing status here; it means *released to the AFK loop*, and only `/to-sandcastle` sets it.
+Implementation tickets are published at `Status: ready-for-agent`, the stock status of `/to-tickets`. It means the ticket is fully specified. It does not release the ticket: the AFK loop works only tickets that carry the release label (below).
 
-Implementation tickets also carry `Type: task` (added 2026-12-08). Both `/to-sandcastle` and the Sandcastle planner filter on it strictly, so wayfinder tickets (`Type: research`/`prototype`/`grilling`) can share an effort's `issues/` directory with implementation tickets. Tickets published before the `Type:` line existed are never released or planned as-is — add `Type: task` before re-releasing one.
+A `Type:` line is written only for:
+
+- documentation tickets: `Type: documentation`;
+- wayfinder tickets: `Type: research`/`prototype`/`grilling`;
+- tickets that must stay out of the loop: any type no pipeline handles, such as `Type: manual`.
+
+A ticket with no `Type:` line counts as `task`.
 
 ## The AFK loop (Sandcastle)
 
-`npm run sandcastle` works tickets whose `Status:` is `ready-for-agent` and whose `Type:` is `task`, and nothing else. The flow around it:
+`npm run sandcastle` runs the loop shipped in the pinned kastellan release. It works the work list and nothing else. Terms:
 
-1. `/to-tickets` publishes at `ready-for-human`.
-2. The user reviews, then `/to-sandcastle <effort>` releases tickets to `ready-for-agent`.
-3. The Sandcastle merge phase closes each merged ticket: `Status: done` plus a closing comment.
+- **Pipeline**: the route a ticket takes through the loop, chosen by its type: which legs run, with which prompts and models, and how tickets run beside each other. This repo has two, `task` and `documentation`, set up in `.sandcastle/pipelines.yaml`. `npx kastellan pipelines` lists them.
+- **Documentation ticket**: a ticket with `Type: documentation`. The `documentation` pipeline works all of a cycle's documentation tickets one after another on one shared branch.
+- **Path**: a fork inside a pipeline, taken at run time. Example: in `task`, the escalation attempt runs only when the first attempt committed nothing.
+- **Work list**: the tickets the loop may plan: open, released, unblocked, and of a pipeline's type. `npx kastellan tracker list` prints it.
 
-For automation, a ticket's **id is its repo-relative path** (e.g. `.scratch/<feature>/issues/03-<slug>.md`) — numbers alone are only unique per effort. Its work branch is `sandcastle/` + the path segments between `.scratch/` and `/issues/` joined with `-`, plus the ticket number: `.scratch/review-fix/issues/02-dogfood.md` → `sandcastle/review-fix-02`.
+A ticket is **released** when its `Labels:` line carries `Sandcastle`. Its `Status:` plays no part, as long as the ticket is open. Only `/to-sandcastle` adds the label.
+
+The flow:
+
+1. `/to-tickets` publishes at `ready-for-agent`, without the label.
+2. The user reviews, then `/to-sandcastle <effort>` releases: it runs `kastellan tracker release`, which labels every open ticket of a pipeline's type in the effort, then commits the labelled tickets.
+3. The loop plans the work list and hands each ticket to the pipeline of its type.
+4. The merge phase closes each merged ticket: `Status: done` plus a closing comment. The label stays.
+
+For automation, a ticket's **id is its repo-relative path** (e.g. `.scratch/<feature>/issues/03-<slug>.md`) — numbers alone are only unique per effort. Its work branch is `sandcastle/` + the path segments between `.scratch/` and `/issues/` joined with `-`, plus the ticket number: `.scratch/review-fix/issues/02-dogfood.md` → `sandcastle/review-fix-02`. Documentation tickets are the exception: they share the fixed branch `sandcastle/documentation`.
 
 ## Standing effort: doc-upkeep
 
 `.scratch/doc-upkeep/` is a standing effort that collects doc findings the Documenter and Reconciler must not act on (term-level glossary changes, ADR-worthy contradictions). Roles are defined in `doc-maintenance.md`.
 
 - Tickets live at `.scratch/doc-upkeep/issues/NN-<slug>.md`, with the usual `NN-` numbering.
-- Published at `Status: ready-for-human` with `Type: task`. The planner ignores them until the user releases one.
-- Exception: the orchestrator backstop ticket is written at `Status: ready-for-agent` with no `Type` line.
-- Writers: parallel Documenters (on their ticket branches), the serialized Reconciler, and the orchestrator backstop when the Reconciler leg fails.
+- Published at `Status: ready-for-agent` with no `Type:` line and no label, like any other ticket. The loop ignores them until the user releases one.
+- Writers: parallel Documenters (on their ticket branches), the serialized Reconciler, and the loop's backstop when the Reconciler leg fails.
 - Accepted race: parallel Documenters may pick the same `NN`. Ids are paths, so nothing breaks; the user's review is where duplicates get deduped.
 
 ## When a skill says "fetch the relevant ticket"

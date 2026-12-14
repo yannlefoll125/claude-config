@@ -1,29 +1,22 @@
 ---
 name: to-sandcastle
-description: Release published tickets to the Sandcastle AFK loop by setting their Status to ready-for-agent.
+description: Release published tickets to the Sandcastle AFK loop by labelling them through kastellan's release command.
 argument-hint: '<effort slug or .scratch path>, or individual ticket paths — omit to be shown what is releasable'
 disable-model-invocation: true
 ---
 
-Release tickets to the AFK loop: flip their `Status:` to `ready-for-agent`, the one status `npm run sandcastle` works from (conventions: `docs/agents/issue-tracker.md`). Publishing (`/to-tickets`) and releasing are separate on purpose — invoking this skill is the human release decision, so release exactly what the arguments name and nothing more.
+Release tickets to the AFK loop. Invoking this skill is the human release decision, so release exactly what the arguments name and nothing more. The work is done by `kastellan tracker release`, which adds the gate label to each ticket's `Labels:` line (conventions: `docs/agents/issue-tracker.md`). Never edit a ticket yourself, and never widen or narrow the targets.
 
-## Resolve the targets
+## With arguments
 
-- An effort slug or `.scratch/...` directory → every implementation ticket (`Type: task`) in that effort's own `issues/` directory. Any other type, or a missing `Type:` line, is never a release target — wayfinder tickets (`Type: research`/`prototype`/`grilling`) stay with the map. A sub-effort path scopes to the sub-effort; an umbrella path leaves its sub-efforts untouched.
-- Ticket file paths → exactly those files.
-- No arguments → list the efforts holding `ready-for-human` tickets with their counts, and ask which to release.
+1. Run `npx kastellan tracker release <arguments>` from the project root, passing the arguments through unchanged.
+2. Relay the report as printed: one line per ticket (`released`, `already-released`, `closed`, or `skipped` with its note), then the count line. A non-zero exit means a target does not exist: relay the message and stop.
+3. If the report marks any ticket `released`, invoke the `commit` skill scoped to exactly those ticket files: the loop refuses a dirty tree, so a release is finished only once committed. If none is `released`, skip the commit.
 
-## Release
+## Without arguments
 
-For each target ticket, act on its current `Status:`:
-
-- `ready-for-human` → set it to `ready-for-agent`, keeping the line's markdown formatting.
-- `ready-for-agent` / `done` → leave it; count it as already released / already closed.
-- `needs-triage` / `needs-info` / `wontfix` → leave it and flag it: it hasn't cleared triage, and the release gate is the wrong place to overrule that.
-- Whatever the status: a missing `Type:` line or a `Type:` other than `task` (named as an explicit path) → leave it and flag it; only `Type: task` tickets go to the loop.
-
-Release a ticket even when its `Blocked by:` blockers stay unreleased — the Sandcastle planner enforces blocking edges; the gate only decides scope.
+Run `npx kastellan tracker release` with no target. It changes nothing and prints each effort with its count of releasable tickets. Relay the listing and ask which to release, then continue as above with the answer.
 
 ## Report
 
-Every target accounted for — released, already-released, closed, or flagged — then name the next steps: `/commit` (Sandcastle refuses a dirty tree), then `npm run sandcastle`.
+End with the one remaining next step: `npm run sandcastle`.

@@ -27,12 +27,21 @@ between runs (pack, install, commit); reverting it falls back.
 - This repo consumes kastellan the way any other project does, which is also the shape it
   needs once kastellan moves to its own repository.
 
-## Not covered yet
+## What the loop still reads from the checkout
 
-`.sandcastle/main.mts` and its prompt files are still read from the checkout, the prompts on
-every cycle. They move into the kastellan package (loop, pipeline handlers and prompts
-shipped in the release, a thin project-owned entry) in a later effort; the decisions are in
-`.scratch/dogfooding/decisions.md`.
+Since release 0.4.0 (pinned 2026-12-14) the loop itself, its `task` and `documentation`
+pipeline handlers, the doc-maintenance logic and every prompt are in the release. The
+checkout supplies only what is this project's own:
+
+- `.sandcastle/main.mts`, a thin entry with no logic: handlers, sandbox, worktree set-up,
+  three model names and the cycle cap;
+- `.sandcastle/pipelines.yaml`, the pipeline table: models and iteration budgets per
+  pipeline, read once at start-up;
+- `.sandcastle/CODING_STANDARDS.md`, which the review prompt points at;
+- `.sandcastle/.env` and the tracker under `.scratch/`.
+
+A bad merge into `kastellan/src/` can no longer stop the loop. A bad edit to the entry or
+the table still can; the loop then refuses to start and names what is wrong.
 
 ## Considered and rejected
 

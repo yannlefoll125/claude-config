@@ -16,6 +16,7 @@
 ## Kastellan release pin
 
 - The AFK loop runs a packed kastellan release, never `kastellan/src/` (`docs/adr/0013-the-loop-runs-a-pinned-kastellan-release.md`). The root `package.json` pins `file:releases/ylefoll-kastellan-<version>.tgz`; `releases/` is tracked. `kastellan/` is not an npm workspace: with a workspace of the same name npm silently links the source and ignores the pin.
+- Since the switch (2026-12-14) the release holds the whole loop: the cycle, the `task` and `documentation` handlers, doc maintenance and every prompt. From the checkout the loop reads only the thin entry `.sandcastle/main.mts`, the pipeline table `.sandcastle/pipelines.yaml` (models and iteration budgets), `.sandcastle/CODING_STANDARDS.md`, `.sandcastle/.env` and the tracker. An edit under `kastellan/src/`, prompts included, reaches the loop only when the pin advances. `kastellan/RELEASE-NOTES.md` says what each release breaks.
 - Advancing the pin is a manual step between loop runs, with the suite green, never something the loop or a ticket does: `npm run kastellan:pack [patch|minor|major]` (bumps `kastellan/package.json`, packs into `releases/`), then `npm install ./releases/ylefoll-kastellan-<version>.tgz`, then commit the tarball, `package-lock.json` and both `package.json` files together. Falling back is reverting that commit and running `npm install`.
 - Tests reach kastellan by path (`kastellan/src/...`) so they test what tickets edit. The typecheck-only consumer fixtures in `tests/kastellan/` keep the by-name import and map it to the source through `paths` in their `tsconfig.json`. Only `.sandcastle/main.mts` resolves the name to the pinned release.
 - `npm run dashboard` and `kastellan:pack:snapshot` still use the source directly (the snapshot goes to the gitignored `dist/`).
@@ -41,16 +42,18 @@ Single-context — one `CONTEXT.md` plus `docs/adr/` at the repo root. See `docs
 
 ### Ticket publishing status
 
-`/to-tickets` publishes every ticket at `Status: ready-for-human`, never
-`ready-for-agent` — releasing to the AFK loop is the user's own gate, and only
-`/to-sandcastle` flips a ticket to `ready-for-agent` (see
-`docs/agents/issue-tracker.md`).
+`/to-tickets` publishes every ticket at its stock status, `Status:
+ready-for-agent`, meaning fully specified. That status does not release a
+ticket. Releasing to the AFK loop is the user's own gate: the `Sandcastle`
+label on the ticket's `Labels:` line, which only `/to-sandcastle` adds. Never
+write that label on a ticket yourself, and write a `Type:` line only where
+`docs/agents/issue-tracker.md` asks for one.
 
 ### Release commit
 
 `/to-sandcastle` in this repo ends with the agent invoking `/commit` itself,
-scoped to the tickets the release flipped — Sandcastle refuses a dirty tree,
-so a release is finished only once committed. A release that flipped nothing
+scoped to the tickets the release labelled — Sandcastle refuses a dirty tree,
+so a release is finished only once committed. A release that labelled nothing
 skips the commit. The report's one remaining next step is `npm run sandcastle`.
 
 <!-- claude-config:begin main-flow-handback e9b647966369 -->

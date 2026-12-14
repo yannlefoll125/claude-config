@@ -8,8 +8,8 @@ Because this repo uses a local-markdown tracker, the label string is written on 
 | -------------------------- | -------------------- | ---------------------------------------- |
 | `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
 | `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Released to the AFK loop (set by `/to-sandcastle`, worked by Sandcastle) |
-| `ready-for-human`          | `ready-for-human`    | Requires human action: implementation, or review-and-release of published tickets |
+| `ready-for-agent`          | `ready-for-agent`    | Fully specified; the status `/to-tickets` publishes at. Release to the AFK loop is a separate step, the `Sandcastle` label (see `issue-tracker.md`) |
+| `ready-for-human`          | `ready-for-human`    | Requires human action: a person implements it or decides something first |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.

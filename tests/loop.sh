@@ -149,6 +149,8 @@ test_loop_shipped_prompts_say_what_the_spec_requires() {
   grep -q 'Labels' "$P/merge-prompt.md" || fail "merge prompt must leave labels alone"
   grep -q 'ready-for-agent' "$P/reconcile-prompt.md" || fail "reconcile prompt status"
   if grep -q 'ready-for-human' "$P/reconcile-prompt.md"; then fail "reconcile prompt still files ready-for-human"; fi
+  grep -q 'ready-for-agent' "$P/task-document-prompt.md" || fail "document prompt status"
+  if grep -rq 'ready-for-human' "$P"; then fail "a shipped prompt still files ready-for-human"; fi
 }
 
 test_loop_leg_prompts_default_when_table_is_silent() {

@@ -2,17 +2,19 @@
 
 Two agents keep the docs true as the Sandcastle loop merges code. They live here, beside the tracker conventions, not in `CONTEXT.md` (which stays distribution-domain only).
 
+Their logic and their prompts ship in the pinned kastellan release (`task-document-prompt.md` and `reconcile-prompt.md` in the package), not in this repo's `.sandcastle/` directory.
+
 **Doc scope** is `CONTEXT.md` plus `docs/` prose, including these agent docs. ADRs are never agent-written. Skills are Payload and out of scope.
 
 ## Documenter
 
-A run in each ticket's pipeline, after the reviewer, in the same sandbox, on the ticket branch. It runs only when the branch is ahead of HEAD. It uses `FAST_MODEL`, one iteration, no escalation tier. It corrects doc claims the ticket's own diff invalidated, so docs merge with the code that caused them.
+The last leg of the `task` pipeline (`document`), after the review leg, in the same sandbox, on the ticket branch. It runs only when the branch is ahead of HEAD. Its model is `task.document.model` in `.sandcastle/pipelines.yaml`; one iteration, no escalation. The `documentation` pipeline has no Documenter leg. It corrects doc claims the ticket's own diff invalidated, so docs merge with the code that caused them.
 
-It may fix a `CONTEXT.md` claim its diff invalidated. It never adds, removes, or renames glossary terms (enforced by prompt, not mechanically). Term-level findings and ADR-worthy contradictions become tickets in `doc-upkeep` (see `issue-tracker.md`).
+It may fix a `CONTEXT.md` claim its diff invalidated. It never adds, removes, or renames glossary terms (enforced by prompt, not mechanically). Term-level findings and ADR-worthy contradictions become tickets in `doc-upkeep`, filed at `Status: ready-for-agent` with no `Type:` line and no label (see `issue-tracker.md`).
 
 ## Reconciler
 
-One post-merge run per gated cycle, on the host checkout (like the merger). `FAST_MODEL`, one iteration. It makes concurrently written doc claims coherent, fixes trivial incoherence itself, commits, and files `doc-upkeep` tickets for judgment calls.
+One post-merge run per gated cycle, on the host checkout (like the merger). Its model is `reconcilerModel` in `.sandcastle/main.mts`; one iteration. It makes concurrently written doc claims coherent, fixes trivial incoherence itself, commits, and files `doc-upkeep` tickets for judgment calls.
 
 **Gate** (computed from the pre-merge HEAD captured before the merge phase). It runs only if:
 
@@ -39,5 +41,5 @@ Overlay: a commit path outside doc scope and outside the `doc-upkeep` directory 
 
 - The branch merges whatever the doc-pass outcome. A Documenter failure never blocks code.
 - Incomplete and Errored passes are flagged; the Reconciler picks up the slack in the same cycle.
-- If the Reconciler leg itself fails, the orchestrator writes one `doc-upkeep` ticket itself (plain file write and commit, no agent). No doc failure is silent.
+- If the Reconciler leg itself fails, the loop writes one `doc-upkeep` ticket itself (plain file write and commit, no agent), at the same publishing status. No doc failure is silent.
 - On a doc-file merge conflict, the merger keeps both sides' claims; the Reconciler reconciles the prose.
