@@ -47,7 +47,11 @@ in its worktrees, never in the main checkout.
   and a start on an empty work list. No agent has run under it yet, so the
   first run with tickets is worth watching.
 - **Flaky test:** `sandcastle test_board_flags_blocked_cards` failed once in
-  a full run on 2026-12-14 and passes alone. Not looked into.
+  a full run on 2026-12-14 and passes alone. Cause found (the test expects
+  name order, the dashboard orders lanes by activity) and ticketed with a
+  second finding in `.scratch/dashboard-tests/`, published and not yet
+  released. These two tickets are meant as the first real run of the new
+  release path and task pipeline.
 - **Subscribed projects:** `/to-sandcastle` is Payload. After the next
   `claude-config-push`, subscribers get the wrapper, which needs kastellan
   0.4.0 installed in the project. Distribution of kastellan (decisions 9 and
