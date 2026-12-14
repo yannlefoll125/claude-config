@@ -17,7 +17,7 @@ tracker root. See the spec's "Where the code lives", "Doc maintenance" and
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 **Type:** task
 

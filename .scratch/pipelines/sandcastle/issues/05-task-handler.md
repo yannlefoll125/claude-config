@@ -15,7 +15,7 @@ table" and "Prompts shipped in the release" decisions and user stories 13,
 
 **Blocked by:** 04
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 **Type:** task
 

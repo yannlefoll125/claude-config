@@ -14,7 +14,7 @@ the release" decisions and user stories 13 and 49 to 63.
 
 **Blocked by:** 04
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 **Type:** task
 

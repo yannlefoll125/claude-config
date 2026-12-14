@@ -12,7 +12,7 @@ query of the run asks for. See the spec's "Pipeline table", "Start-up" and
 
 **Blocked by:** 02
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 **Type:** task
 

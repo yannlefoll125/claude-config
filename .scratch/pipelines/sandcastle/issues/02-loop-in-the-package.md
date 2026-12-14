@@ -28,7 +28,7 @@ decisions, the first Testing seam, and user stories 1 to 6, 10 to 12, 14 to
 
 **Blocked by:** 01
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 **Type:** task
 

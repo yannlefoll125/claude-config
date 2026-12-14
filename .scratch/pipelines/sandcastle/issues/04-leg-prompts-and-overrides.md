@@ -12,7 +12,7 @@ table" and "Start-up" decisions and user stories 17 and 19 to 22.
 
 **Blocked by:** 03
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 **Type:** task
 
