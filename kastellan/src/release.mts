@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join, relative, resolve } from "node:path";
 import { loadConfig } from "./config.mts";
 import { pipelineNames } from "./pipelines.mts";
-import { isClosed, parseTicket, stripBold } from "./tickets.mts";
+import { isClosed, labelList, parseTicket, stripBold } from "./tickets.mts";
 
 export interface ReleaseEntry { outcome: string; id: string; status: string | null; note: string }
 export interface EffortCount { effort: string; releasable: number }
@@ -11,8 +11,6 @@ export interface EffortCount { effort: string; releasable: number }
 const LABELS_RE = /^(\**Labels:\**[ \t]*)(.+?)[ \t]*$/m;
 const STATUS_LINE_RE = /^(\**)Status:\**[ \t]*.+$/m;
 
-const labelList = (body: string): string[] =>
-  (body.match(LABELS_RE)?.[2] ?? "").split(",").map((s) => stripBold(s)).filter(Boolean);
 
 const hasLabel = (body: string, label: string) =>
   labelList(body).some((l) => l.toLowerCase() === label.toLowerCase());

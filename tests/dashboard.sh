@@ -81,6 +81,22 @@ wontfix.md|wontfix|wontfix|task'
   [ "$got" = "$want" ] || fail "mapping was: $got"
 }
 
+test_board_cards_carry_labels() {
+  local R="$TEST_TMP/fixture/.scratch"
+  mkdir -p "$R/e/issues"
+  printf '# none\n\nStatus: done\n' > "$R/e/issues/01-none.md"
+  printf '# one\n\nLabels: Sandcastle\nStatus: done\n' > "$R/e/issues/02-one.md"
+  printf '# many\n\n**Labels:** Sandcastle, Urgent, ui-bit\nStatus: done\n' > "$R/e/issues/03-many.md"
+  start_dashboard "$R"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
+  local got
+  got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.flatMap(l=>l.cards.map(c=>c.id.split("/").pop().slice(0,2)+"="+JSON.stringify(c.labels))).join(" "))')"
+  assert_eq '01=[] 02=["Sandcastle"] 03=["Sandcastle","Urgent","ui-bit"]' "$got"
+  printf '# none\n\nLabels: Later\nStatus: done\n' > "$R/e/issues/01-none.md"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
+  case "$output" in *'"labels":["Later"]'*) ;; *) fail "label edit not picked up" ;; esac
+}
+
 test_board_flags_blocked_cards() {
   local R="$TEST_TMP/fixture/.scratch"
   mkdir -p "$R/e/issues" "$R/f/issues"
