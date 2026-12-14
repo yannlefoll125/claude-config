@@ -11,7 +11,9 @@ copyFileSync(table, join(repo, ".sandcastle/pipelines.yaml"));
 writeFileSync(join(repo, ".gitignore"), ".sandcastle/status.json\n.sandcastle/logs/\n");
 writeFileSync(join(repo, ".sandcastle/audit.jsonl"), "");
 const git = (...a: string[]) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" });
-git("init", "-q", "-b", "main"); git("add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init");
+git("init", "-q", "-b", "main");
+git("add", "-A");
+git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init");
 process.chdir(repo);
 
 const fake = createFake([], { repo });
