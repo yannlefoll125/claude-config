@@ -106,6 +106,16 @@ sources tickets edit. A git worktree or tag is not a release mechanism here.
   held except for one line the loop added to `docs/agents/issue-tracker.md`
   (`7785b88`); the switch settles it. Only ticket 09, the switch, remains.
 
+- **The switch made 2026-12-14** (sandcastle ticket 09, by hand): release
+  0.4.0 cut and pinned; `.sandcastle/main.mts` is the thin entry beside
+  `.sandcastle/pipelines.yaml`; the old doc-maintenance module and the six
+  prompts are gone from `.sandcastle/`; `/to-sandcastle` wraps
+  `kastellan tracker release`; tickets are published at `ready-for-agent`
+  and released by the `Sandcastle` label. Step 3 and the order of work in
+  decision 10 are complete. Still open from this record: the mechanical
+  merge gate (decision 2) and distribution to other projects (decisions 9
+  and 11).
+
 ## Consequences for existing artifacts
 
 - `.scratch/pipelines/sandcastle/spec.md` and its tickets 01 to 04 targeted
