@@ -17,7 +17,7 @@ tracker root. See the spec's "Where the code lives", "Doc maintenance" and
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -39,3 +39,7 @@ tracker root. See the spec's "Where the code lives", "Doc maintenance" and
       `/to-sandcastle` skill or the agent docs (`docs/agents/`) is added,
       edited or removed.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
