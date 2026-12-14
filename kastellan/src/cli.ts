@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { startDashboard } from "./dashboard/server.mts";
 import { init } from "./init.mts";
 import { pipelineNames } from "./pipelines.mts";
+import { formatReport, release, releasable, unrelease } from "./release.mts";
 import { close, listOpen, view } from "./tracker.ts";
 
 const [group, cmd, id] = process.argv.slice(2);
@@ -26,6 +27,18 @@ try {
     process.stdout.write(view(id));
   } else if (group === "tracker" && cmd === "close" && id) {
     console.log(close(id) ? `closed ${id}` : `already closed ${id}`);
+  } else if (group === "tracker" && (cmd === "release" || cmd === "unrelease")) {
+    const { values, positionals } = parseArgs({
+      args: process.argv.slice(4), allowPositionals: true, options: { json: { type: "boolean" } },
+    });
+    if (cmd === "release" && !positionals.length) {
+      const list = releasable();
+      console.log(values.json ? JSON.stringify(list, null, 2) : list.map((e) => `${e.effort}  ${e.releasable} releasable`).join("\n"));
+    } else {
+      if (!positionals.length) throw new Error("kastellan tracker unrelease: name at least one effort or ticket");
+      const entries = (cmd === "release" ? release : unrelease)(positionals);
+      console.log(values.json ? JSON.stringify(entries, null, 2) : formatReport(entries));
+    }
   } else if (group === "pipelines") {
     console.log(pipelineNames(cmd).join("\n"));
   } else if (group === "init") {
@@ -46,7 +59,7 @@ try {
     });
     console.log(`Scaffolded ${r.dir} (${r.files.join(", ")})`);
   } else {
-    console.error("usage: kastellan init --template <t> [flags] | dashboard [trackerRoot] [--port <n>] | pipelines [file] | tracker list | view <id> | close <id>");
+    console.error("usage: kastellan init --template <t> [flags] | dashboard [trackerRoot] [--port <n>] | pipelines [file] | tracker list | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]");
     process.exit(2);
   }
 } catch (e) {

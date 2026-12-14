@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type KastellanConfig = {
-  tracker: { kind: string; root: string; untyped: string };
+  tracker: { kind: string; root: string; untyped: string; label: string };
   recorder: boolean;
   audit: { enabled: boolean; commit: boolean };
   dashboard: { port: number };
@@ -13,7 +13,7 @@ export type KastellanConfig = {
 };
 
 export const defaultConfig = (): KastellanConfig => ({
-  tracker: { kind: "local-md", root: ".scratch", untyped: "task" },
+  tracker: { kind: "local-md", root: ".scratch", untyped: "task", label: "Sandcastle" },
   recorder: true,
   audit: { enabled: true, commit: true },
   dashboard: { port: 4173 },

@@ -229,7 +229,7 @@ cfg() { # cfg <dir> <js over config object c>; env passes through
 test_config_defaults_when_file_absent() {
   mkdir -p "$TEST_TMP/c1"
   cfg "$TEST_TMP/c1" 'JSON.stringify(c)'
-  assert_eq '{"tracker":{"kind":"local-md","root":".scratch","untyped":"task"},"recorder":true,"audit":{"enabled":true,"commit":true},"dashboard":{"port":4173},"paths":{"status":".sandcastle/status.json","audit":".sandcastle/audit.jsonl","logs":".sandcastle/logs"}}' "$output"
+  assert_eq '{"tracker":{"kind":"local-md","root":".scratch","untyped":"task","label":"Sandcastle"},"recorder":true,"audit":{"enabled":true,"commit":true},"dashboard":{"port":4173},"paths":{"status":".sandcastle/status.json","audit":".sandcastle/audit.jsonl","logs":".sandcastle/logs"}}' "$output"
 }
 
 test_config_partial_file_keeps_other_defaults() {
@@ -242,10 +242,10 @@ test_config_partial_file_keeps_other_defaults() {
 test_config_env_overrides_file_for_every_key() {
   mkdir -p "$TEST_TMP/c3/.sandcastle"
   echo '{"dashboard":{"port":9000},"recorder":true,"tracker":{"root":"x"}}' > "$TEST_TMP/c3/.sandcastle/kastellan.json"
-  KASTELLAN_DASHBOARD_PORT=1234 KASTELLAN_RECORDER=false KASTELLAN_TRACKER_ROOT=y KASTELLAN_TRACKER_KIND=k KASTELLAN_TRACKER_UNTYPED=u \
+  KASTELLAN_DASHBOARD_PORT=1234 KASTELLAN_RECORDER=false KASTELLAN_TRACKER_ROOT=y KASTELLAN_TRACKER_KIND=k KASTELLAN_TRACKER_UNTYPED=u KASTELLAN_TRACKER_LABEL=L \
   KASTELLAN_AUDIT_ENABLED=0 KASTELLAN_AUDIT_COMMIT=off KASTELLAN_PATHS_STATUS=s KASTELLAN_PATHS_AUDIT=a KASTELLAN_PATHS_LOGS=l \
     cfg "$TEST_TMP/c3" 'JSON.stringify(c)'
-  assert_eq '{"tracker":{"kind":"k","root":"y","untyped":"u"},"recorder":false,"audit":{"enabled":false,"commit":false},"dashboard":{"port":1234},"paths":{"status":"s","audit":"a","logs":"l"}}' "$output"
+  assert_eq '{"tracker":{"kind":"k","root":"y","untyped":"u","label":"L"},"recorder":false,"audit":{"enabled":false,"commit":false},"dashboard":{"port":1234},"paths":{"status":"s","audit":"a","logs":"l"}}' "$output"
 }
 
 test_config_variant_is_env_only() {
@@ -354,4 +354,138 @@ test_config_ignores_old_board_names() {
   echo '{"board":{"port":9000}}' > "$TEST_TMP/c6/.sandcastle/kastellan.json"
   KASTELLAN_BOARD_PORT=1234 cfg "$TEST_TMP/c6" 'c.dashboard.port'
   assert_eq 4173 "$output"
+}
+
+# --- release gate: tracker release / unrelease ---
+
+make_release_fixture() {
+  R="$TEST_TMP/fixture/.scratch"
+  mkdir -p "$R/eff/issues" "$R/eff/sub/issues" "$R/other/issues" "$TEST_TMP/fixture/.sandcastle"
+  printf 'pipelines:\n  task: {}\n  documentation: {}\n' > "$TEST_TMP/fixture/.sandcastle/pipelines.yaml"
+  printf '# 01: Bold\n\n**Status:** needs-triage\n\nbody\n' > "$R/eff/issues/01-bold.md"
+  printf '# 02: Plain\n\nStatus: ready-for-human\n**Blocked by:** 01, 03\n' > "$R/eff/issues/02-plain.md"
+  printf '# 03: Done\n\nStatus: done\n' > "$R/eff/issues/03-done.md"
+  printf '# 04: Research\n\nStatus: ready-for-agent\nType: research\n' > "$R/eff/issues/04-research.md"
+  printf '# 05: Already\n\nStatus: ready-for-agent\nLabels: bug, SANDCASTLE\n' > "$R/eff/issues/05-already.md"
+  printf '# 06: Labelled\n\nStatus: ready-for-agent\nLabels: bug\n' > "$R/eff/issues/06-labelled.md"
+  printf '# 07: No status\n\nbody\n' > "$R/eff/issues/07-nostatus.md"
+  printf '# 01: Sub\n\nStatus: ready-for-agent\n' > "$R/eff/sub/issues/01-sub.md"
+  printf '# 01: Other\n\nStatus: ready-for-agent\nType: documentation\n' > "$R/other/issues/01-other.md"
+}
+
+test_release_ticket_path_inserts_label_bold_and_plain() {
+  make_release_fixture
+  run kast tracker release .scratch/eff/issues/01-bold.md .scratch/eff/issues/02-plain.md
+  assert_status 0
+  assert_eq "# 01: Bold
+
+**Status:** needs-triage
+**Labels:** Sandcastle
+
+body" "$(cat "$R/eff/issues/01-bold.md")"
+  assert_eq "# 02: Plain
+
+Status: ready-for-human
+Labels: Sandcastle
+**Blocked by:** 01, 03" "$(cat "$R/eff/issues/02-plain.md")"
+  case "$output" in *"released  .scratch/eff/issues/02-plain.md  ready-for-human  blocked"*) ;; *) fail "no blocked note: $output" ;; esac
+  case "$output" in *"2 ticket(s): 2 released"*) ;; *) fail "count line: $output" ;; esac
+  make_release_fixture
+  run kast tracker release .scratch/eff/issues/02-plain.md
+  case "$output" in *"blocked; unreleased blockers: 01"*) ;; *) fail "unreleased blockers: $output" ;; esac
+}
+
+test_release_effort_covers_own_issues_not_sub_efforts() {
+  make_release_fixture
+  run kast tracker release eff --json
+  assert_status 0
+  assert_eq "released:01|released:02|closed:03|skipped:04|already-released:05|released:06|released:07" \
+    "$(jq_node 't.map(x=>x.outcome+":"+x.id.match(/\/(\d+)-/)[1]).join("|")')"
+  assert_eq "Status: ready-for-agent" "$(cat "$R/eff/sub/issues/01-sub.md" | sed -n 3p)"
+  run grep -c Labels "$R/eff/sub/issues/01-sub.md"
+  assert_eq "0" "$output"
+  run kast tracker release .scratch/eff
+  assert_status 0
+  case "$output" in *"already-released  .scratch/eff/issues/01-bold.md"*) ;; *) fail "second run: $output" ;; esac
+}
+
+test_release_outcomes_notes_and_other_labels() {
+  make_release_fixture
+  run kast tracker release eff .scratch/eff/issues/04-research.md
+  case "$output" in *"skipped  .scratch/eff/issues/04-research.md  ready-for-agent  type research not handled by any pipeline"*) ;; *) fail "skip: $output" ;; esac
+  case "$output" in *"closed  .scratch/eff/issues/03-done.md  done"*) ;; *) fail "closed: $output" ;; esac
+  case "$output" in *"ready-for-human  blocked"$'\n'*) ;; *) fail "blocked, blockers released or closed: $output" ;; esac
+  assert_eq "Labels: bug, Sandcastle" "$(grep Labels "$R/eff/issues/06-labelled.md")"
+  assert_eq "Labels: bug, SANDCASTLE" "$(grep Labels "$R/eff/issues/05-already.md")"
+  assert_eq "# 07: No status
+
+Labels: Sandcastle
+
+body" "$(cat "$R/eff/issues/07-nostatus.md")"
+}
+
+test_release_untyped_none_is_skipped_with_no_type() {
+  make_release_fixture
+  echo '{"tracker":{"untyped":""}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  run kast tracker release .scratch/eff/issues/01-bold.md
+  case "$output" in *"skipped  .scratch/eff/issues/01-bold.md  needs-triage  no type"*) ;; *) fail "$output" ;; esac
+}
+
+test_release_bare_lists_efforts_and_writes_nothing() {
+  make_release_fixture
+  run kast tracker release
+  assert_status 0
+  assert_eq "eff  4 releasable
+eff/sub  1 releasable
+other  1 releasable" "$output"
+  run grep -rc "Labels: Sandcastle" "$R"
+  case "$output" in *":1"*) fail "wrote a label: $output" ;; esac
+  run kast tracker release --json
+  assert_eq "eff:4" "$(jq_node 't.map(x=>x.effort+":"+x.releasable).slice(0,1).join()')"
+}
+
+test_release_missing_target_exits_nonzero_naming_it() {
+  make_release_fixture
+  run kast tracker release eff nope
+  assert_status 1
+  case "$stderr" in *nope*) ;; *) fail "$stderr" ;; esac
+  run grep -c Labels "$R/eff/issues/01-bold.md"
+  assert_eq "0" "$output"
+}
+
+test_unrelease_removes_label_keeps_others_and_drops_empty_line() {
+  make_release_fixture
+  kast tracker release eff >/dev/null
+  run kast tracker unrelease eff .scratch/eff/issues/04-research.md
+  assert_status 0
+  case "$output" in *"unreleased  .scratch/eff/issues/01-bold.md"*) ;; *) fail "$output" ;; esac
+  case "$output" in *"not-released  .scratch/eff/issues/04-research.md"*) ;; *) fail "$output" ;; esac
+  assert_eq "# 01: Bold
+
+**Status:** needs-triage
+
+body" "$(cat "$R/eff/issues/01-bold.md")"
+  assert_eq "Labels: bug" "$(grep Labels "$R/eff/issues/06-labelled.md")"
+  assert_eq "Labels: bug" "$(grep Labels "$R/eff/issues/05-already.md")"
+}
+
+test_release_label_renamed_and_case_insensitive() {
+  make_release_fixture
+  echo '{"tracker":{"label":"Go"}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  printf '# 08: x\n\nStatus: ready-for-agent\nLabels: GO\n' > "$R/eff/issues/08-x.md"
+  run kast tracker release .scratch/eff/issues/06-labelled.md .scratch/eff/issues/08-x.md
+  assert_eq "Labels: bug, Go" "$(grep Labels "$R/eff/issues/06-labelled.md")"
+  case "$output" in *"already-released  .scratch/eff/issues/08-x.md"*) ;; *) fail "$output" ;; esac
+}
+
+test_release_and_unrelease_refuse_when_ungated() {
+  make_release_fixture
+  echo '{"tracker":{"label":""}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  run kast tracker release eff
+  assert_status 1
+  case "$stderr" in *"ungated"*"already plannable"*) ;; *) fail "$stderr" ;; esac
+  run kast tracker unrelease eff
+  assert_status 1
+  run kast tracker release
+  assert_status 1
 }
