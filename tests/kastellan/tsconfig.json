@@ -8,5 +8,5 @@
       "@ylefoll/kastellan/dropin": ["../../kastellan/src/dropin.mts"]
     }
   },
-  "include": ["main.ported.mts", "fake-sandcastle.mts", "driver.mts", "dropin.ported.mts"]
+  "include": ["main.ported.mts", "fake-sandcastle.mts", "driver.mts", "dropin.ported.mts", "thin-entry.mts"]
 }
