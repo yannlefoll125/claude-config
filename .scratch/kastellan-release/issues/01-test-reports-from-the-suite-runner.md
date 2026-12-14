@@ -8,7 +8,7 @@ and user stories 21 to 27 and 30 to 32 (`../spec.md`).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] A completed run appends one record to a history file in the project
@@ -44,3 +44,5 @@ to `.test-reports/history.jsonl` at the repo root (gitignored). Fields:
 `filter` (empty for a full run), `passed`, `failed`, `failedNames`
 (`"<file> <test>"`), `startedAt`, `endedAt` (UTC ISO). Interrupted runs (INT/TERM)
 write nothing; a write failure warns on stderr only. Tests: `tests/test-report.sh`.
+
+Completed by Sandcastle.
