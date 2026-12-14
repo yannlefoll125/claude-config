@@ -37,15 +37,19 @@ make_tracker_fixture() {
   printf '# 01: Alt\n\nStatus: needs-info\n' > "$FIX/alt/issues/01-alt.md"
 }
 
+# The old "all open tickets" tests run ungated; the gate has its own tests below.
+ungated() { mkdir -p "$TEST_TMP/fixture/.sandcastle"; echo '{"tracker":{"label":""}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"; }
+
 jq_node() { printf '%s' "$output" | node -e "const t=JSON.parse(require('fs').readFileSync(0));console.log($1)"; }
 
 test_tracker_list_emits_open_tickets_as_json() {
   make_tracker_fixture
+  ungated
   run kast tracker list
   assert_status 0
-  assert_eq ".scratch/alpha/issues/01-first.md|01: First|ready-for-agent|;.scratch/alpha/issues/02-second.md|02: Second|ready-for-agent|01,03;.scratch/alpha/issues/05-none.md|05: No status||;.scratch/alt/issues/01-alt.md|01: Alt|needs-info|" \
+  assert_eq ".scratch/alpha/issues/01-first.md|01: First|ready-for-agent|;.scratch/alpha/issues/05-none.md|05: No status||;.scratch/alt/issues/01-alt.md|01: Alt|needs-info|" \
     "$(jq_node 't.map(x=>[x.id,x.title,x.status??"",x.blockedBy.join(",")].join("|")).join(";")')"
-  assert_eq null "$(jq_node 'JSON.stringify(t[2].status)')"
+  assert_eq null "$(jq_node 'JSON.stringify(t[1].status)')"
 }
 
 test_tracker_view_prints_ticket_body() {
@@ -59,6 +63,7 @@ test_tracker_view_prints_ticket_body() {
 
 test_tracker_close_sets_done_and_comments_bold_and_plain() {
   make_tracker_fixture
+  ungated
   run kast tracker close .scratch/alpha/issues/01-first.md
   assert_status 0
   grep -q '^\*\*Status:\*\* done$' "$FIX/alpha/issues/01-first.md" || fail "bold status not set"
@@ -84,6 +89,7 @@ test_tracker_close_is_idempotent() {
 
 test_tracker_root_overridable_by_env() {
   make_tracker_fixture
+  ungated
   KASTELLAN_TRACKER_ROOT="$FIX/alt" run kast tracker list
   assert_status 0
   assert_eq ".scratch/alt/issues/01-alt.md" "$(jq_node 't.map(x=>x.id).join(";")')"
@@ -92,16 +98,17 @@ test_tracker_root_overridable_by_env() {
 test_tracker_root_comes_from_config_file_and_env_wins() {
   make_tracker_fixture
   mkdir -p "$TEST_TMP/fixture/.sandcastle"
-  echo '{"tracker":{"root":".scratch/alt"}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  echo '{"tracker":{"root":".scratch/alt","label":""}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
   run kast tracker list
   assert_status 0
   assert_eq ".scratch/alt/issues/01-alt.md" "$(jq_node 't.map(x=>x.id).join(";")')"
   KASTELLAN_TRACKER_ROOT="$FIX/alpha" run kast tracker list
-  assert_eq "3" "$(jq_node 't.length')"
+  assert_eq "2" "$(jq_node 't.length')"
 }
 
 test_tracker_list_omits_wontfix() {
   make_tracker_fixture
+  ungated
   printf '# 06: Nope\n\nStatus: wontfix\n' > "$FIX/alpha/issues/06-nope.md"
   run kast tracker list
   assert_status 0
@@ -110,23 +117,26 @@ test_tracker_list_omits_wontfix() {
 
 test_tracker_list_carries_normalized_effective_type() {
   make_tracker_fixture
+  ungated
   printf '# 07: A\n\n**Type:** Documentation\nStatus: ready-for-agent\n' > "$FIX/alpha/issues/07-a.md"
   printf '# 08: B\n\nType: documentation\nStatus: ready-for-agent\n' > "$FIX/alpha/issues/08-b.md"
   printf '# 09: C\n\nType:  DOCUMENTATION \nStatus: ready-for-agent\n' > "$FIX/alpha/issues/09-c.md"
+  printf 'pipelines:\n  task: {}\n  documentation: {}\n' > "$TEST_TMP/fixture/.sandcastle/pipelines.yaml"
   run kast tracker list
   assert_status 0
-  assert_eq "task|documentation|documentation|documentation" "$(jq_node '[t[0],t[3],t[4],t[5]].map(x=>x.type).join("|")')"
+  assert_eq "task|documentation|documentation|documentation" "$(jq_node '[t[0],t[2],t[3],t[4]].map(x=>x.type).join("|")')"
 }
 
 test_tracker_untyped_default_comes_from_config_and_empty_means_no_type() {
   make_tracker_fixture
   mkdir -p "$TEST_TMP/fixture/.sandcastle"
-  echo '{"tracker":{"untyped":"chore"}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  echo '{"tracker":{"untyped":"chore","label":"","kind":"local-md"}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  printf 'pipelines:\n  chore: {}\n' > "$TEST_TMP/fixture/.sandcastle/pipelines.yaml"
   run kast tracker list
   assert_eq "chore" "$(jq_node 't[0].type')"
-  echo '{"tracker":{"untyped":""}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  echo '{"tracker":{"untyped":"","label":""}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
   run kast tracker list
-  assert_eq "null" "$(jq_node 'JSON.stringify(t[0].type)')"
+  assert_eq "false" "$(jq_node 't.some(x=>x.id.endsWith("01-first.md"))')"
 }
 
 test_pipelines_prints_table_keys_one_per_line() {
@@ -171,6 +181,83 @@ test_pipeline_names_query_is_exported_from_entry_point() {
   run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/pipelines.mts" "$TEST_TMP/q/p.yaml" "$TEST_TMP/q/none.yaml"
   assert_status 0
   assert_eq "task,docs task" "$output"
+}
+
+# --- work list: tracker list / listReady ---
+
+make_worklist_fixture() {
+  W="$TEST_TMP/fixture/.scratch/w/issues"
+  mkdir -p "$W" "$TEST_TMP/fixture/.sandcastle"
+  printf 'pipelines:\n  task: {}\n  documentation: {}\n' > "$TEST_TMP/fixture/.sandcastle/pipelines.yaml"
+  printf '# 01: Ready\n\nStatus: ready-for-agent\nLabels: bug, Sandcastle\n' > "$W/01-ready.md"
+  printf '# 02: Unreleased\n\nStatus: ready-for-agent\n' > "$W/02-unreleased.md"
+  printf '# 03: Closed\n\nStatus: done\nLabels: Sandcastle\n' > "$W/03-closed.md"
+  printf '# 04: Blocked\n\nStatus: ready-for-agent\nLabels: Sandcastle\nBlocked by: 02\n' > "$W/04-blocked.md"
+  printf '# 05: Research\n\nStatus: ready-for-agent\nType: research\nLabels: Sandcastle\n' > "$W/05-research.md"
+  printf '# 06: Docs\n\nStatus: ready-for-agent\nType: Documentation\nLabels: Sandcastle\nBlocked by: 03\n' > "$W/06-docs.md"
+}
+ids() { jq_node 't.map(x=>x.id.replace(/.*\//,"")).join(",")'; }
+
+test_tracker_list_is_the_work_list_gate_blocking_and_types() {
+  make_worklist_fixture
+  run kast tracker list
+  assert_status 0
+  assert_eq "01-ready.md,06-docs.md" "$(ids)"
+  assert_eq "task|bug,Sandcastle|" "$(jq_node '[t[0].type,t[0].labels.join(","),t[0].blockedBy.join(",")].join("|")')"
+  assert_eq "documentation|03" "$(jq_node '[t[1].type,t[1].blockedBy.join(",")].join("|")')"
+}
+
+test_tracker_list_types_flag_narrows_and_unknown_name_is_refused() {
+  make_worklist_fixture
+  run kast tracker list --types documentation
+  assert_eq "06-docs.md" "$(ids)"
+  run kast tracker list --types task,documentation
+  assert_eq "01-ready.md,06-docs.md" "$(ids)"
+  run kast tracker list --types research
+  assert_status 1
+  [[ "$stderr" == *research* && "$stderr" == *task* && "$stderr" == *documentation* ]] || fail "stderr: $stderr"
+}
+
+test_tracker_list_pipeline_table_missing_selects_task_and_bad_is_error() {
+  make_worklist_fixture
+  rm "$TEST_TMP/fixture/.sandcastle/pipelines.yaml"
+  run kast tracker list
+  assert_eq "01-ready.md" "$(ids)"
+  printf 'pipelines: [unclosed\n' > "$TEST_TMP/fixture/.sandcastle/pipelines.yaml"
+  run kast tracker list
+  assert_status 1
+}
+
+test_tracker_list_ungated_drops_the_label_requirement() {
+  make_worklist_fixture
+  ungated
+  run kast tracker list
+  assert_eq "01-ready.md,02-unreleased.md,06-docs.md" "$(ids)"
+}
+
+test_tracker_list_untyped_follows_the_configured_default() {
+  make_worklist_fixture
+  echo '{"tracker":{"untyped":""}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  run kast tracker list
+  assert_eq "06-docs.md" "$(ids)"
+}
+
+test_tracker_list_missing_blocker_file_still_blocks() {
+  make_worklist_fixture
+  printf '# 07: Ghost\n\nStatus: ready-for-agent\nLabels: Sandcastle\nBlocked by: 99\n' > "$W/07-ghost.md"
+  run kast tracker list
+  assert_eq "01-ready.md,06-docs.md" "$(ids)"
+}
+
+test_work_list_and_open_queries_are_exported_from_entry_point() {
+  make_worklist_fixture
+  run kast tracker list
+  local cli="$output"
+  run bash -c "cd '$TEST_TMP/fixture' && '$REPO/node_modules/.bin/tsx' '$REPO/tests/kastellan/worklist.mts' task,documentation"
+  assert_status 0
+  assert_eq "01-ready.md,06-docs.md" "$(printf '%s' "$output" | head -n1)"
+  assert_eq "$(printf '%s' "$cli" | node -e "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0))))")" "$(printf '%s' "$output" | sed -n 2p)"
+  assert_eq "01-ready.md,02-unreleased.md,04-blocked.md,05-research.md,06-docs.md" "$(printf '%s' "$output" | sed -n 3p)"
 }
 
 # --- instrument() wrapper (seam 2: scripted fake, assertions on status file + audit JSONL) ---

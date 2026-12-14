@@ -3,7 +3,8 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { loadConfig } from "./config.mts";
-import { isClosed, parseTicket, stripBold } from "./tickets.mts";
+import { pipelineNames } from "./pipelines.mts";
+import { hasLabel, isClosed, parseTicket, stripBold } from "./tickets.mts";
 
 export interface Ticket {
   id: string;
@@ -11,6 +12,7 @@ export interface Ticket {
   status: string | null;
   type: string | null;
   blockedBy: string[];
+  labels: string[];
 }
 
 const STATUS_RE = /^(\**Status:\**\s*)(.+?)\s*$/m;
@@ -32,8 +34,8 @@ function ticketFiles(dir: string, inIssues = false): string[] {
 
 function parse(file: string, untyped: string): Ticket & { body: string } {
   const body = readFileSync(file, "utf8");
-  const { title, status, type, blockedBy } = parseTicket(body, file, untyped);
-  return { id: relative(process.cwd(), file), title, status, type, blockedBy, body };
+  const { title, status, type, blockedBy, labels } = parseTicket(body, file, untyped);
+  return { id: relative(process.cwd(), file), title, status, type, blockedBy, labels, body };
 }
 
 export function listOpen(root = trackerRoot()): Ticket[] {
@@ -42,6 +44,35 @@ export function listOpen(root = trackerRoot()): Ticket[] {
     .map((f) => parse(f, untyped))
     .filter((t) => !isClosed(t.status))
     .map(({ body: _b, ...t }) => t);
+}
+
+/** The work list: open, released (any open ticket when ungated), unblocked, effective type in `types`. */
+export function listReady(types: string[], root = trackerRoot()): Ticket[] {
+  const { untyped, label } = loadConfig().tracker;
+  const all = ticketFiles(root).map((f) => ({ f, t: parse(f, untyped) }));
+  const closedBlocker = (dir: string, n: string) => {
+    const hit = all.find(({ f }) => {
+      if (join(f, "..") !== dir) return false;
+      const base = f.slice(dir.length + 1);
+      return base.startsWith(`${n}-`) || base.replace(/\.md$/, "") === n;
+    });
+    return !!hit && isClosed(hit.t.status);
+  };
+  return all
+    .filter(({ f, t }) =>
+      !isClosed(t.status) && !!t.type && types.includes(t.type) &&
+      (!label || hasLabel(t.body, label)) &&
+      t.blockedBy.every((n) => closedBlocker(join(f, ".."), n)))
+    .map(({ t: { body: _b, ...t } }) => t);
+}
+
+/** Names the pipeline table allows; `--types` must stay inside this set. */
+export function resolveTypes(requested: string[] | undefined): string[] {
+  const valid = pipelineNames();
+  if (!requested) return valid;
+  const bad = requested.find((r) => !valid.includes(r));
+  if (bad !== undefined) throw new Error(`kastellan tracker list: unknown type "${bad}"; valid types: ${valid.join(", ")}`);
+  return requested;
 }
 
 function fileOf(id: string): string {

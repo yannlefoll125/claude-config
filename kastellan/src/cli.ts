@@ -1,11 +1,11 @@
 #!/usr/bin/env -S npx tsx
-// kastellan CLI. `dashboard [trackerRoot] [--port <n>]` serves the dashboard for the cwd project. Tracker commands: `tracker list | view <id> | close <id>`.
+// kastellan CLI. `dashboard [trackerRoot] [--port <n>]` serves the dashboard for the cwd project. Tracker commands: `tracker list [--types a,b] | view <id> | close <id>`.
 import { parseArgs } from "node:util";
 import { startDashboard } from "./dashboard/server.mts";
 import { init } from "./init.mts";
 import { pipelineNames } from "./pipelines.mts";
 import { formatReport, release, releasable, unrelease } from "./release.mts";
-import { close, listOpen, view } from "./tracker.ts";
+import { close, listReady, resolveTypes, view } from "./tracker.ts";
 
 const [group, cmd, id] = process.argv.slice(2);
 try {
@@ -22,7 +22,9 @@ try {
     const { url } = await startDashboard({ root: positionals[0], port });
     console.log(`Dashboard listening on ${url}`);
   } else if (group === "tracker" && cmd === "list") {
-    console.log(JSON.stringify(listOpen(), null, 2));
+    const { values } = parseArgs({ args: process.argv.slice(4), options: { types: { type: "string" } } });
+    const types = resolveTypes(values.types?.split(",").map((s) => s.trim()).filter(Boolean));
+    console.log(JSON.stringify(listReady(types), null, 2));
   } else if (group === "tracker" && cmd === "view" && id) {
     process.stdout.write(view(id));
   } else if (group === "tracker" && cmd === "close" && id) {
@@ -59,7 +61,7 @@ try {
     });
     console.log(`Scaffolded ${r.dir} (${r.files.join(", ")})`);
   } else {
-    console.error("usage: kastellan init --template <t> [flags] | dashboard [trackerRoot] [--port <n>] | pipelines [file] | tracker list | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]");
+    console.error("usage: kastellan init --template <t> [flags] | dashboard [trackerRoot] [--port <n>] | pipelines [file] | tracker list [--types a,b] | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]");
     process.exit(2);
   }
 } catch (e) {

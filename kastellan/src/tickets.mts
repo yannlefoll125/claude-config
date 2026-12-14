@@ -24,6 +24,13 @@ export function blockerNums(body: string): string[] {
 export const effectiveType = (type: string | null, untyped: string): string | null =>
   type ? type.toLowerCase() : untyped || null;
 
+/** The `Labels:` line as a list of names (bold and spacing stripped). */
+export const labelList = (body: string): string[] =>
+  (body.match(/^\**Labels:\**[ \t]*(.+?)[ \t]*$/m)?.[1] ?? "").split(",").map(stripBold).filter(Boolean);
+
+export const hasLabel = (body: string, label: string) =>
+  labelList(body).some((l) => l.toLowerCase() === label.toLowerCase());
+
 export function parseTicket(body: string, fallbackTitle: string, untyped = "task") {
   const type = field(body, "Type");
   return {
@@ -31,5 +38,6 @@ export function parseTicket(body: string, fallbackTitle: string, untyped = "task
     status: field(body, "Status"),
     type: effectiveType(type, untyped),
     blockedBy: blockerNums(body),
+    labels: labelList(body),
   };
 }
