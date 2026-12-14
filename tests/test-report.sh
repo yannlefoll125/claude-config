@@ -71,7 +71,6 @@ test_report_dirty_tree_is_recorded() {
 
 test_report_commit_during_run_splits_start_and_end() {
   make_report_fixture
-  start="$(git -C "$FIX" rev-parse HEAD)"
   printf 'test_commit() { git -C "$REPO" commit -q --allow-empty -m mid; }\n' > "$FIX/tests/two.sh"
   git -C "$FIX" add -A
   git -C "$FIX" commit -qm add-two
