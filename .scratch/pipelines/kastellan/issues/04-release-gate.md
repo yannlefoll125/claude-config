@@ -21,7 +21,7 @@ the release command rules answer (`../../issues/08-release-command-rules.md`).
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -63,3 +63,7 @@ the release command rules answer (`../../issues/08-release-command-rules.md`).
       `--json`, the missing-target exit, the renamed label and the ungated
       refusal; the driver-script seam covers the new config key.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
