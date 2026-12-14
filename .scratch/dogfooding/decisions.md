@@ -88,11 +88,24 @@ sources tickets edit. A git worktree or tag is not a release mechanism here.
   back to `ready-for-human` by the user; ticket 07's version criterion now
   forbids packing or pinning a release.
 
+- **Step 2 resumed 2026-12-14:** tickets 02 to 07 re-released (`cd62729`)
+  and the loop started on the Linux machine.
+
+- **Step 3 started 2026-12-14:** the sandcastle spec was rewritten
+  (`.scratch/pipelines/sandcastle/spec.md`) while the loop ran step 2.
+  Writing the spec and cutting tickets do not have to wait for step 2;
+  releasing the tickets does. Distribution to other projects (decisions 9
+  and 11) was left out of that spec as a separate effort.
+
+- **Step 2 done, step 3 ticketed 2026-12-14:** kastellan tickets 02 to 07
+  merged. The sandcastle half has nine new tickets; the old 01 to 04 were
+  removed. Ticket 09 is the hand-made switch and carries `Type: manual`.
+
 ## Consequences for existing artifacts
 
-- `.scratch/pipelines/sandcastle/spec.md` and its tickets 01 to 04 target a
-  module beside the entry in `.sandcastle/`. They must not be released as
-  written; step 3 above replaces them.
+- `.scratch/pipelines/sandcastle/spec.md` and its tickets 01 to 04 targeted
+  a module beside the entry in `.sandcastle/`. Replaced on 2026-12-14 by
+  the revised spec and its tickets 01 to 09.
 - The kastellan half (`.scratch/pipelines/kastellan/`) looks unaffected.
 
 ## Rules the step 3 respec must carry

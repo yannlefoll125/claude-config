@@ -15,6 +15,9 @@ Run `npm ci` after pulling. The pull removes the formerly tracked
 
 ## Where things stand
 
+Updated 2026-12-14 on the Linux machine (session
+03830034-522a-429d-b9f4-b028757ffaba).
+
 The design is settled and recorded; do not re-derive it:
 [`decisions.md`](decisions.md) (decisions, order of work, progress, rules for
 step 3) and
@@ -23,26 +26,33 @@ step 3) and
 Against the order of work in `decisions.md`, decision 10:
 
 - **Step 1, pinned release: done** (`6ae66d5`).
-- **Step 2, kastellan half through the loop: 1 of 7.** Ticket 01 is `done`
-  (`1f23274`, `6ea922e`, `3ea19d8`). Tickets 02 to 07 are at
-  `ready-for-human`: the user released them, then pulled them back
-  (`2e99736`) only to stop the loop for the night. Nothing is wrong with them;
-  re-releasing them is the expected next step.
-- **Step 3, respec of the sandcastle half: not started.**
+- **Step 2, kastellan half through the loop: done 2026-12-14.** Tickets 01
+  to 07 are `done`; the source is at 0.4.0, the pin still at 0.3.0.
+- **Step 3, respec of the sandcastle half: specced and ticketed, nothing
+  released.** [`../pipelines/sandcastle/spec.md`](../pipelines/sandcastle/spec.md)
+  was rewritten on 2026-12-14 and checked against the kastellan code as it
+  landed. Its nine tickets replace the old 01 to 04: 01 to 08 are loop
+  tickets at `ready-for-human`; 09 is the switch, `Type: manual`, never
+  released.
 
-Verified at the end of the session, on `master` at `603e42d`: 237 tests pass,
-0 fail; pin and `kastellan/package.json` are both at 0.3.0; no `sandcastle/*`
-branch or worktree is left.
+Verified on the Linux machine after `npm ci`, on `master` at `8077df1`: 237
+tests pass, 0 fail. Not re-run after the loop merged tickets 02 to 07.
 
-## What's next (the user picks)
+## What's next, in order
 
-- Release some or all of tickets 02 to 07: `/to-sandcastle` with the paths or
-  `pipelines/kastellan`, then `npm run sandcastle`.
-- Start step 3: `/to-spec` for the revised sandcastle half, then
-  `/to-tickets`. Never ad hoc. The existing sandcastle tickets 01 to 04 must
-  not be released as written.
-- Advance the pin, by hand, if the loop should run ticket 01's renamed code
-  (how-to in `.claude/CLAUDE.md`). Not needed for the remaining tickets.
+1. Commit the spec, the tickets, this file and `decisions.md` with
+   `/commit`, if that is not done yet: the loop refuses a dirty tree.
+2. Review the spec's "Further Notes" (every point inferred and not grilled)
+   and the tickets.
+3. Release with `/to-sandcastle pipelines/sandcastle`, then
+   `npm run sandcastle`. The skill leaves ticket 09 alone and flags it; that
+   is expected.
+4. When 01 to 08 are `done`: work ticket 09, the switch, in an interactive
+   session. Pin how-to: `.claude/CLAUDE.md`, "Kastellan release pin".
+
+Not decided: whether to advance the pin before the switch so the loop runs
+the kastellan half's code. Nothing in step 3 needs it; the switch advances
+it anyway.
 
 ## Open questions
 
@@ -65,8 +75,8 @@ branch or worktree is left.
 
 ## Loose ends
 
-- **Not pushed:** about 30 commits on `master` when this was written. The
-  user pushes from the host.
+- **Pushing** is the user's step, from the host. `master` was level with
+  `origin/master` at `8077df1`; everything after it is local.
 - **Drift warning** from the session-start hook, unresolved: the
   `agent-skills` block in `.scratch/inbox/claude-config-refresh-claim.md` was
   edited inside its markers and has no shipped source.
@@ -89,6 +99,7 @@ Files this session touched:
 - `.scratch/pipelines/kastellan/issues/02-one-ticket-reader.md` to
   `07-readme-vocabulary-version.md` (status lines; 07 also its version
   criterion)
+- `.scratch/pipelines/sandcastle/spec.md` (rewritten 2026-12-14)
 - `.gitignore`
 - `package.json`, `package-lock.json`, `kastellan/package.json`
 - `tests/kastellan.sh`, `tests/audit.sh`, `tests/audit-tab.sh`,
