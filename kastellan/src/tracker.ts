@@ -2,6 +2,8 @@
 // Ticket id = repo-relative (cwd-relative) path of the ticket file.
 import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { loadConfig } from "./config.mts";
+import { isClosed, parseTicket, stripBold as strip } from "./tickets.mts";
 
 export interface Ticket {
   id: string;
@@ -10,14 +12,11 @@ export interface Ticket {
   blockedBy: string[];
 }
 
-const CLOSED = new Set(["done", "resolved"]);
 const STATUS_RE = /^(\**Status:\**\s*)(.+?)\s*$/m;
 
 export function trackerRoot(env: NodeJS.ProcessEnv = process.env): string {
-  return resolve(env.KASTELLAN_TRACKER_ROOT || ".scratch");
+  return resolve(loadConfig({ env }).tracker.root);
 }
-
-const strip = (s: string) => s.replace(/\*+/g, "").trim();
 
 function ticketFiles(dir: string, inIssues = false): string[] {
   if (!existsSync(dir)) return [];
@@ -30,28 +29,16 @@ function ticketFiles(dir: string, inIssues = false): string[] {
   return out;
 }
 
-// "Blocked by: 02, 03 (note)" -> ["02","03"]; parenthetical notes are ignored.
-function blockers(body: string): string[] {
-  const line = body.match(/^\**Blocked by:\**\s*(.+?)\s*$/im)?.[1] ?? "";
-  return line.replace(/\([^)]*\)/g, "").match(/\b\d+\b/g) ?? [];
-}
-
 function parse(file: string): Ticket & { body: string } {
   const body = readFileSync(file, "utf8");
-  const status = body.match(STATUS_RE)?.[2];
-  return {
-    id: relative(process.cwd(), file),
-    title: body.match(/^#\s+(.+)$/m)?.[1].trim() ?? file,
-    status: status ? strip(status) : null,
-    blockedBy: blockers(body),
-    body,
-  };
+  const { title, status, blockedBy } = parseTicket(body, file);
+  return { id: relative(process.cwd(), file), title, status, blockedBy, body };
 }
 
 export function listOpen(root = trackerRoot()): Ticket[] {
   return ticketFiles(root)
     .map(parse)
-    .filter((t) => !t.status || !CLOSED.has(t.status.toLowerCase()))
+    .filter((t) => !isClosed(t.status))
     .map(({ body: _b, ...t }) => t);
 }
 

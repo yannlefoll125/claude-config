@@ -89,6 +89,25 @@ test_tracker_root_overridable_by_env() {
   assert_eq ".scratch/alt/issues/01-alt.md" "$(jq_node 't.map(x=>x.id).join(";")')"
 }
 
+test_tracker_root_comes_from_config_file_and_env_wins() {
+  make_tracker_fixture
+  mkdir -p "$TEST_TMP/fixture/.sandcastle"
+  echo '{"tracker":{"root":".scratch/alt"}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  run kast tracker list
+  assert_status 0
+  assert_eq ".scratch/alt/issues/01-alt.md" "$(jq_node 't.map(x=>x.id).join(";")')"
+  KASTELLAN_TRACKER_ROOT="$FIX/alpha" run kast tracker list
+  assert_eq "3" "$(jq_node 't.length')"
+}
+
+test_tracker_list_omits_wontfix() {
+  make_tracker_fixture
+  printf '# 06: Nope\n\nStatus: wontfix\n' > "$FIX/alpha/issues/06-nope.md"
+  run kast tracker list
+  assert_status 0
+  assert_eq "0" "$(jq_node 't.filter(x=>x.title.includes("Nope")).length')"
+}
+
 # --- instrument() wrapper (seam 2: scripted fake, assertions on status file + audit JSONL) ---
 
 drive() { run "$REPO/node_modules/.bin/tsx" "$REPO/tests/kastellan/driver.mts" "$1" "$TEST_TMP/out"; assert_status 0; DRIVE="$(printf '%s\n' "$output" | tail -n1)"; }

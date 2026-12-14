@@ -100,6 +100,19 @@ test_board_flags_blocked_cards() {
   [ "$got" = "$want" ] || fail "blocked was: $got"
 }
 
+test_board_wontfix_blocker_does_not_block_and_missing_blocker_does() {
+  local R="$TEST_TMP/fixture/.scratch"
+  mkdir -p "$R/w/issues"
+  printf '# 01\n\nStatus: wontfix\n' > "$R/w/issues/01-a.md"
+  printf '# 02 after wontfix\n\n**Blocked by:** 01\n\nStatus: ready-for-agent\n' > "$R/w/issues/02-b.md"
+  printf '# 03 no such file\n\n**Blocked by:** 42\n\nStatus: ready-for-agent\n' > "$R/w/issues/03-c.md"
+  start_dashboard "$R"
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
+  local got
+  got="$(printf '%s' "$output" | node -e 'const b=JSON.parse(require("fs").readFileSync(0));console.log(b.lanes.flatMap(l=>l.cards.map(c=>c.id.split("/").pop().slice(0,2)+"="+c.blocked)).join(" "))')"
+  [ "$got" = "01=false 02=false 03=true" ] || fail "blocked was: $got"
+}
+
 test_board_sub_effort_lanes_are_scoped_and_labeled() {
   local R="$TEST_TMP/fixture/.scratch"
   mkdir -p "$R/umb/issues" "$R/umb/one/issues" "$R/umb/two/issues" "$R/umb/plain" "$R/umb/one/deep/issues" "$R/solo/notes"

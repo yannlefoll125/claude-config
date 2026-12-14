@@ -1,0 +1,30 @@
+// The one ticket reader: the tracker CLI and the dashboard both parse ticket
+// files through here, so the Status/Type/Blocked-by rules live in one place.
+
+export const CLOSED_STATUSES = new Set(["done", "resolved", "wontfix"]);
+
+export const stripBold = (s: string) => s.replace(/\*+/g, "").trim();
+
+const field = (body: string, name: string): string | null => {
+  const raw = body.match(new RegExp(`^\\**${name}:\\**\\s*(.+?)\\s*$`, "m"))?.[1];
+  return raw ? stripBold(raw) : null;
+};
+
+/** Closed = Status is done, resolved or wontfix. No Status line stays open. */
+export const isClosed = (status: string | null): boolean =>
+  !!status && CLOSED_STATUSES.has(status.toLowerCase());
+
+// "Blocked by: 02, 03 (note)" -> ["02","03"]; parenthetical notes are ignored.
+export function blockerNums(body: string): string[] {
+  const line = body.match(/^\**Blocked by:\**\s*(.+?)\s*$/im)?.[1] ?? "";
+  return line.replace(/\([^)]*\)/g, "").match(/\b\d+\b/g) ?? [];
+}
+
+export function parseTicket(body: string, fallbackTitle: string) {
+  return {
+    title: body.match(/^#\s+(.+)$/m)?.[1].trim() ?? fallbackTitle,
+    status: field(body, "Status"),
+    type: field(body, "Type"),
+    blockedBy: blockerNums(body),
+  };
+}

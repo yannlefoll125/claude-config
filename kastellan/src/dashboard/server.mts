@@ -8,6 +8,7 @@ import { join, relative, resolve, dirname, basename } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { loadConfig, type KastellanConfig } from "../config.mts";
+import { blockerNums, isClosed, parseTicket } from "../tickets.mts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -51,16 +52,8 @@ export function startDashboard(opts: DashboardOptions = {}): Promise<{ server: S
 
   function readCard(file: string) {
     const body = readFileSync(file, "utf8");
-    const title = body.match(/^#\s+(.+)$/m)?.[1].trim() ?? basename(file);
-    const status = body.match(/^\**Status:\**\s*(.+?)\s*$/m)?.[1].replace(/\*+/g, "").trim() ?? null;
-    const type = body.match(/^\**Type:\**\s*(.+?)\s*$/m)?.[1].replace(/\*+/g, "").trim() ?? null;
+    const { title, status, type } = parseTicket(body, basename(file));
     return { id: relative(idBase, file), title, status, type, column: columnOf(status), body };
-  }
-
-  // "Blocked by: 02, 03 (note)" -> ["02","03"]; parenthetical notes are ignored.
-  function blockerNums(body: string): string[] {
-    const line = body.match(/^\**Blocked by:\**\s*(.+?)\s*$/mi)?.[1] ?? "";
-    return line.replace(/\([^)]*\)/g, "").match(/\b\d+\b/g) ?? [];
   }
 
   const hasIssues = (d: string) => existsSync(join(d, "issues")) && statSync(join(d, "issues")).isDirectory();
@@ -74,10 +67,10 @@ export function startDashboard(opts: DashboardOptions = {}): Promise<{ server: S
     // Blockers resolve by number within this issues/ dir only; a missing or
     // unfinished one blocks (dangling references fail visible).
     const stripZeros = (n: string) => n.replace(/^0+(?=\d)/, "");
-    const columnByNum = new Map(
-      cards.map(({ file, card }) => [stripZeros(file.match(/^\d+/)?.[0] ?? ""), card.column]),
+    const statusByNum = new Map(
+      cards.map(({ file, card }) => [stripZeros(file.match(/^\d+/)?.[0] ?? ""), card.status]),
     );
-    const isDone = (n: string) => columnByNum.get(stripZeros(n)) === "done";
+    const isDone = (n: string) => isClosed(statusByNum.get(stripZeros(n)) ?? null);
     const out = cards.map(({ card }) => ({ ...card, blocked: blockerNums(card.body).some((n) => !isDone(n)) }));
     const ref = ["spec.md", "map.md"].find((f) => existsSync(join(dir, f)));
     const label = parent ? `${parent} / ${basename(dir)}` : name;
