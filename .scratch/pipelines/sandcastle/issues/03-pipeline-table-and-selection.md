@@ -12,7 +12,7 @@ query of the run asks for. See the spec's "Pipeline table", "Start-up" and
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Type:** task
 
@@ -47,3 +47,7 @@ query of the run asks for. See the spec's "Pipeline table", "Start-up" and
       `/to-sandcastle` skill or the agent docs (`docs/agents/`) is added,
       edited or removed. The test tables are fixtures.
 - [ ] The package typechecks strict and the full test suite passes.
+
+## Comments
+
+Completed by Sandcastle.
