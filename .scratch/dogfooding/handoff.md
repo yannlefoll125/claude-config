@@ -33,6 +33,10 @@ and in `.claude/CLAUDE.md`, "Kastellan release pin".
 - `npm run sandcastle` works the labelled tickets;
   `npm run sandcastle -- --pipelines documentation` runs one pipeline only.
 - Falling back from the switch: revert its commit, then `npm install`.
+- Advancing the pin: `npm run kastellan:release [patch|minor|major]`
+  (`.scratch/kastellan-release/`, built through the loop on 2026-12-14). It
+  is gated by the suite and reuses a full green report of the current
+  commit. Not yet run for real: the first release cut with it is the test.
 
 ## After pulling on another machine
 
@@ -42,12 +46,16 @@ in its worktrees, never in the main checkout.
 ## Loose ends
 
 - **Not yet run with real agents:** the documentation pipeline, the
-  escalation path, the reconciler, and two tickets in parallel in one cycle.
+  escalation path and the reconciler.
   The first real run (2026-12-14, `.scratch/dashboard-tests/`, two task
   tickets released with the new `/to-sandcastle`) went through cleanly, in
   two cycles because the planner sequenced the tickets. The suite passed
   afterwards: 285 tests, the flaky dashboard test fixed and the triple run
   of the dashboard tests gone.
+- **Parallel tickets hit the bwrap worktree failure** on the first cycle
+  that ran two tickets side by side (2026-12-14). Known cause, one extra
+  cycle of cost, nothing merged unreviewed:
+  `.scratch/inbox/reviewer-setup-failures.md`, still at `needs-triage`.
 - **Subscribed projects:** `/to-sandcastle` is Payload. After the next
   `claude-config-push`, subscribers get the wrapper, which needs kastellan
   0.4.0 installed in the project. Distribution of kastellan (decisions 9 and
