@@ -14,7 +14,7 @@ and tests, and running them side by side would end in a merge conflict.
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] `--sandbox bwrap` is accepted and gives the same scaffold as no
@@ -29,3 +29,7 @@ and tests, and running them side by side would end in a merge conflict.
 - [ ] The same flags keep working with the five upstream templates.
 - [ ] Each refusal is covered by a test that runs the CLI in a temporary
       project.
+
+## Comments
+
+Completed by Sandcastle.
