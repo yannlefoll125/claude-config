@@ -8,7 +8,7 @@ decision and user stories 29 and 30 (`../spec.md`).
 
 **Blocked by:** 01, 02, 03
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The README has a "Set up a project" section covering, in order:
@@ -33,3 +33,7 @@ decision and user stories 29 and 30 (`../spec.md`).
       show the same shape.
 - [ ] The package docs tests assert that the section exists and names the
       template, in the style of the existing README topic checks.
+
+## Comments
+
+Completed by Sandcastle.
