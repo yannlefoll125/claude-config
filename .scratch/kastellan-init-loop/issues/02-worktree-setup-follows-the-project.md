@@ -9,7 +9,7 @@ not a Node project, gets an entry that works first time. See the spec's
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The install command is chosen from the project root at init time:
@@ -35,3 +35,7 @@ not a Node project, gets an entry that works first time. See the spec's
       block and without one.
 - [ ] Init still reads nothing but the presence of these files; it changes
       nothing outside `.sandcastle/`.
+
+## Comments
+
+Completed by Sandcastle.
