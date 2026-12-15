@@ -18,7 +18,7 @@ Example of the new output:
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] Each result line starts with `[N/TOTAL] `, followed by the line as it
@@ -41,3 +41,7 @@ Example of the new output:
       new tests cover: a filtered run shows the filtered total; the counter
       is padded when the total has more digits than N; a failing test still
       advances the counter.
+
+## Comments
+
+Completed by Sandcastle.
