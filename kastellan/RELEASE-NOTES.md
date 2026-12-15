@@ -2,8 +2,7 @@
 
 Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
 
-## Unreleased
-
+## 0.5.0
 ### Changed
 
 - **Legs run focused tests**: the shipped `task` implement, review and document prompts and the `documentation` implement prompt tell the agent to run only the tests that cover what it changed, never the whole suite (unless the ticket's own text asks for a full run). A project that relied on the loop for full runs must gate elsewhere. Not a breaking change.
