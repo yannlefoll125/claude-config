@@ -388,6 +388,12 @@ test_init_blank_scaffolds_tracker_config_and_dropin_import() {
   if grep -rq 'SETUP_ISSUE_TRACKER\|exit 1' "$S"/*.md; then fail "upstream sentinel remains"; fi
 }
 
+test_init_upstream_template_still_accepts_agent_model_sandbox_flags() {
+  make_init_project
+  run kinit --template blank --agent claude-code --model claude-opus-4-7 --sandbox docker
+  case "$stderr" in *"not supported for kastellan/loop"*) fail "loop refusal leaked: $stderr" ;; esac
+}
+
 test_init_writes_only_non_default_config() {
   make_init_project
   run kinit --template simple-loop --dashboard-port 5000 --recorder true --audit false
@@ -507,6 +513,29 @@ test_init_loop_template_refusals_write_nothing() {
   run kinit
   assert_status 1
   case "$stderr" in *"already exists; nothing written"*) ;; *) fail "msg: $stderr" ;; esac
+}
+
+test_init_loop_refusal_messages_name_the_flag_named_or_default() {
+  local a f t
+  for t in "" "--template kastellan/loop"; do
+    for a in "--sandbox docker:bwrap" "--agent x:--agent" "--model x:--model" "--image-name x:--image-name"; do
+      f=${a#*:}; a=${a%:*}
+      rm -rf "$TEST_TMP/proj"; make_init_project
+      run kinit $t $a
+      assert_status 1
+      case "$stderr" in *"$f"*) ;; *) fail "$t $a: msg: $stderr" ;; esac
+      [ ! -e "$TEST_TMP/proj/.sandcastle" ] || fail "$t $a: .sandcastle written"
+    done
+  done
+}
+
+test_init_loop_sandbox_bwrap_equals_default_scaffold() {
+  make_init_project; kinit >/dev/null
+  cp -r "$TEST_TMP/proj/.sandcastle" "$TEST_TMP/default"
+  rm -rf "$TEST_TMP/proj"; make_init_project
+  kinit --sandbox bwrap >/dev/null
+  run diff -r "$TEST_TMP/default" "$TEST_TMP/proj/.sandcastle"
+  assert_status 0
 }
 
 test_init_unknown_template_lists_six_names() {
