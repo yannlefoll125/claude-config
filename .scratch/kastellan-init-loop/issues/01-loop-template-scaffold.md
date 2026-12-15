@@ -18,7 +18,7 @@ worktree). Ticket 02 makes it follow the project.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] `--template` is optional; with none given the template is
@@ -70,3 +70,7 @@ worktree). Ticket 02 makes it follow the project.
       No breaking-change entry. The package version is not changed.
 - [ ] This repo's own `.sandcastle/` entry and pipeline table are neither
       changed nor compared with the template.
+
+## Comments
+
+Completed by Sandcastle.
