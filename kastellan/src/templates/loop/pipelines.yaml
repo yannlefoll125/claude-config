@@ -1,0 +1,17 @@
+# The pipeline table. Each model name is defined once (anchor) and reused (alias).
+pipelines:
+  task:
+    implement:
+      model: &fast claude-sonnet-5-5
+      escalationModel: &escalation claude-opus-5-5
+      maxIterations: 100
+    review:
+      model: *fast
+    document:
+      model: *fast
+  documentation:
+    implement:
+      model: *fast
+      maxIterations: 20
+    review:
+      model: *fast

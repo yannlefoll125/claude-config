@@ -1,0 +1,19 @@
+// The thin entry: no logic of its own. The loop, the handlers and their prompts come from
+// the kastellan package. Models and iteration budgets per pipeline are in pipelines.yaml.
+//
+//   npx tsx .sandcastle/main.mts [--pipelines a,b]
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+import { startLoop, taskHandler, documentationHandler } from "@ylefoll/kastellan";
+
+await startLoop({
+  handlers: [taskHandler, documentationHandler],
+  sandbox: bwrap(),
+  worktree: {
+    hooks: { sandbox: { onSandboxReady: [{ command: "npm install" }] } },
+    copyToWorktree: ["node_modules"],
+  },
+  plannerModel: "claude-fable-5",
+  mergerModel: "claude-sonnet-5-5",
+  reconcilerModel: "claude-sonnet-5-5",
+  maxCycles: 100,
+});

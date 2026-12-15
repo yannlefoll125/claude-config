@@ -52,7 +52,6 @@ try {
         recorder: { type: "string" }, audit: { type: "string" }, "audit-commit": { type: "string" },
       },
     });
-    if (!values.template) throw new Error("kastellan init: --template is required");
     const bool = (v?: string) => (v === undefined ? undefined : !/^(0|false|off|no)$/i.test(v));
     const r = init({
       template: values.template, agent: values.agent, model: values.model, sandbox: values.sandbox,
@@ -60,8 +59,9 @@ try {
       recorder: bool(values.recorder), audit: bool(values.audit), auditCommit: bool(values["audit-commit"]),
     });
     console.log(`Scaffolded ${r.dir} (${r.files.join(", ")})`);
+    if (r.steps) console.log(r.steps.join("\n"));
   } else {
-    console.error("usage: kastellan init --template <t> [flags] | dashboard [trackerRoot] [--port <n>] | pipelines [file] | tracker list [--types a,b] | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]");
+    console.error("usage: kastellan init [--template <t>] [flags] | dashboard [trackerRoot] [--port <n>] | pipelines [file] | tracker list [--types a,b] | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]");
     process.exit(2);
   }
 } catch (e) {

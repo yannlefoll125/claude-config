@@ -2,19 +2,20 @@
 // Runs upstream in a staging dir, validates + rewrites the result there, and only then copies
 // `.sandcastle/` into the project — so an unsupported upstream version or template shape writes nothing.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONFIG_FILE, defaultConfig } from "./config.mts";
 
 export const SUPPORTED_UPSTREAM = ">=0.19.0 <0.20.0";
-export const TEMPLATES = ["blank", "simple-loop", "sequential-reviewer", "parallel-planner", "parallel-planner-with-review"] as const;
+export const LOOP_TEMPLATE = "kastellan/loop";
+export const TEMPLATES = [LOOP_TEMPLATE, "blank", "simple-loop", "sequential-reviewer", "parallel-planner", "parallel-planner-with-review"] as const;
 const PLANNER_FAMILY = ["parallel-planner", "parallel-planner-with-review"];
 const DROPIN = "@ylefoll/kastellan/dropin";
 
 export type InitOptions = {
-  template: string;
+  template?: string;
   agent?: string;
   model?: string;
   sandbox?: string;
@@ -47,12 +48,37 @@ function findUpstream(from: string): string | null {
   }
 }
 
-export function init(opts: InitOptions): { dir: string; mainFile: string; files: string[] } {
+// The loop template: files come from templates shipped in the package; upstream is not involved.
+const LOOP_FILES: Record<string, string> = {
+  "main.mts": "main.mts.tmpl", "pipelines.yaml": "pipelines.yaml", "CODING_STANDARDS.md": "CODING_STANDARDS.md",
+  ".env.example": "env.example", ".gitignore": "gitignore",
+};
+
+function initLoop(opts: InitOptions, target: string) {
+  if (opts.sandbox !== undefined && opts.sandbox !== "bwrap")
+    throw new Error(`kastellan init: --sandbox "${opts.sandbox}" is not supported for ${LOOP_TEMPLATE}; bwrap is the only supported value; nothing written`);
+  for (const [flag, v] of [["--agent", opts.agent], ["--model", opts.model], ["--image-name", opts.imageName]] as const)
+    if (v !== undefined) throw new Error(`kastellan init: ${flag} is not supported for ${LOOP_TEMPLATE}; nothing written`);
+  const src = join(dirname(fileURLToPath(import.meta.url)), "templates", "loop");
+  mkdirSync(target);
+  for (const [out, tmpl] of Object.entries(LOOP_FILES)) cpSync(join(src, tmpl), join(target, out));
+  writeFileSync(join(target, "kastellan.json"), JSON.stringify(nonDefaults(opts), null, 2) + "\n");
+  return { dir: target, mainFile: "main.mts", files: readdirSync(target).sort(), steps: [
+    "Next steps:",
+    "  1. npm install --save-dev tsx",
+    "  2. cp .sandcastle/.env.example .sandcastle/.env",
+    "  3. npx tsx .sandcastle/main.mts",
+  ] };
+}
+
+export function init(opts: InitOptions): { dir: string; mainFile: string; files: string[]; steps?: string[] } {
   const cwd = resolve(opts.cwd ?? process.cwd());
-  if (!(TEMPLATES as readonly string[]).includes(opts.template))
-    throw new Error(`kastellan init: unknown template "${opts.template}" (known: ${TEMPLATES.join(", ")})`);
+  const template = opts.template ?? LOOP_TEMPLATE;
+  if (!(TEMPLATES as readonly string[]).includes(template))
+    throw new Error(`kastellan init: unknown template "${template}" (known: ${TEMPLATES.join(", ")})`);
   const target = join(cwd, ".sandcastle");
   if (existsSync(target)) throw new Error("kastellan init: .sandcastle/ already exists; nothing written");
+  if (template === LOOP_TEMPLATE) return initLoop(opts, target);
 
   const upstream = findUpstream(cwd) ?? findUpstream(dirname(fileURLToPath(import.meta.url)));
   if (!upstream) throw new Error("kastellan init: @ai-hero/sandcastle not found; install it first");
@@ -72,7 +98,7 @@ export function init(opts: InitOptions): { dir: string; mainFile: string; files:
       "--agent", opts.agent ?? "claude-code",
       "--sandbox", opts.sandbox ?? "docker",
       "--issue-tracker", "custom",
-      "--template", opts.template,
+      "--template", template,
       "--create-label", "false", "--build-image", "false", "--install-template-deps", "false",
     ];
     if (opts.model) args.push("--model", opts.model);
@@ -97,7 +123,7 @@ export function init(opts: InitOptions): { dir: string; mainFile: string; files:
     rmSync(join(dir, "SETUP_ISSUE_TRACKER.md"), { force: true });
 
     const mainPath = join(dir, mainFile);
-    writeFileSync(mainPath, swapMain(readFileSync(mainPath, "utf8"), opts.template));
+    writeFileSync(mainPath, swapMain(readFileSync(mainPath, "utf8"), template));
 
     writeFileSync(join(dir, "kastellan.json"), JSON.stringify(nonDefaults(opts), null, 2) + "\n");
 

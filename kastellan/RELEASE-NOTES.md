@@ -2,6 +2,12 @@
 
 Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
 
+## Unreleased
+
+### Added
+
+- **The `kastellan/loop` init template**: `kastellan init` writes the thin entry, the pipeline table, a coding standards stub, an env example, ignore rules and `kastellan.json` into `.sandcastle/`. It is the default; `--template` is now optional. The five upstream templates behave as before.
+
 ## 0.4.0
 
 ### Breaking changes

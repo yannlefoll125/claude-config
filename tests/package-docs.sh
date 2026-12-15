@@ -31,3 +31,11 @@ test_release_notes_list_breaking_changes_and_additions() {
     assert_status 0
   done
 }
+
+test_dry_run_pack_lists_the_loop_template_files() {
+  run pack_files
+  assert_status 0
+  for f in main.mts.tmpl pipelines.yaml CODING_STANDARDS.md env.example gitignore; do
+    case "$output" in *"src/templates/loop/$f"*) ;; *) fail "missing src/templates/loop/$f";; esac
+  done
+}

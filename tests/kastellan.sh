@@ -429,6 +429,74 @@ test_init_unsupported_upstream_version_aborts_writing_nothing() {
   [ ! -e "$TEST_TMP/proj/.sandcastle" ] || fail ".sandcastle written"
 }
 
+test_init_bare_and_explicit_loop_template_write_exactly_six_files() {
+  local t
+  for t in "" "--template kastellan/loop"; do
+    rm -rf "$TEST_TMP/proj"; make_init_project
+    run kinit $t
+    assert_status 0
+    assert_eq ".env.example .gitignore CODING_STANDARDS.md kastellan.json main.mts pipelines.yaml" "$(cd "$TEST_TMP/proj/.sandcastle" && ls -A | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+    assert_eq ".git .sandcastle package.json" "$(cd "$TEST_TMP/proj" && ls -A | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+    case "$output" in *"npx tsx .sandcastle/main.mts"*) ;; *) fail "steps missing: $output" ;; esac
+    case "$output" in *".env.example"*) ;; *) fail "env step missing: $output" ;; esac
+  done
+}
+
+test_init_loop_template_content_and_flags() {
+  make_init_project
+  run kinit --dashboard-port 5000
+  assert_status 0
+  S="$TEST_TMP/proj/.sandcastle"
+  assert_eq '{"dashboard":{"port":5000}}' "$(tr -d ' \n' < "$S/kastellan.json")"
+  grep -q 'CLAUDE_CODE_OAUTH_TOKEN=$' "$S/.env.example" || fail "env example"
+  assert_eq ".env logs worktrees status.json" "$(tr '\n' ' ' < "$S/.gitignore" | sed 's/ $//')"
+  assert_eq 2 "$(grep -c 'claude-' "$S/pipelines.yaml")"
+  run grep -Eq 'process\.argv|\bif\b|\bfor\b|\bwhile\b|parseArgs' "$S/main.mts"
+  assert_status 1
+}
+
+test_init_loop_template_refusals_write_nothing() {
+  local a
+  for a in "--sandbox docker" "--agent x" "--model x" "--image-name x"; do
+    rm -rf "$TEST_TMP/proj"; make_init_project
+    run kinit $a
+    assert_status 1
+    [ ! -e "$TEST_TMP/proj/.sandcastle" ] || fail "$a: .sandcastle written"
+  done
+  rm -rf "$TEST_TMP/proj"; make_init_project
+  kinit --sandbox bwrap >/dev/null
+  run kinit
+  assert_status 1
+  case "$stderr" in *"already exists; nothing written"*) ;; *) fail "msg: $stderr" ;; esac
+}
+
+test_init_unknown_template_lists_six_names() {
+  make_init_project
+  run kinit --template nope
+  assert_status 1
+  case "$stderr" in *kastellan/loop*blank*parallel-planner-with-review*) ;; *) fail "list: $stderr" ;; esac
+}
+
+test_init_loop_main_typechecks_strict() {
+  make_init_project
+  run kinit
+  assert_status 0
+  cp "$TEST_TMP/proj/.sandcastle/main.mts" "$REPO/tests/kastellan/_init_loop_gen.mts"
+  printf '{"extends":"./tsconfig.json","include":["_init_loop_gen.mts"]}' > "$REPO/tests/kastellan/tsconfig.gen.json"
+  run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/kastellan/tsconfig.gen.json"
+  rm -f "$REPO/tests/kastellan/_init_loop_gen.mts" "$REPO/tests/kastellan/tsconfig.gen.json"
+  assert_status 0
+}
+
+test_init_loop_pipelines_start_the_real_loop_cleanly() {
+  make_init_project
+  kinit >/dev/null
+  mkdir "$TEST_TMP/repo"
+  run bash -c '"$@" 2>&1' _ "$REPO/node_modules/.bin/tsx" "$REPO/tests/thin-entry.mts" "$TEST_TMP/repo" "$TEST_TMP/proj/.sandcastle/pipelines.yaml"
+  assert_status 0
+  assert_eq "ran:0" "$(printf '%s\n' "$output" | tail -n1)"
+}
+
 test_init_unknown_template_aborts() {
   make_init_project
   run kinit --template nope
