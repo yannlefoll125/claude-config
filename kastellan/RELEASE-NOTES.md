@@ -7,6 +7,7 @@ Below 1.0 a release may break the entry's imports, the pipeline table format or 
 ### Added
 
 - **The `kastellan/loop` init template**: `kastellan init` writes the thin entry, the pipeline table, a coding standards stub, an env example, ignore rules and `kastellan.json` into `.sandcastle/`. It is the default; `--template` is now optional. The five upstream templates behave as before.
+- **Worktree set-up follows the project**: the loop template picks the install command from the lockfile at the project root (`npm`, `pnpm`, `yarn`, `bun`), or writes no worktree block without a `package.json`.
 
 ## 0.4.0
 

@@ -54,7 +54,26 @@ const LOOP_FILES: Record<string, string> = {
   ".env.example": "env.example", ".gitignore": "gitignore",
 };
 
-function initLoop(opts: InitOptions, target: string) {
+// The install command of the project's package manager, from the lockfiles at its root; null = not a Node project.
+function installCommand(cwd: string): string | null {
+  const has = (f: string) => existsSync(join(cwd, f));
+  if (has("package-lock.json")) return "npm install";
+  if (has("pnpm-lock.yaml")) return "pnpm install";
+  if (has("yarn.lock")) return "yarn install";
+  if (has("bun.lock") || has("bun.lockb")) return "bun install";
+  return has("package.json") ? "npm install" : null;
+}
+
+function worktreeBlock(cmd: string | null): string {
+  if (cmd === null) return "";
+  return `  worktree: {
+    hooks: { sandbox: { onSandboxReady: [{ command: ${JSON.stringify(cmd)} }] } },
+    copyToWorktree: ["node_modules"],
+  },
+`;
+}
+
+function initLoop(opts: InitOptions, target: string, cwd: string) {
   if (opts.sandbox !== undefined && opts.sandbox !== "bwrap")
     throw new Error(`kastellan init: --sandbox "${opts.sandbox}" is not supported for ${LOOP_TEMPLATE}; bwrap is the only supported value; nothing written`);
   for (const [flag, v] of [["--agent", opts.agent], ["--model", opts.model], ["--image-name", opts.imageName]] as const)
@@ -62,6 +81,8 @@ function initLoop(opts: InitOptions, target: string) {
   const src = join(dirname(fileURLToPath(import.meta.url)), "templates", "loop");
   mkdirSync(target);
   for (const [out, tmpl] of Object.entries(LOOP_FILES)) cpSync(join(src, tmpl), join(target, out));
+  const mainPath = join(target, "main.mts");
+  writeFileSync(mainPath, readFileSync(mainPath, "utf8").replace("{{WORKTREE}}", worktreeBlock(installCommand(cwd))));
   writeFileSync(join(target, "kastellan.json"), JSON.stringify(nonDefaults(opts), null, 2) + "\n");
   return { dir: target, mainFile: "main.mts", files: readdirSync(target).sort(), steps: [
     "Next steps:",
@@ -78,7 +99,7 @@ export function init(opts: InitOptions): { dir: string; mainFile: string; files:
     throw new Error(`kastellan init: unknown template "${template}" (known: ${TEMPLATES.join(", ")})`);
   const target = join(cwd, ".sandcastle");
   if (existsSync(target)) throw new Error("kastellan init: .sandcastle/ already exists; nothing written");
-  if (template === LOOP_TEMPLATE) return initLoop(opts, target);
+  if (template === LOOP_TEMPLATE) return initLoop(opts, target, cwd);
 
   const upstream = findUpstream(cwd) ?? findUpstream(dirname(fileURLToPath(import.meta.url)));
   if (!upstream) throw new Error("kastellan init: @ai-hero/sandcastle not found; install it first");

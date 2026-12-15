@@ -455,6 +455,45 @@ test_init_loop_template_content_and_flags() {
   assert_status 1
 }
 
+test_init_loop_worktree_setup_follows_the_project() {
+  local row f cmd
+  for row in "package-lock.json|npm install" "pnpm-lock.yaml|pnpm install" "yarn.lock|yarn install" "bun.lock|bun install" "bun.lockb|bun install" "-|npm install" "package-lock.json pnpm-lock.yaml yarn.lock bun.lock|npm install" "pnpm-lock.yaml yarn.lock|pnpm install" "yarn.lock bun.lock|yarn install"; do
+    f="${row%%|*}"; cmd="${row#*|}"
+    rm -rf "$TEST_TMP/proj"; make_init_project
+    [ "$f" = "-" ] || for x in $f; do : > "$TEST_TMP/proj/$x"; done
+    run kinit
+    assert_status 0
+    M="$TEST_TMP/proj/.sandcastle/main.mts"
+    grep -q "command: \"$cmd\"" "$M" || fail "$f: wanted $cmd"
+    grep -q 'copyToWorktree: \["node_modules"\]' "$M" || fail "$f: no copy"
+    [ "$(grep -c 'command:' "$M")" = 1 ] || fail "$f: several commands"
+  done
+}
+
+test_init_loop_without_package_json_has_no_worktree_block() {
+  mkdir -p "$TEST_TMP/proj"; (cd "$TEST_TMP/proj" && git init -q)
+  run kinit
+  assert_status 0
+  M="$TEST_TMP/proj/.sandcastle/main.mts"
+  run grep -q 'worktree' "$M"
+  assert_status 1
+  assert_eq ".git .sandcastle" "$(cd "$TEST_TMP/proj" && ls -A | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+}
+
+test_init_loop_entry_typechecks_with_and_without_worktree() {
+  local mode
+  for mode in with without; do
+    rm -rf "$TEST_TMP/proj"; make_init_project
+    [ "$mode" = with ] || rm "$TEST_TMP/proj/package.json"
+    kinit >/dev/null
+    cp "$TEST_TMP/proj/.sandcastle/main.mts" "$REPO/tests/kastellan/_init_gen.mts"
+    printf '{"extends":"./tsconfig.json","include":["_init_gen.mts"]}' > "$REPO/tests/kastellan/tsconfig.gen.json"
+    run "$REPO/node_modules/.bin/tsc" --strict --noEmit -p "$REPO/tests/kastellan/tsconfig.gen.json"
+    rm -f "$REPO/tests/kastellan/_init_gen.mts" "$REPO/tests/kastellan/tsconfig.gen.json"
+    assert_status 0
+  done
+}
+
 test_init_loop_template_refusals_write_nothing() {
   local a
   for a in "--sandbox docker" "--agent x" "--model x" "--image-name x"; do
