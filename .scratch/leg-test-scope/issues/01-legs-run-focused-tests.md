@@ -15,7 +15,7 @@ suite.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The shipped prompts of four legs carry the rule: `task` implement,
@@ -49,3 +49,7 @@ suite.
 - [ ] The package README says, where it describes the legs or their
       prompts, that legs run focused tests and that the full suite is the
       project's own gate.
+
+## Comments
+
+Completed by Sandcastle.
