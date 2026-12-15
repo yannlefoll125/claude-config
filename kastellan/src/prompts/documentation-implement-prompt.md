@@ -22,6 +22,10 @@ Here are the last 10 commits:
 
 Read the docs the ticket names, then the code they describe. Every claim you write or keep must match the code. Follow the doc conventions and vocabulary of the project: read `CONTEXT.md` and the docs around the page you edit, and reuse their terms.
 
+# TEST SCOPE
+
+Run only tests that check the docs you changed, if any exist; never the whole suite. The one exception: the ticket's own text asks for a full run. Then the ticket wins.
+
 # EXECUTION
 
 Make the docs satisfy every acceptance criterion in the ticket. Edit docs only unless the ticket says otherwise.

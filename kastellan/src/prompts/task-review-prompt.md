@@ -47,8 +47,8 @@ Review the code changes on branch `{{BRANCH}}` and improve code clarity, consist
 If you find improvements to make:
 
 1. Make the changes directly on this branch
-2. Run tests and type checking to ensure nothing is broken
-3. Commit describing the refinements
+2. Run type checking, and run only the tests that cover what you changed; do not run the whole suite. The one exception: the ticket's own text asks for a full run. Then the ticket wins.
+3. Commit describing the refinements. Name the tests you ran (the filter or the test files) in the commit message.
 
 If the code is already clean and well-structured, do nothing.
 

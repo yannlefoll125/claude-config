@@ -46,3 +46,16 @@ test_readme_has_a_set_up_a_project_section_naming_the_template() {
     assert_status 0
   done
 }
+
+test_shipped_leg_prompts_carry_the_focused_test_rule() {
+  local d="$REPO/kastellan/src/prompts"
+  for f in task-implement task-review; do
+    grep -iqF 'run only the tests that cover what you changed; do not run the whole suite' "$d/$f-prompt.md" || fail "$f: rule missing"
+    grep -qF "the ticket's own text asks for a full run" "$d/$f-prompt.md" || fail "$f: exception missing"
+  done
+  for f in task-document documentation-implement; do
+    grep -qF 'Run only tests that check the docs you changed, if any exist; never the whole suite' "$d/$f-prompt.md" || fail "$f: rule missing"
+    grep -qF "the ticket's own text asks for a full run" "$d/$f-prompt.md" || fail "$f: exception missing"
+  done
+  grep -qF 'Do not run tests' "$d/documentation-review-prompt.md" || fail "doc review lost its no-tests line"
+}

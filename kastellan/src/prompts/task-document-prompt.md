@@ -21,6 +21,10 @@ Keep the docs current for ticket {{TASK_ID}}: {{ISSUE_TITLE}}, on branch `{{BRAN
 5. Anything beyond that mandate (term-level glossary changes, an ADR-worthy contradiction) is not yours to act on. File it as a ticket instead: a new file `.scratch/doc-upkeep/issues/NN-<slug>.md`, `NN` being the next free number in that directory, with `Status: ready-for-agent` (the stock publishing status; no `Type:` line is needed), describing the finding and the evidence.
 6. If nothing needs correcting, make no commits.
 
+# TEST SCOPE
+
+Run only tests that check the docs you changed, if any exist; never the whole suite. The one exception: the ticket's own text asks for a full run. Then the ticket wins.
+
 # EXECUTION
 
 Commit doc changes (and any ticket files) on this branch, then output <promise>COMPLETE</promise>.

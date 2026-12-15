@@ -8,6 +8,12 @@ Only work on the issue specified.
 
 Work on branch {{BRANCH}}. Make commits and run tests.
 
+# TEST SCOPE
+
+Run only the tests that cover what you changed; do not run the whole suite. The one exception: the ticket's own text asks for a full run. Then the ticket wins.
+
+Name the tests you ran (the filter or the test files) in the commit message, so "tests pass" is never read as a full-suite result.
+
 # CONTEXT
 
 Here are the last 10 commits:

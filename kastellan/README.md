@@ -206,6 +206,8 @@ Shipped in `src/prompts/` of the package and resolved from there, never from the
 | `documentation` implement | `documentation-implement-prompt.md` |
 | `documentation` review | `documentation-review-prompt.md` |
 
+Legs run focused tests: each prompt tells the agent to run only the tests that cover what it changed. The full suite is the project's own gate, outside the loop.
+
 To replace one, name your own file on the leg's item in the table: `review: { model: *fast, prompt: .sandcastle/my-review.md }`. The loop refuses to start when that file is missing. The loop's own prompts (`plan-prompt.md`, `merge-prompt.md`, `reconcile-prompt.md`) are fixed: no table item overrides them.
 
 ### Writing a handler
