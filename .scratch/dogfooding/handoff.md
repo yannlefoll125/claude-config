@@ -40,7 +40,7 @@ and in `.claude/CLAUDE.md`, "Kastellan release pin".
 
 ## After pulling on another machine
 
-Run `npm ci`. The pin moved to 0.4.0, and the loop installs dependencies only
+Run `npm ci`. The pin moved to 0.5.0 (2026-12-15, commit `5ef3a85`), and the loop installs dependencies only
 in its worktrees, never in the main checkout.
 
 ## Loose ends
