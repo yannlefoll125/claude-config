@@ -25,7 +25,7 @@ last_record() { tail -n 1 "$HISTORY"; }
 test_report_full_green_run_records_it() {
   make_report_fixture
   out="$("$FIX/tests/run")"
-  [ "$out" = "$(printf 'ok   one test_alpha\nok   one test_beta\n2 passed, 0 failed')" ] || fail "output changed: $out"
+  [ "$out" = "$(printf '[1/2] ok   one test_alpha\n[2/2] ok   one test_beta\n2 passed, 0 failed')" ] || fail "output changed: $out"
   rec="$(last_record)"
   head="$(git -C "$FIX" rev-parse HEAD)"
   [ "$(jq -r .startCommit <<<"$rec")" = "$head" ] || fail "start commit: $rec"
@@ -110,4 +110,33 @@ test_report_interrupted_run_writes_nothing() {
   pkill -f 'sleep 31.37' || true
   wait "$pid" 2>/dev/null || true
   [ ! -e "$HISTORY" ] || fail "record written: $(cat "$HISTORY")"
+}
+
+test_progress_filtered_run_shows_filtered_total() {
+  make_report_fixture
+  out="$("$FIX/tests/run" alpha)"
+  [ "$out" = "$(printf '[1/1] ok   one test_alpha\n1 passed, 0 failed')" ] || fail "output: $out"
+}
+
+test_progress_counter_is_padded_to_total_width() {
+  make_report_fixture
+  : > "$FIX/tests/two.sh"
+  for k in 01 02 03 04 05 06 07 08; do printf 'test_t%s() { true; }\n' "$k" >> "$FIX/tests/two.sh"; done
+  out="$("$FIX/tests/run")"
+  grep -qxF '[ 1/10] ok   one test_alpha' <<<"$out" || fail "not padded: $out"
+  grep -qxF '[10/10] ok   two test_t08' <<<"$out" || fail "last line: $out"
+}
+
+test_progress_failing_test_still_advances_counter() {
+  make_report_fixture
+  printf 'test_bad() { echo boom; false; }\n' > "$FIX/tests/two.sh"
+  "$FIX/tests/run" >"$TEST_TMP/out" 2>&1 || true
+  grep -qxF '[3/3] FAIL two test_bad' "$TEST_TMP/out" || fail "counter: $(cat "$TEST_TMP/out")"
+  grep -qxF '     | boom' "$TEST_TMP/out" || fail "captured output missing"
+}
+
+test_progress_no_match_prints_no_result_line() {
+  make_report_fixture
+  out="$("$FIX/tests/run" nomatch)"
+  [ "$out" = "0 passed, 0 failed" ] || fail "output: $out"
 }

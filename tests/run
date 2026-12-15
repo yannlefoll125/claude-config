@@ -49,32 +49,48 @@ start_commit="$(git_head)"
 start_clean="$(git_clean)"
 failed_names=()
 
-pass=0
-fail=0
+# Collect every test this run will execute (file, name) before the first one
+# starts, so each result line can show [N/TOTAL].
+plan_files=()
+plan_names=()
 for file in "$TESTS_DIR"/*.sh; do
   [ "$(basename "$file")" = helpers.sh ] && continue
   names="$(bash -c 'source "$1"; declare -F | awk "\$3 ~ /^test_/ {print \$3}"' _ "$file")"
   for name in $names; do
     case "$name" in *"$filter"*) ;; *) continue ;; esac
-    log="$(mktemp)"
-    if (
-      set -euo pipefail
-      source "$TESTS_DIR/helpers.sh"
-      source "$file"
-      setup_test
-      trap teardown_test EXIT
-      "$name"
-    ) >"$log" 2>&1; then
-      pass=$((pass + 1))
-      echo "ok   $(basename "$file" .sh) $name"
-    else
-      fail=$((fail + 1))
-      failed_names+=("$(basename "$file" .sh) $name")
-      echo "FAIL $(basename "$file" .sh) $name"
-      sed 's/^/     | /' "$log"
-    fi
-    rm -f "$log"
+    plan_files+=("$file")
+    plan_names+=("$name")
   done
+done
+total=${#plan_names[@]}
+width=${#total}
+
+pass=0
+fail=0
+i=0
+while [ "$i" -lt "$total" ]; do
+  file="${plan_files[$i]}"
+  name="${plan_names[$i]}"
+  i=$((i + 1))
+  counter="$(printf '[%*d/%d]' "$width" "$i" "$total")"
+  log="$(mktemp)"
+  if (
+    set -euo pipefail
+    source "$TESTS_DIR/helpers.sh"
+    source "$file"
+    setup_test
+    trap teardown_test EXIT
+    "$name"
+  ) >"$log" 2>&1; then
+    pass=$((pass + 1))
+    echo "$counter ok   $(basename "$file" .sh) $name"
+  else
+    fail=$((fail + 1))
+    failed_names+=("$(basename "$file" .sh) $name")
+    echo "$counter FAIL $(basename "$file" .sh) $name"
+    sed 's/^/     | /' "$log"
+  fi
+  rm -f "$log"
 done
 
 echo "$pass passed, $fail failed"
