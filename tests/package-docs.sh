@@ -39,3 +39,10 @@ test_dry_run_pack_lists_the_loop_template_files() {
     case "$output" in *"src/templates/loop/$f"*) ;; *) fail "missing src/templates/loop/$f";; esac
   done
 }
+
+test_readme_has_a_set_up_a_project_section_naming_the_template() {
+  for t in '## Set up a project' 'kastellan/loop' 'kastellan init' 'tsx' '.env.example' 'CLAUDE_CODE_OAUTH_TOKEN' 'pipelines.yaml' '--template' 'already exists' '--image-name' 'bwrap' 'lockfile'; do
+    run grep -qF -- "$t" "$REPO/kastellan/README.md"
+    assert_status 0
+  done
+}

@@ -63,6 +63,37 @@ Exported from the package entry point:
 - `listOpen(root?)`: every open ticket of any type and effort, released or not, same entry shape.
 - `pipelineNames(file?)`: what `kastellan pipelines` prints, as `string[]`.
 
+## Set up a project
+
+From nothing to a running loop:
+
+1. Install the package and `tsx` (it runs the entry file): `npm install --save-dev @ylefoll/kastellan @ai-hero/sandcastle tsx`.
+2. Run `npx kastellan init`. It writes `.sandcastle/` with six files:
+   - `main.mts`: the thin entry (see below). It starts the loop.
+   - `pipelines.yaml`: the pipeline table, with the models and iteration budgets.
+   - `CODING_STANDARDS.md`: a stub. The `task` review leg reads it; write your project's standards there.
+   - `.env.example`: the variables the loop passes into its sandbox.
+   - `.gitignore`: keeps `.env`, `logs`, `worktrees` and `status.json` out of git.
+   - `kastellan.json`: the config (see Configuration). It holds only values that differ from the defaults, so it starts as `{}`.
+3. Copy `.sandcastle/.env.example` to `.sandcastle/.env`. The sandbox clears its environment and passes in only the variables this file names. A blank value, as in `CLAUDE_CODE_OAUTH_TOKEN=`, takes the token from the shell the loop starts in, so no secret has to sit on disk.
+4. Run the entry: `npx tsx .sandcastle/main.mts`. The first run needs a clean working tree and tickets on the work list. `--pipelines a,b` runs a subset.
+5. To change models or iteration budgets, edit `.sandcastle/pipelines.yaml`. The planner, merger and reconciler models are in `main.mts`.
+
+`kastellan init` prints these steps when it is done. `kastellan init --dashboard-port <n>` also writes `dashboard.port` into `kastellan.json`; `--recorder`, `--audit` and `--audit-commit` write their `kastellan.json` keys the same way.
+
+### What the `kastellan/loop` template decides
+
+`kastellan/loop` is the default, so `--template` is optional. It decides for the project:
+
+- **Sandbox**: bwrap only. `--sandbox bwrap` is accepted; any other value is refused.
+- **Worktree set-up**: the install command comes from the lockfile at the project root (`package-lock.json`: npm; `pnpm-lock.yaml`: pnpm; `yarn.lock`: yarn; `bun.lock` or `bun.lockb`: bun). A `package.json` alone means npm. With no `package.json` the entry has no `worktree` block.
+- **Refused flags**: `--agent`, `--model` and `--image-name`. The loop chooses agents and models itself.
+- **Existing set-up**: it refuses to run when `.sandcastle/` already exists. Nothing is written in any refusal.
+
+### The upstream templates: the drop-in alternative
+
+`--template` also takes `blank`, `simple-loop`, `sequential-reviewer`, `parallel-planner` and `parallel-planner-with-review`. These are Sandcastle's own loops, with kastellan instrumentation (the drop-in module below) added. They keep the `--agent`, `--model`, `--sandbox` and `--image-name` flags, and need `@ai-hero/sandcastle` 0.19.x installed. They do not use the kastellan loop, pipeline table or handlers.
+
 ## The loop
 
 `startLoop(options)` runs the loop. Each cycle:
@@ -210,7 +241,7 @@ Below 1.0 a release may break the entry's imports, the pipeline table format or 
 
 The tracker board keeps plain `Status:` columns. Its JSON is served at `/api/dashboard`; each card has `labels: string[]` and the effective `type`.
 
-`kastellan init` takes `--dashboard-port <n>`.
+`kastellan init --dashboard-port <n>` sets the port in `kastellan.json` (see Set up a project).
 
 ## Configuration
 
