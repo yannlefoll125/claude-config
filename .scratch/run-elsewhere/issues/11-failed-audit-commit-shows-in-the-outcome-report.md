@@ -13,7 +13,7 @@ non-zero by this alone; the audit log is a record of the run, not its work.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] At the end of a run elsewhere, when the run copy's audit log still has
@@ -32,3 +32,5 @@ non-zero by this alone; the audit log is a record of the run, not its work.
 ## Comments
 
 - Done: `outcomeReport` adds `Audit log not committed: <run>/.sandcastle/audit.jsonl (...)` when the run copy's audit log is still dirty; not a failure, so outcome word and exit status are unchanged. Tests: two new in tests/run-elsewhere.sh (FAKE_AUDIT in the driver).
+
+Completed by Sandcastle.
