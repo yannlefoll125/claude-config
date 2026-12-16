@@ -11,7 +11,7 @@ spec's "Kastellan: run a command in the run copy" and user stories 25 to 34
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] `kastellan run dir` prints the resolved run directory as an absolute
@@ -56,3 +56,7 @@ spec's "Kastellan: run a command in the run copy" and user stories 25 to 34
       fixture.
 - [ ] The release notes mention the two commands under "Unreleased", not as a
       breaking change.
+
+## Comments
+
+Completed by Sandcastle.
