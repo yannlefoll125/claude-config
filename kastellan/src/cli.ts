@@ -2,11 +2,16 @@
 // kastellan CLI. `dashboard [trackerRoot] [--port <n>]` serves the dashboard for the cwd project. Tracker commands: `tracker list [--types a,b] | view <id> | close <id>`.
 import { parseArgs } from "node:util";
 import { startDashboard } from "./dashboard/server.mts";
-import { discardWaiting, landWaiting } from "./run-elsewhere.mts";
+import { discardWaiting, EXEC_NOT_RUN, execInRunCopy, landWaiting, runDirOf } from "./run-elsewhere.mts";
 import { init } from "./init.mts";
 import { pipelineNames } from "./pipelines.mts";
 import { formatReport, release, releasable, unrelease } from "./release.mts";
 import { close, listReady, resolveTypes, view } from "./tracker.ts";
+
+/** The `--run-dir` value among `args`, or undefined. */
+function runDirFlag(args: string[]): string | undefined {
+  return parseArgs({ args, options: { "run-dir": { type: "string" } } }).values["run-dir"];
+}
 
 const [group, cmd, id] = process.argv.slice(2);
 try {
@@ -46,6 +51,13 @@ try {
     console.log(landWaiting());
   } else if (group === "run" && cmd === "discard") {
     console.log(discardWaiting());
+  } else if (group === "run" && cmd === "dir") {
+    const dir = runDirOf(process.cwd(), runDirFlag(process.argv.slice(4)));
+    if (dir) console.log(dir); else process.exitCode = 1;
+  } else if (group === "run" && cmd === "exec") {
+    const rest = process.argv.slice(4);
+    const sep = rest.indexOf("--");
+    process.exit(await execInRunCopy(sep < 0 ? [] : rest.slice(sep + 1), process.cwd(), runDirFlag(sep < 0 ? rest : rest.slice(0, sep))));
   } else if (group === "pipelines") {
     console.log(pipelineNames(cmd).join("\n"));
   } else if (group === "init") {
@@ -66,7 +78,7 @@ try {
     console.log(`Scaffolded ${r.dir} (${r.files.join(", ")})`);
     if (r.steps) console.log(r.steps.join("\n"));
   } else {
-    console.error("usage: kastellan init [--template <t>] [flags] | dashboard [trackerRoot] [--port <n>] | run land | run discard | pipelines [file] | tracker list [--types a,b] | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]");
+    console.error(`usage: kastellan init [--template <t>] [flags] | dashboard [trackerRoot] [--port <n>] | run land | run discard | run dir [--run-dir <dir>] | run exec [--run-dir <dir>] -- <command...> (exit status ${EXEC_NOT_RUN}: the command was not run) | pipelines [file] | tracker list [--types a,b] | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]`);
     process.exit(2);
   }
 } catch (e) {

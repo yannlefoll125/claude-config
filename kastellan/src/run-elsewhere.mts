@@ -2,7 +2,8 @@
 // the wrapped function. With one, it runs the function in a clone of the main repo (the run copy)
 // and brings the commits back: push to `kastellan/run/<source branch>`, then merge into the source
 // branch. Content moves between the two by git only.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { constants as osConstants } from "node:os";
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
@@ -246,18 +247,16 @@ export function discardWaiting(cwd: string = process.cwd()): string {
   return `Discarded ${result}.`;
 }
 
-export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
-  const flag = takeRunDirFlag(process.argv);
-  const top = tryGit(process.cwd(), "rev-parse", "--show-toplevel");
-  const main = top === undefined ? undefined : real(top);
-  const runDir = resolveRunDir(main ?? process.cwd(), flag);
-  if (main !== undefined) loadSettings(main);
-  delete process.env.KASTELLAN_RUN_DIR;
-  if (!runDir || main === undefined) return start();
-
-  const branch = tryGit(main, "symbolic-ref", "--short", "HEAD");
-
-  console.log(`\n>>> The loop runs elsewhere: run directory ${runDir}, source branch ${branch ?? "(detached HEAD)"}\n`);
+/**
+ * The start of a run, shared by the loop and `run exec`: prints the run-location line, makes the
+ * refusals, takes the lock, rescues stranded commits, refreshes the copy, copies the environment file
+ * and installs dependencies. Returns the lock's release function; on any failure the lock is released first.
+ * The loop also refuses on a waiting result and needs the environment file; exec does neither.
+ */
+function beginRun(main: string, runDir: string, branch: string | undefined, kind: "loop" | "command"): () => void {
+  console.log(kind === "loop"
+    ? `\n>>> The loop runs elsewhere: run directory ${runDir}, source branch ${branch ?? "(detached HEAD)"}\n`
+    : `>>> The command runs elsewhere: run directory ${runDir}, source branch ${branch ?? "(detached HEAD)"}`);
 
   if (!branch) refuse("the main repo is on a detached HEAD, so there is no source branch");
   const rel = relative(main, existsSync(runDir) ? real(runDir) : runDir);
@@ -268,19 +267,78 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
   const release = takeLock(runDir);
   try {
     rescueStranded(main, runDir, branch);
-    if (isWaiting(main, branch)) {
+    if (kind === "loop" && isWaiting(main, branch)) {
       refuse(`the result branch ${resultBranch(branch)} holds commits that are not in ${branch}. Land them with \`${LAND_HINT}\` or throw them away with \`kastellan run discard\`, then start again`);
     }
     warnUncommitted(main);
     const envFile = resolve(main, ENV_FILE);
-    if (!existsSync(envFile)) throw new Error(`run elsewhere stopped: the main repo has no ${ENV_FILE} (${envFile})`);
+    const hasEnv = existsSync(envFile);
+    if (!hasEnv && kind === "loop") throw new Error(`run elsewhere stopped: the main repo has no ${ENV_FILE} (${envFile})`);
 
     prepareRunCopy(main, runDir, branch);
-    mkdirSync(resolve(runDir, ".sandcastle"), { recursive: true });
-    copyFileSync(envFile, resolve(runDir, ENV_FILE));
+    if (hasEnv) {
+      mkdirSync(resolve(runDir, ".sandcastle"), { recursive: true });
+      copyFileSync(envFile, resolve(runDir, ENV_FILE));
+    }
     installDependencies(runDir);
+    return release;
+  } catch (e) { release(); throw e; }
+}
+
+/** The exit status of `run exec` when the command was not run (a refusal, a held lock, a failed refresh or install). */
+export const EXEC_NOT_RUN = 125;
+
+/** `kastellan run dir`: the resolved run directory, or undefined when none is set. */
+export function runDirOf(cwd: string = process.cwd(), flag?: string): string | undefined {
+  const top = tryGit(cwd, "rev-parse", "--show-toplevel");
+  return resolveRunDir(top === undefined ? cwd : real(top), flag);
+}
+
+/**
+ * `kastellan run exec -- <command...>`: runs the command in the run copy, refreshed to the source branch's
+ * tip, attached to the terminal, holding the lock throughout. Pushes and lands nothing. Returns the exit
+ * status: the command's own, or EXEC_NOT_RUN with the reason on standard error.
+ */
+export async function execInRunCopy(command: string[], cwd: string = process.cwd(), flag?: string): Promise<number> {
+  let release: (() => void) | undefined;
+  try {
+    const { main, branch } = currentRepo(cwd, "exec");
+    const runDir = resolveRunDir(main, flag);
+    if (!runDir) throw new Error("kastellan run exec refused: no run directory is set (--run-dir, KASTELLAN_RUN_DIR or the settings file). It never runs the command in place.");
+    if (command.length === 0) throw new Error("kastellan run exec refused: no command given. Usage: kastellan run exec [--run-dir <dir>] -- <command...>");
+    release = beginRun(main, runDir, branch, "command");
+    const env = { ...process.env };
+    delete env.KASTELLAN_RUN_DIR;
+    const child = spawn(command[0]!, command.slice(1), { cwd: runDir, env, stdio: "inherit" });
+    const forward = (sig: NodeJS.Signals) => () => { child.kill(sig); };
+    const handlers = (["SIGINT", "SIGTERM"] as const).map((sig) => [sig, forward(sig)] as const);
+    for (const [sig, h] of handlers) process.on(sig, h);
+    try {
+      return await new Promise<number>((done, fail) => {
+        child.on("error", fail);
+        child.on("close", (code, signal) => done(code ?? 128 + (signal ? (osConstants.signals[signal] ?? 0) : 0)));
+      });
+    } finally { for (const [sig, h] of handlers) process.off(sig, h); }
+  } catch (e) {
+    console.error((e as Error).message);
+    return EXEC_NOT_RUN;
+  } finally { release?.(); }
+}
+
+export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
+  const flag = takeRunDirFlag(process.argv);
+  const top = tryGit(process.cwd(), "rev-parse", "--show-toplevel");
+  const main = top === undefined ? undefined : real(top);
+  const runDir = resolveRunDir(main ?? process.cwd(), flag);
+  if (main !== undefined) loadSettings(main);
+  delete process.env.KASTELLAN_RUN_DIR;
+  if (!runDir || main === undefined) return start();
+
+  const branch = tryGit(main, "symbolic-ref", "--short", "HEAD");
+  const release = beginRun(main, runDir, branch, "loop");
+  try {
     const startSha = git(runDir, "rev-parse", "HEAD");
-    const result = resultBranch(branch);
+    const result = resultBranch(branch!);
 
     const home = process.cwd();
     process.chdir(runDir);
@@ -304,7 +362,7 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
       try { git(runDir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${result}`); }
       catch (e) { failures.push(`push failed: ${(e as Error).message.trim()}`); }
       if (failures.length === 0) {
-        const problem = land(main, branch, result);
+        const problem = land(main, branch!, result);
         if (problem) {
           failures.push(`landing did not complete: ${problem}`);
           console.error(waitingText(result, problem));

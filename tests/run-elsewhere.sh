@@ -469,3 +469,124 @@ test_run_elsewhere_clean_copy_refresh_prints_no_rescue() {
   assert_status 0
   case "$output" in *"Rescued"*) fail "unexpected rescue: $output";; esac
 }
+
+test_run_elsewhere_dir_prints_the_resolved_directory_or_fails_with_nothing() {
+  make_run_fixture
+  run cli run dir
+  [ "$status" -ne 0 ] && [ -z "$output" ] || fail "none set: status $status, output '$output'"
+  settings "KASTELLAN_RUN_DIR=$TEST_TMP/from-file"
+  run cli run dir
+  assert_status 0
+  assert_eq "$TEST_TMP/from-file" "$output"
+  KASTELLAN_RUN_DIR="$TEST_TMP/from-env" run cli run dir
+  assert_eq "$TEST_TMP/from-env" "$output"
+  run cli run dir --run-dir "$RUNDIR"
+  assert_eq "$RUNDIR" "$output"
+}
+
+test_run_elsewhere_exec_runs_the_command_in_the_copy_with_its_status_and_arguments() {
+  make_run_fixture
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- sh -c 'echo "cwd=$(pwd -P) env=${KASTELLAN_RUN_DIR:-unset} args=$1|$2"; exit 7' x 'a b' '*'
+  assert_status 7
+  first="$(head -n1 <<<"$output")"
+  case "$first" in *"runs elsewhere"*"$RUNDIR"*main*) ;; *) fail "first line wrong: $first";; esac
+  assert_line "cwd=$(cd "$RUNDIR" && pwd -P) env=unset args=a b|*"
+  assert_eq "$(git -C "$MAIN" rev-parse main)" "$(git -C "$RUNDIR" rev-parse HEAD)"
+  [ -f "$RUNDIR/.sandcastle/.env" ] || fail "env file not copied"
+  [ ! -e "$RUNDIR/.kastellan-run.lock" ] || fail "lock kept"
+  [ ! -e "$RUNDIR/.sandcastle/outcome-report.txt" ] || fail "outcome report written"
+  [ -z "$(git -C "$MAIN" branch --list 'kastellan/*')" ] && assert_eq 1 "$(git -C "$MAIN" rev-list --count main)"
+}
+
+test_run_elsewhere_exec_without_a_run_directory_is_refused_and_not_run_in_place() {
+  make_run_fixture
+  run cli run exec -- touch ran-in-place
+  assert_status 125
+  case "$stderr" in *"no run directory"*) ;; *) fail "reason missing: $stderr";; esac
+  [ ! -e "$MAIN/ran-in-place" ] || fail "ran in place"
+}
+
+test_run_elsewhere_exec_reserved_status_for_refusals() {
+  make_run_fixture
+  git -C "$MAIN" checkout -q --detach
+  run cli run exec --run-dir "$RUNDIR" -- true
+  assert_status 125
+  case "$stderr" in *"detached HEAD"*) ;; *) fail "reason missing: $stderr";; esac
+  git -C "$MAIN" checkout -q main
+  run cli run exec --run-dir inside -- true
+  assert_status 125
+  case "$stderr" in *"inside the main repo"*) ;; *) fail "reason missing: $stderr";; esac
+  mkdir -p "$TEST_TMP/foreign"; echo x > "$TEST_TMP/foreign/stuff"
+  run cli run exec --run-dir "$TEST_TMP/foreign" -- true
+  assert_status 125
+  case "$stderr" in *"not a clone"*) ;; *) fail "reason missing: $stderr";; esac
+}
+
+test_run_elsewhere_exec_lock_is_held_during_and_taken_over_when_dead() {
+  make_run_fixture
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- sh -c 'cat .kastellan-run.lock'
+  assert_status 0
+  [ ! -e "$RUNDIR/.kastellan-run.lock" ] || fail "lock kept"
+  sleep 30 & holder=$!
+  echo "$holder" > "$RUNDIR/.kastellan-run.lock"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- true
+  assert_status 125
+  case "$stderr" in *"holds the lock"*) ;; *) fail "reason missing: $stderr";; esac
+  kill "$holder"
+  sleep 0.1 & dead=$!; wait "$dead"
+  echo "$dead" > "$RUNDIR/.kastellan-run.lock"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- true
+  assert_status 0
+}
+
+test_run_elsewhere_loop_start_land_and_discard_refuse_while_exec_holds_the_lock() {
+  make_run_fixture
+  (KASTELLAN_RUN_DIR="$RUNDIR" cli run exec -- sleep 20 >/dev/null 2>&1) & bg=$!
+  for _ in $(seq 100); do grep -q . "$RUNDIR/.kastellan-run.lock" 2>/dev/null && break; sleep 0.2; done
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "loop start should refuse"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run land
+  [ "$status" -ne 0 ] || fail "land should refuse"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run discard
+  [ "$status" -ne 0 ] || fail "discard should refuse"
+  pkill -INT -P "$(pgrep -f 'cli.ts run exec' | head -n1)" 2>/dev/null || true
+  pkill -f 'sleep 20' || true
+  wait "$bg" 2>/dev/null || true
+}
+
+test_run_elsewhere_exec_rescues_stranded_commits_then_runs_and_ignores_a_waiting_result() {
+  make_run_fixture
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- true
+  git -C "$RUNDIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m stranded
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- echo ran-after-rescue
+  assert_status 0
+  case "$output" in *"Rescued"*) ;; *) fail "no rescue line: $output";; esac
+  assert_line "ran-after-rescue"
+  assert_eq stranded "$(git -C "$MAIN" log -1 --format=%s kastellan/run/main)"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- echo again
+  assert_status 0
+  assert_line "again"
+}
+
+test_run_elsewhere_exec_keeps_untracked_files_lists_uncommitted_changes_and_needs_no_env_file() {
+  make_run_fixture
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- true
+  echo keep > "$RUNDIR/untracked.log"
+  rm "$MAIN/.sandcastle/.env"
+  echo dirty >> "$MAIN/base.txt"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run exec -- true
+  assert_status 0
+  [ -f "$RUNDIR/untracked.log" ] || fail "untracked file lost"
+  case "$stderr" in *"uncommitted changes"*base.txt*) ;; *) fail "changes not listed: $stderr";; esac
+}
+
+test_run_elsewhere_exec_passes_an_interrupt_to_the_command_and_releases_the_lock() {
+  make_run_fixture
+  (KASTELLAN_RUN_DIR="$RUNDIR" cli run exec -- sh -c 'trap "echo got-int; exit 3" INT; echo ready; while :; do sleep 0.1; done' >"$TEST_TMP/int.out" 2>&1; echo "$?" > "$TEST_TMP/int.status") & bg=$!
+  for _ in $(seq 100); do grep -q ready "$TEST_TMP/int.out" 2>/dev/null && break; sleep 0.2; done
+  pkill -INT -f 'cli.ts run exec' || true
+  wait "$bg" || true
+  grep -q got-int "$TEST_TMP/int.out" || fail "command did not get the interrupt: $(cat "$TEST_TMP/int.out")"
+  assert_eq 3 "$(cat "$TEST_TMP/int.status")"
+  [ ! -e "$RUNDIR/.kastellan-run.lock" ] || fail "lock kept"
+}
