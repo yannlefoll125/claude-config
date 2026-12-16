@@ -25,6 +25,11 @@ const result = await runElsewhere(() => {
     execFileSync("git", ["add", "-A"]);
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "loop commit"]);
   }
+  if (mode === "ident") { // commits with no -c identity: only the run copy's own configuration can supply one
+    writeFileSync("audit.txt", "audit\n");
+    execFileSync("git", ["add", "-A"]);
+    execFileSync("git", ["commit", "-q", "-m", "audit commit"]);
+  }
   if (mode === "commit-throw") throw new Error("loop broke");
   if (process.env.FAKE_CONFLICT) { // the user commits the same file in the main repo
     const m = process.env.FAKE_CONFLICT;

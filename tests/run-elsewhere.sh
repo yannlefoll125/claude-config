@@ -76,6 +76,37 @@ test_run_elsewhere_refresh_resets_to_the_source_tip_and_keeps_untracked_files() 
   [ -f "$RUNDIR/untracked.log" ] || fail "untracked file lost"
 }
 
+test_run_elsewhere_run_copy_commits_under_the_main_repo_identity_and_follows_changes() {
+  make_run_fixture
+  : > "$TEST_TMP/empty-gitconfig"
+  export GIT_CONFIG_GLOBAL="$TEST_TMP/empty-gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true
+  git -C "$MAIN" config user.name "Main Person"
+  git -C "$MAIN" config user.email main@example.com
+  FAKE_LOOP=ident run entry --run-dir "$RUNDIR"
+  assert_status 0
+  assert_eq "Main Person <main@example.com>" "$(git -C "$MAIN" log -1 --format='%an <%ae>')"
+  assert_eq "audit commit" "$(git -C "$MAIN" log -1 --format=%s)"
+  git -C "$MAIN" config user.name "Other Person"
+  git -C "$MAIN" config user.email other@example.com
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  assert_eq "Other Person" "$(git -C "$RUNDIR" config user.name)"
+  assert_eq "other@example.com" "$(git -C "$RUNDIR" config user.email)"
+}
+
+test_run_elsewhere_writes_no_identity_when_the_main_repo_has_none() {
+  make_run_fixture
+  : > "$TEST_TMP/empty-gitconfig"
+  export GIT_CONFIG_GLOBAL="$TEST_TMP/empty-gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true
+  git -C "$MAIN" config --unset user.name
+  git -C "$MAIN" config --unset user.email
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  [ -z "$(git -C "$RUNDIR" config --local --get user.name)" ] || fail "wrote a name"
+  [ -z "$(git -C "$RUNDIR" config --local --get user.email)" ] || fail "wrote an email"
+  case "$output" in *identity*) fail "printed about identity: $output";; esac
+}
+
 test_run_elsewhere_no_commit_means_no_result_branch() {
   make_run_fixture
   FAKE_LOOP=none run entry --run-dir "$RUNDIR"

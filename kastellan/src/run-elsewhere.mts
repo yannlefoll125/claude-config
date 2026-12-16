@@ -140,6 +140,10 @@ function prepareRunCopy(main: string, runDir: string, branch: string): void {
   } else if (!isCloneOf(main, runDir)) {
     refuse(`${runDir} is not empty and is not a clone of ${main}`);
   }
+  for (const key of ["user.name", "user.email"]) {
+    const value = tryGit(main, "config", "--get", key);
+    if (value) git(runDir, "config", "--local", key, value);
+  }
   git(runDir, "fetch", "-q", "origin");
   git(runDir, "checkout", "-q", "-f", "-B", branch, `origin/${branch}`);
 }
