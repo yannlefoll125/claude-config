@@ -96,7 +96,7 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
   const flag = takeRunDirFlag(process.argv);
   const top = tryGit(process.cwd(), "rev-parse", "--show-toplevel");
   const main = top === undefined ? undefined : real(top);
-  const runDir = main === undefined ? resolveRunDir(process.cwd(), flag) : resolveRunDir(main, flag);
+  const runDir = resolveRunDir(main ?? process.cwd(), flag);
   if (main !== undefined) loadSettings(main);
   delete process.env.KASTELLAN_RUN_DIR;
   if (!runDir || main === undefined) return start();
