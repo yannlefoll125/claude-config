@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Publishes the pinned kastellan release to the npm registry: the committed, gated tarball of the
 // version the root manifest pins, by path, and nothing else. Never commits, tags or pushes.
-//   node kastellan/scripts/publish.mjs
+//   node kastellan/scripts/publish.mjs [--dry-run]
 // Refuses (exit 1, nothing sent, tree untouched) unless the tree is clean, the package source
-// version equals the pinned version, and the pinned tarball is committed and unmodified.
+// version equals the pinned version, and the pinned tarball is committed and unmodified; then asks the registry whether the
+// user is logged in and whether that version is already published (any answer but "not found"
+// for the version is a refusal). --dry-run runs all checks, then a dry-run publish.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,10 +23,12 @@ const die = (msg, code = 1) => {
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 
-if (process.argv.length > 2) {
-  console.error("usage: publish   (takes no arguments; publishes the pinned release)");
+const args = process.argv.slice(2);
+if (args.some((a) => a !== "--dry-run") || args.length > 1) {
+  console.error("usage: publish [--dry-run]   (publishes the pinned release; --dry-run rehearses it)");
   process.exit(2);
 }
+const dryRun = args.length === 1;
 
 // 1. A clean tree.
 const dirty = git("status", "--porcelain").split("\n").filter(Boolean);
@@ -47,8 +51,23 @@ if (!git("ls-files", "--", tarRel).trim()) die(`the pinned tarball ${tarRel} is 
 const committed = execFileSync("git", ["show", `HEAD:${tarRel}`], { cwd: root, maxBuffer: 1 << 30 });
 if (!committed.equals(readFileSync(tarPath))) die(`the pinned tarball ${tarRel} differs from the committed file`);
 
+// 4. Logged in to the registry.
+const whoami = spawnSync(npm, ["whoami"], { cwd: root, encoding: "utf8" });
+if (whoami.status !== 0) die("not logged in to the npm registry. Run `npm login`, then try again.");
+
+// 5. This version is not already on the registry. Only "not found" is a go-ahead.
+const view = spawnSync(npm, ["view", `${pkg.name}@${pinned}`, "version"], { cwd: root, encoding: "utf8" });
+if (view.status === 0 && (view.stdout ?? "").trim()) die(`${pkg.name} ${pinned} is already published. Nothing was sent.`);
+if (view.status !== 0 && !/E404/.test(`${view.stdout}${view.stderr}`)) {
+  die(`the registry could not be asked whether ${pkg.name} ${pinned} exists (npm view exited ${view.status ?? view.signal}). Nothing was sent.`);
+}
+
 // The publish call inherits the terminal, so npm can ask for a one-time password.
-const r = spawnSync(npm, ["publish", `./${tarRel}`], { cwd: root, stdio: "inherit" });
+const r = spawnSync(npm, ["publish", `./${tarRel}`, ...(dryRun ? ["--dry-run"] : [])], { cwd: root, stdio: "inherit" });
 if (r.status !== 0) die(`the publish failed (npm publish exited ${r.status ?? r.signal})`);
 
+if (dryRun) {
+  console.log(`publish: dry run only, nothing was published (${pkg.name} ${pinned} from ${tarRel})`);
+  process.exit(0);
+}
 console.log(`publish: published ${pkg.name} ${pinned} from ${tarRel}`);
