@@ -9,7 +9,7 @@ the spec's "The run", "End of a run" steps 1, 2 and 4 and user stories 14,
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] When the wrapped loop throws after committing, its commits are pushed
@@ -29,3 +29,7 @@ the spec's "The run", "End of a run" steps 1, 2 and 4 and user stories 14,
       with a non-zero status even though the loop succeeded, and the output
       says which step failed.
 - [ ] An in-place run prints no report and writes no report file.
+
+## Comments
+
+Completed by Sandcastle.
