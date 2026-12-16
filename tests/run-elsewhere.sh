@@ -9,6 +9,9 @@ make_run_fixture() {
   git -C "$MAIN" config user.email t@t
   git -C "$MAIN" config user.name t
   echo base > "$MAIN/base.txt"
+  printf ".sandcastle/\nnode_modules/\n" > "$MAIN/.gitignore"
+  mkdir -p "$MAIN/.sandcastle"
+  printf 'TOKEN=abc\nBLANK=\n' > "$MAIN/.sandcastle/.env"
   git -C "$MAIN" add -A
   git -C "$MAIN" commit -qm init
 }
@@ -167,4 +170,73 @@ test_run_elsewhere_absent_settings_file_runs_in_place() {
   FAKE_LOOP=none run entry
   assert_status 0
   assert_line "loop cwd=$(cd "$MAIN" && pwd -P)"
+}
+
+test_run_elsewhere_copies_the_env_file_byte_for_byte_at_every_run() {
+  make_run_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  cmp "$MAIN/.sandcastle/.env" "$RUNDIR/.sandcastle/.env" || fail "env file differs"
+  printf 'TOKEN=new\nBLANK=\n' > "$MAIN/.sandcastle/.env"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  cmp "$MAIN/.sandcastle/.env" "$RUNDIR/.sandcastle/.env" || fail "edit did not reach the copy"
+}
+
+test_run_elsewhere_stops_before_anything_when_the_env_file_is_missing() {
+  make_run_fixture
+  rm "$MAIN/.sandcastle/.env"
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should stop"
+  case "$stderr" in *".sandcastle/.env"*) ;; *) fail "file not named: $stderr";; esac
+  [ ! -e "$RUNDIR" ] || fail "run copy created"
+  case "$output" in *"loop cwd"*) fail "loop called";; esac
+}
+
+dep_fixture() {
+  echo '{"name":"fx","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"fx","version":"1.0.0"}}}' > "$MAIN/package-lock.json"
+  echo '{"name":"fx","version":"1.0.0"}' > "$MAIN/package.json"
+  git -C "$MAIN" add -A
+  git -C "$MAIN" commit -qm deps
+}
+
+test_run_elsewhere_installs_only_when_missing_or_the_lockfile_changed() {
+  make_run_fixture
+  dep_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  record="$(git -C "$RUNDIR" rev-parse --git-path kastellan-installed-lockfile)"
+  [ -f "$RUNDIR/$record" ] || [ -f "$record" ] || fail "no install on a fresh copy"
+  record="$(cd "$RUNDIR" && realpath "$record")"
+  mkdir -p "$RUNDIR/node_modules"; touch "$RUNDIR/node_modules/sentinel"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ -e "$RUNDIR/node_modules/sentinel" ] || fail "reinstalled with an unchanged lockfile"
+  [ -z "$(git -C "$RUNDIR" status --porcelain)" ] || fail "record dirtied the tree"
+  echo '{"name":"fx","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"fx","version":"1.0.0","license":"MIT"}}}' > "$MAIN/package-lock.json"
+  git -C "$MAIN" commit -qam relock
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ ! -e "$RUNDIR/node_modules/sentinel" ] || fail "no reinstall after the lockfile changed"
+  rm -rf "$RUNDIR/node_modules"; touch -d 2000-01-01 "$record"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ "$(date -r "$record" +%Y)" != 2000 ] || fail "no install when node_modules is gone"
+}
+
+test_run_elsewhere_failed_install_stops_the_run_naming_the_command() {
+  make_run_fixture
+  dep_fixture
+  echo '{"name":"fx","version":"1.0.0","dependencies":{"nope":"1.0.0"}}' > "$MAIN/package.json"
+  git -C "$MAIN" commit -qam broken
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should stop"
+  case "$stderr" in *"npm ci"*) ;; *) fail "command not named: $stderr";; esac
+  case "$output" in *"loop cwd"*) fail "loop called";; esac
+}
+
+test_run_elsewhere_warns_about_uncommitted_changes_only_when_there_are_some() {
+  make_run_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  case "$stderr$output" in *uncommitted*) fail "warned on a clean repo: $stderr";; esac
+  echo dirty > "$MAIN/base.txt"; echo new > "$MAIN/fresh.txt"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  case "$stderr$output" in *uncommitted*"last commit"*base.txt*fresh.txt*) ;; *) fail "warning missing: $stderr";; esac
 }

@@ -8,6 +8,7 @@ Below 1.0 a release may break the entry's imports, the pipeline table format or 
 
 - **The `runElsewhere` launcher**: wrap the loop's start in the thin entry, `await runElsewhere(() => startLoop({...}))`. With `--run-dir <dir>` or `KASTELLAN_RUN_DIR` set, the loop runs in a clone of the main repo at that directory, and its commits land in the source branch through `kastellan/run/<source branch>`. With neither set, the loop runs in place as before. Not a breaking change.
 - **The settings file** `.sandcastle/.kastellan.env` in the main repo (git-ignored): `KASTELLAN_RUN_DIR` there sets the run directory (precedence: flag, environment, file), and its other `KASTELLAN_*` lines are loaded into the environment without overriding set variables. `resolveRunDir` is exported. Not a breaking change.
+- **Run copy preparation**: a run elsewhere stops when the main repo has no `.sandcastle/.env`, copies that file over the run copy's at every run, runs a clean install (`npm ci`, or the pnpm/yarn/bun equivalent from the lockfile) when the copy has no `node_modules` or its lockfile changed since the last install (record: `kastellan-installed-lockfile` in the copy's git dir), and lists uncommitted main-repo changes. Not a breaking change, but a run elsewhere now needs `.sandcastle/.env`.
 
 ## 0.7.0
 
