@@ -3,9 +3,10 @@
 // version the root manifest pins, by path, and nothing else. Never commits, tags or pushes.
 //   node kastellan/scripts/publish.mjs [--dry-run]
 // Refuses (exit 1, nothing sent, tree untouched) unless the tree is clean, the package source
-// version equals the pinned version, and the pinned tarball is committed and unmodified; then asks the registry whether the
-// user is logged in and whether that version is already published (any answer but "not found"
-// for the version is a refusal). --dry-run runs all checks, then a dry-run publish.
+// version equals the pinned version, and the pinned tarball is committed and unmodified; then
+// asks the registry whether the user is logged in and whether that version is already published
+// (any answer but "not found" for the version is a refusal). --dry-run runs all checks, then a
+// dry-run publish.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,11 +25,11 @@ const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8"
 const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 
 const args = process.argv.slice(2);
-if (args.some((a) => a !== "--dry-run") || args.length > 1) {
+const dryRun = args.length === 1 && args[0] === "--dry-run";
+if (args.length > 1 || (args.length === 1 && !dryRun)) {
   console.error("usage: publish [--dry-run]   (publishes the pinned release; --dry-run rehearses it)");
   process.exit(2);
 }
-const dryRun = args.length === 1;
 
 // 1. A clean tree.
 const dirty = git("status", "--porcelain").split("\n").filter(Boolean);
