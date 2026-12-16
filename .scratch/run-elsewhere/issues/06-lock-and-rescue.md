@@ -8,7 +8,7 @@ refresh. See the spec's "Start of a run" steps 3 and 4 and user stories 25 to
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The launcher holds a lock in the run directory from before the refresh
@@ -28,3 +28,7 @@ refresh. See the spec's "Start of a run" steps 3 and 4 and user stories 25 to
       ticket 05, so the user lands or discards the rescued work first.
 - [ ] A run copy with no stranded commits is refreshed with no rescue and no
       extra output.
+
+## Comments
+
+Completed by Sandcastle.
