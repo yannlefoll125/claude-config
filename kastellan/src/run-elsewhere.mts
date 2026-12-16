@@ -37,8 +37,8 @@ function prepareRunCopy(main: string, runDir: string, branch: string): void {
     execFileSync("git", ["clone", "-q", main, runDir], { stdio: ["ignore", "pipe", "pipe"] });
   } else {
     const origin = tryGit(runDir, "config", "--get", "remote.origin.url");
-    const isClone = tryGit(runDir, "rev-parse", "--show-toplevel") !== undefined
-      && real(tryGit(runDir, "rev-parse", "--show-toplevel")!) === real(runDir);
+    const toplevel = tryGit(runDir, "rev-parse", "--show-toplevel");
+    const isClone = toplevel !== undefined && real(toplevel) === real(runDir);
     if (!isClone || !origin || !existsSync(origin) || real(origin) !== real(main)) {
       refuse(`${runDir} is not empty and is not a clone of ${main}`);
     }
