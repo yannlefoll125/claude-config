@@ -163,18 +163,68 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
 
   const home = process.cwd();
   process.chdir(runDir);
+  let interrupted = false;
+  let onSignal: () => void = () => {};
+  const signalled = new Promise<never>((_, reject) => {
+    onSignal = () => { interrupted = true; reject(new Error("interrupted")); };
+  });
+  signalled.catch(() => {});
+  const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM"];
+  for (const sig of signals) process.on(sig, onSignal);
   let outcome: { value: T } | { error: unknown };
-  try { outcome = { value: await start() }; } catch (error) { outcome = { error }; }
+  try { outcome = { value: await Promise.race([Promise.resolve().then(start), signalled]) }; }
+  catch (error) { outcome = { error }; }
+  for (const sig of signals) process.off(sig, onSignal);
   process.chdir(home);
 
-  if (git(runDir, "rev-parse", "HEAD") !== startSha) {
-    git(runDir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${result}`);
-    const problem = land(main, branch, result);
-    if (problem) {
-      console.error(`The result is waiting on branch ${result}: ${problem}`);
-      process.exitCode = 1;
+  const failures: string[] = [];
+  const endSha = git(runDir, "rev-parse", "HEAD");
+  if (endSha !== startSha) {
+    try { git(runDir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${result}`); }
+    catch (e) { failures.push(`push failed: ${(e as Error).message.trim()}`); }
+    if (failures.length === 0) {
+      const problem = land(main, branch, result);
+      if (problem) {
+        failures.push(`landing did not complete: ${problem}`);
+        console.error(`The result is waiting on branch ${result}: ${problem}`);
+      }
     }
   }
+  const kind = interrupted ? "interrupted" : "error" in outcome ? "failed" : "complete";
+  const report = outcomeReport(runDir, kind, startSha, endSha, failures);
+  writeFileSync(resolve(runDir, REPORT_FILE), report);
+  console.log(report);
+  if (failures.length > 0) process.exitCode = 1;
+  if (interrupted) { process.exitCode = process.exitCode || 130; process.exit(); }
   if ("error" in outcome) throw outcome.error;
   return outcome.value;
+}
+
+/** The outcome report, relative to the run copy; untracked (git-ignored) and replaced at every run. */
+export const REPORT_FILE = ".sandcastle/outcome-report.txt";
+
+const statusOf = (text: string | undefined): string | undefined =>
+  text === undefined ? undefined : /^\**Status:\**\s*(\S+)/im.exec(text)?.[1]?.toLowerCase();
+
+/** Tickets (tracker files) whose status the run set to `done`. */
+function doneTickets(runDir: string, from: string, to: string): string[] {
+  if (from === to) return [];
+  const files = git(runDir, "diff", "--name-only", from, to, "--", ".scratch").split("\n").filter((f) => f.endsWith(".md"));
+  return files.filter((f) =>
+    statusOf(tryGit(runDir, "show", `${to}:${f}`)) === "done" && statusOf(tryGit(runDir, "show", `${from}:${f}`)) !== "done");
+}
+
+function outcomeReport(runDir: string, kind: string, from: string, to: string, failures: string[]): string {
+  const commits = from === to ? [] : git(runDir, "log", "--format=%h %s", `${from}..${to}`).split("\n");
+  const done = doneTickets(runDir, from, to);
+  const list = (xs: string[]): string => (xs.length ? xs.map((x) => `  ${x}`).join("\n") : "  (none)");
+  return [
+    `Outcome: ${kind}`,
+    `Run directory: ${runDir}`,
+    `Commits added (${commits.length}):`, list(commits),
+    `Tickets set to done (${done.length}):`, list(done),
+    `Logs: ${resolve(runDir, ".sandcastle/logs")}`,
+    ...failures.map((f) => `Failed step: ${f}`),
+    "",
+  ].join("\n");
 }

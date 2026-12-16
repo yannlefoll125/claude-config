@@ -240,3 +240,64 @@ test_run_elsewhere_warns_about_uncommitted_changes_only_when_there_are_some() {
   assert_status 0
   case "$stderr$output" in *uncommitted*"last commit"*base.txt*fresh.txt*) ;; *) fail "warning missing: $stderr";; esac
 }
+
+test_run_elsewhere_failed_loop_still_pushes_lands_reports_and_rethrows() {
+  make_run_fixture
+  FAKE_LOOP=commit-throw run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should fail"
+  case "$stderr" in *"loop broke"*) ;; *) fail "error not rethrown: $stderr";; esac
+  [ -f "$MAIN/loop-made.txt" ] || fail "commit not landed"
+  assert_line "Outcome: failed"
+  [ -f "$RUNDIR/.sandcastle/outcome-report.txt" ] || fail "no report file"
+}
+
+test_run_elsewhere_report_lists_commits_done_tickets_and_logs_for_a_complete_run() {
+  make_run_fixture
+  FAKE_LOOP=commit-done run entry --run-dir "$RUNDIR"
+  assert_status 0
+  assert_line "Outcome: complete"
+  assert_line "Run directory: $RUNDIR"
+  case "$output" in *"loop commit"*) ;; *) fail "commit missing: $output";; esac
+  assert_line "  .scratch/e/issues/01-t.md"
+  assert_line "Logs: $RUNDIR/.sandcastle/logs"
+  assert_eq "$(cat "$RUNDIR/.sandcastle/outcome-report.txt")" "$(sed -n '/^Outcome:/,/^Logs:/p' <<<"$output")"
+  [ -z "$(git -C "$RUNDIR" status --porcelain)" ] || fail "report dirtied the copy"
+}
+
+test_run_elsewhere_report_is_replaced_at_each_run() {
+  make_run_fixture
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  grep -q "Commits added (0)" "$RUNDIR/.sandcastle/outcome-report.txt" || fail "old report kept"
+}
+
+test_run_elsewhere_interrupt_pushes_reports_and_ends_the_process() {
+  make_run_fixture
+  (cd "$MAIN" && FAKE_LOOP=hang exec node --import "$REPO/node_modules/tsx/dist/loader.mjs" "$REPO/tests/run-elsewhere.mts" --run-dir "$RUNDIR" >"$TEST_TMP/o" 2>"$TEST_TMP/e") &
+  pid=$!
+  for _ in $(seq 100); do grep -q "loop ready" "$TEST_TMP/o" 2>/dev/null && break; sleep 0.2; done
+  kill -INT "$pid"
+  status=0; wait "$pid" || status=$?
+  [ "$status" -ne 0 ] || fail "should end non-zero"
+  grep -q "Outcome: interrupted" "$TEST_TMP/o" || fail "no report: $(cat "$TEST_TMP/o")"
+  [ -f "$MAIN/loop-made.txt" ] || fail "commit not landed"
+}
+
+test_run_elsewhere_failed_push_names_the_step_and_fails() {
+  make_run_fixture
+  # a pre-receive hook in the main repo rejects the push
+  printf '#!/bin/sh\nexit 1\n' > "$MAIN/.git/hooks/pre-receive"; chmod +x "$MAIN/.git/hooks/pre-receive"
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
+  assert_status 1
+  case "$output" in *"Failed step: push failed"*) ;; *) fail "step not named: $output";; esac
+}
+
+test_run_elsewhere_incomplete_landing_names_the_step_and_fails() {
+  make_run_fixture
+  echo user > "$MAIN/user.txt"; git -C "$MAIN" add user.txt; git -C "$MAIN" commit -qm u
+  # the loop's commit conflicts with a main-repo commit made while it runs
+  FAKE_LOOP=commit FAKE_CONFLICT="$MAIN" run entry --run-dir "$RUNDIR"
+  assert_status 1
+  case "$output" in *"Failed step: landing did not complete"*) ;; *) fail "step not named: $output";; esac
+}

@@ -6,3 +6,4 @@ dist/
 .sandcastle/.env
 .test-reports/
 .sandcastle/.kastellan.env
+.sandcastle/outcome-report.txt
