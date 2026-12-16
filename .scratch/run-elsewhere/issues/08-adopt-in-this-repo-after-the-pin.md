@@ -9,7 +9,7 @@ ticket stays out of the loop. See the spec's "Order of delivery" note
 
 **Blocked by:** 01, 02, 03, 04, 05, 06, 07
 
-**Status:** ready-for-agent
+**Status:** done
 **Type:** manual
 
 - [ ] Precondition checked first: the pinned kastellan release exports the
@@ -29,3 +29,16 @@ ticket stays out of the loop. See the spec's "Order of delivery" note
 - [ ] On the Windows machine, from WSL, with a run directory on the native
       filesystem: `npm run sandcastle` prints the run-location line, works a
       released ticket in the run copy and lands it on the source branch.
+
+## Comments
+
+Done by hand. The four edits are in `7f67d12` (thin entry, ignore file,
+project instruction file, ADR 0013), against the pinned release 0.8.0. The
+user checked the in-place run on an empty work list. The run elsewhere was
+checked on 2026-12-16 from WSL with the run directory on the native
+filesystem: the loop worked suite-elsewhere tickets 01 to 03 in the run copy
+and its nine commits landed on `master` (`a1480fd` to `ca5a621`).
+
+Found by that run: the loop's own audit commit failed in the run copy, which
+has no git identity of its own. The audit lines were copied over by hand
+(`42c7a15`). Not fixed here.
