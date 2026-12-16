@@ -639,7 +639,8 @@ test_run_elsewhere_exec_lock_is_held_during_and_taken_over_when_dead() {
 
 test_run_elsewhere_loop_start_land_and_discard_refuse_while_exec_holds_the_lock() {
   make_run_fixture
-  (KASTELLAN_RUN_DIR="$RUNDIR" cli run exec -- sleep 20 >/dev/null 2>&1) & bg=$!
+  # "$TEST_TMP" rides along as an unused argument: it marks this test's launcher for the pkill below.
+  (KASTELLAN_RUN_DIR="$RUNDIR" cli run exec -- sh -c 'exec sleep 20' "$TEST_TMP" >/dev/null 2>&1) & bg=$!
   for _ in $(seq 100); do grep -q . "$RUNDIR/.kastellan-run.lock" 2>/dev/null && break; sleep 0.2; done
   FAKE_LOOP=none run entry --run-dir "$RUNDIR"
   [ "$status" -ne 0 ] || fail "loop start should refuse"
@@ -647,8 +648,8 @@ test_run_elsewhere_loop_start_land_and_discard_refuse_while_exec_holds_the_lock(
   [ "$status" -ne 0 ] || fail "land should refuse"
   KASTELLAN_RUN_DIR="$RUNDIR" run cli run discard
   [ "$status" -ne 0 ] || fail "discard should refuse"
-  pkill -INT -P "$(pgrep -f 'cli.ts run exec' | head -n1)" 2>/dev/null || true
-  pkill -f 'sleep 20' || true
+  # Only this test's launcher: a bare 'cli.ts run exec' also matches the run exec the suite itself may be running under.
+  pkill -INT -f "cli.ts run exec .*$TEST_TMP" || true
   wait "$bg" 2>/dev/null || true
 }
 
@@ -680,9 +681,10 @@ test_run_elsewhere_exec_keeps_untracked_files_lists_uncommitted_changes_and_need
 
 test_run_elsewhere_exec_passes_an_interrupt_to_the_command_and_releases_the_lock() {
   make_run_fixture
-  (KASTELLAN_RUN_DIR="$RUNDIR" cli run exec -- sh -c 'trap "echo got-int; exit 3" INT; echo ready; while :; do sleep 0.1; done' >"$TEST_TMP/int.out" 2>&1; echo "$?" > "$TEST_TMP/int.status") & bg=$!
+  (KASTELLAN_RUN_DIR="$RUNDIR" cli run exec -- sh -c 'trap "echo got-int; exit 3" INT; echo ready; while :; do sleep 0.1; done' "$TEST_TMP" >"$TEST_TMP/int.out" 2>&1; echo "$?" > "$TEST_TMP/int.status") & bg=$!
   for _ in $(seq 100); do grep -q ready "$TEST_TMP/int.out" 2>/dev/null && break; sleep 0.2; done
-  pkill -INT -f 'cli.ts run exec' || true
+  # Only this test's launcher ("$TEST_TMP" is its marker argument), never the run exec the suite may be running under.
+  pkill -INT -f "cli.ts run exec .*$TEST_TMP" || true
   wait "$bg" || true
   grep -q got-int "$TEST_TMP/int.out" || fail "command did not get the interrupt: $(cat "$TEST_TMP/int.out")"
   assert_eq 3 "$(cat "$TEST_TMP/int.status")"
