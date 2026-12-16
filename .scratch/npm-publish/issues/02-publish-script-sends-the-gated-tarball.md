@@ -22,7 +22,7 @@ records the calls it receives.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The root manifest has a `kastellan:publish` script entry that starts the
@@ -50,3 +50,7 @@ records the calls it receives.
 - [ ] The publish script is not in the package's packed file list (checked
       the way the release script already is).
 - [ ] The new tests pass with no network access.
+
+## Comments
+
+Completed by Sandcastle.
