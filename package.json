@@ -5,6 +5,7 @@
     "sandcastle": "npx tsx .sandcastle/main.mts",
     "dashboard": "tsx watch kastellan/src/cli.ts dashboard",
     "test": "tests/run",
+    "test:elsewhere": "scripts/test-elsewhere",
     "kastellan:release": "node kastellan/scripts/release.mjs",
     "kastellan:pack:snapshot": "node kastellan/scripts/pack-snapshot.mjs"
   },

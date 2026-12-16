@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Run the test suite in the run copy (kastellan run exec) at the last commit, then import
+# the report lines that run appended there into this repo's history, with a "runDir" field.
+# No run directory set: runs the suite in place, exactly as `npm test`.
+# Usage: scripts/test-elsewhere [name-filter]   (run from the main repo; `npm run test:elsewhere`)
+set -euo pipefail
+
+SELF="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+cli() { "$SELF/node_modules/.bin/tsx" "$SELF/kastellan/src/cli.ts" "$@"; }
+HISTORY=".test-reports/history.jsonl"
+
+rundir="$(cli run dir)" || rundir=""
+if [ -z "$rundir" ]; then
+  exec tests/run "$@"
+fi
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo "test:elsewhere refused: the suite elsewhere only tests commits, and this repo has uncommitted changes. Commit first, or run the suite in place (npm test)." >&2
+  exit 1
+fi
+
+lines() { [ -f "$1" ] && wc -l < "$1" | tr -d ' ' || echo 0; }
+before="$(lines "$rundir/$HISTORY")"
+
+code=0
+cli run exec -- tests/run "$@" || code=$?
+
+# 125: the suite was not run; 128 and up: interrupted. Import nothing then.
+if [ "$code" -ne 125 ] && [ "$code" -lt 128 ]; then
+  after="$(lines "$rundir/$HISTORY")"
+  if [ "$after" -gt "$before" ]; then
+    esc="${rundir//\\/\\\\}"
+    esc="${esc//\"/\\\"}"
+    mkdir -p "$(dirname "$HISTORY")"
+    tail -n +"$((before + 1))" "$rundir/$HISTORY" | sed "s|}\$|,\"runDir\":\"${esc//|/\\|}\"}|" >> "$HISTORY"
+  fi
+fi
+exit "$code"

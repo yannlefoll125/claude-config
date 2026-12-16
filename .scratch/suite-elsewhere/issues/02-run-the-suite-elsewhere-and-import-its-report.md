@@ -40,3 +40,7 @@ user stories 1 to 12 (`../spec.md`).
 - [ ] Tests run where the suite runner's reports are tested today, in a
       fixture repository with a copy of the runner and a tiny test file. They
       never touch this repo's real history.
+
+## Comments
+
+Done: `scripts/test-elsewhere` (`npm run test:elsewhere [filter]`) reaches kastellan through the source (tsx). No run dir: `exec tests/run`. Else refuses on a dirty tree, runs `kastellan run exec -- tests/run`, imports the lines added to the run copy's history with a `runDir` field (skipped for status 125 and >=128). Tests: `tests/test-report.sh` `test_elsewhere_*` (7). `npm test` unchanged.

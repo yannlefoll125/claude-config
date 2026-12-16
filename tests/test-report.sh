@@ -140,3 +140,85 @@ test_progress_no_match_prints_no_result_line() {
   out="$("$FIX/tests/run" nomatch)"
   [ "$out" = "0 passed, 0 failed" ] || fail "output: $out"
 }
+
+# make_elsewhere_fixture — report fixture as main repo plus a run directory; sets RUNDIR.
+make_elsewhere_fixture() {
+  make_report_fixture
+  RUNDIR="$TEST_TMP/rundir"
+}
+elsewhere() { (cd "$FIX" && "$REPO/scripts/test-elsewhere" "$@"); }
+
+test_elsewhere_without_a_run_dir_runs_in_place() {
+  make_elsewhere_fixture
+  run elsewhere
+  assert_status 0
+  [ "$(wc -l < "$HISTORY")" -eq 1 ] || fail "history: $(cat "$HISTORY")"
+  [ "$(jq -r 'has("runDir")' <<<"$(last_record)")" = false ] || fail "runDir on in-place line"
+}
+
+test_elsewhere_refuses_uncommitted_changes() {
+  make_elsewhere_fixture
+  echo change >> "$FIX/tests/one.sh"
+  KASTELLAN_RUN_DIR="$RUNDIR" run elsewhere
+  assert_status 1
+  case "$stderr" in *"only tests commits"*) ;; *) fail "message: $stderr";; esac
+  [ ! -e "$RUNDIR" ] || fail "run copy was created"
+  [ ! -e "$HISTORY" ] || fail "history written"
+}
+
+test_elsewhere_green_run_is_imported_with_the_run_dir() {
+  make_elsewhere_fixture
+  KASTELLAN_RUN_DIR="$RUNDIR" run elsewhere
+  assert_status 0
+  case "$output" in *"2 passed, 0 failed"*) ;; *) fail "output: $output";; esac
+  [ "$(wc -l < "$HISTORY")" -eq 1 ] || fail "history: $(cat "$HISTORY")"
+  rec="$(last_record)"
+  [ "$(jq -r .runDir <<<"$rec")" = "$RUNDIR" ] || fail "runDir: $rec"
+  [ "$(jq -r .schemaVersion <<<"$rec")" = 1 ] || fail "schema: $rec"
+  [ "$(jq -r .startCommit <<<"$rec")" = "$(git -C "$FIX" rev-parse HEAD)" ] || fail "commit: $rec"
+  [ "$(jq -r .endClean <<<"$rec")" = true ] || fail "clean: $rec"
+}
+
+test_elsewhere_red_and_filtered_runs_are_imported_once_each() {
+  make_elsewhere_fixture
+  printf 'test_bad() { false; }\n' > "$FIX/tests/two.sh"
+  git -C "$FIX" add -A && git -C "$FIX" commit -qm two
+  KASTELLAN_RUN_DIR="$RUNDIR" run elsewhere
+  assert_status 1
+  [ "$(wc -l < "$HISTORY")" -eq 1 ] || fail "after red: $(cat "$HISTORY")"
+  [ "$(jq -r .failed <<<"$(last_record)")" = 1 ] || fail "red record"
+  KASTELLAN_RUN_DIR="$RUNDIR" run elsewhere alpha
+  assert_status 0
+  [ "$(wc -l < "$HISTORY")" -eq 2 ] || fail "after filtered: $(cat "$HISTORY")"
+  rec="$(last_record)"
+  [ "$(jq -r .filter <<<"$rec")" = alpha ] || fail "filter: $rec"
+  [ "$(jq -r .runDir <<<"$rec")" = "$RUNDIR" ] || fail "runDir: $rec"
+}
+
+test_elsewhere_does_not_reimport_older_run_copy_lines() {
+  make_elsewhere_fixture
+  mkdir -p "$RUNDIR"
+  KASTELLAN_RUN_DIR="$RUNDIR" run elsewhere
+  # The first run left a line in the run copy's history; the next run must import only its own.
+  KASTELLAN_RUN_DIR="$RUNDIR" run elsewhere beta
+  assert_status 0
+  [ "$(wc -l < "$HISTORY")" -eq 2 ] || fail "history: $(cat "$HISTORY")"
+  [ "$(wc -l < "$RUNDIR/.test-reports/history.jsonl")" -eq 2 ] || fail "run copy history"
+}
+
+test_elsewhere_imports_nothing_when_exec_did_not_run_the_suite() {
+  make_elsewhere_fixture
+  git -C "$FIX" checkout -q --detach
+  KASTELLAN_RUN_DIR="$RUNDIR" run elsewhere
+  assert_status 125
+  [ ! -e "$HISTORY" ] || fail "imported after a refusal"
+}
+
+test_elsewhere_imports_nothing_after_an_interrupt() {
+  make_elsewhere_fixture
+  printf 'test_hang() { kill -INT $PPID; sleep 5; }\n' > "$FIX/tests/two.sh"
+  git -C "$FIX" add -A && git -C "$FIX" commit -qm hang
+  KASTELLAN_RUN_DIR="$RUNDIR" run elsewhere
+  [ "$status" -ne 0 ] || fail "status $status"
+  [ ! -e "$HISTORY" ] || fail "imported after an interrupt: $(cat "$HISTORY")"
+}
