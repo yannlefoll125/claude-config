@@ -188,7 +188,7 @@ test_run_elsewhere_stops_before_anything_when_the_env_file_is_missing() {
   FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
   [ "$status" -ne 0 ] || fail "should stop"
   case "$stderr" in *".sandcastle/.env"*) ;; *) fail "file not named: $stderr";; esac
-  [ ! -e "$RUNDIR" ] || fail "run copy created"
+  [ ! -e "$RUNDIR/.git" ] && [ ! -e "$RUNDIR/.kastellan-run.lock" ] || fail "run copy created"
   case "$output" in *"loop cwd"*) fail "loop called";; esac
 }
 
@@ -391,4 +391,81 @@ test_run_elsewhere_usage_lists_land_and_discard() {
   make_run_fixture
   run cli
   case "$stderr" in *"run land"*"run discard"*) ;; *) fail "usage: $stderr";; esac
+}
+
+test_run_elsewhere_lock_is_released_after_success_throw_and_refusal() {
+  make_run_fixture
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
+  [ ! -e "$RUNDIR/.kastellan-run.lock" ] || fail "lock kept after success"
+  FAKE_LOOP=commit-throw run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "loop error should fail"
+  [ ! -e "$RUNDIR/.kastellan-run.lock" ] || fail "lock kept after throw"
+}
+
+test_run_elsewhere_lock_is_released_after_a_refusal() {
+  make_run_fixture
+  FAKE_LOOP=commit FAKE_SWITCH="$MAIN" run entry --run-dir "$RUNDIR"
+  git -C "$MAIN" checkout -q main
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should refuse"
+  [ ! -e "$RUNDIR/.kastellan-run.lock" ] || fail "lock kept after refusal"
+}
+
+test_run_elsewhere_live_lock_refuses_before_touching_the_copy_and_names_the_holder() {
+  make_run_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  sleep 30 & holder=$!
+  echo "$holder" > "$RUNDIR/.kastellan-run.lock"
+  touch "$RUNDIR/marker"; echo more >> "$MAIN/base.txt"; git -C "$MAIN" commit -qam second
+  before="$(git -C "$RUNDIR" rev-parse HEAD)"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  kill "$holder"
+  [ "$status" -ne 0 ] || fail "should refuse"
+  case "$stderr" in *"$holder"*) ;; *) fail "holder not named: $stderr";; esac
+  assert_eq "$before" "$(git -C "$RUNDIR" rev-parse HEAD)"
+  [ -f "$RUNDIR/.kastellan-run.lock" ] || fail "foreign lock removed"
+}
+
+test_run_elsewhere_dead_lock_is_taken_over() {
+  make_run_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  sleep 0 & dead=$!; wait "$dead"
+  echo "$dead" > "$RUNDIR/.kastellan-run.lock"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  [ ! -e "$RUNDIR/.kastellan-run.lock" ] || fail "lock kept"
+}
+
+test_run_elsewhere_land_and_discard_refuse_while_a_run_holds_the_lock() {
+  make_run_fixture
+  FAKE_LOOP=commit FAKE_SWITCH="$MAIN" run entry --run-dir "$RUNDIR"
+  git -C "$MAIN" checkout -q main
+  sleep 30 & holder=$!
+  echo "$holder" > "$RUNDIR/.kastellan-run.lock"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run land
+  [ "$status" -ne 0 ] || fail "land should refuse"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run discard
+  [ "$status" -ne 0 ] || fail "discard should refuse"
+  kill "$holder"
+  git -C "$MAIN" rev-parse -q --verify kastellan/run/main >/dev/null || fail "branch gone"
+}
+
+test_run_elsewhere_stranded_commits_are_rescued_and_the_run_stops_at_the_guard() {
+  make_run_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  git -C "$RUNDIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m stranded
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should refuse"
+  case "$output" in *"Rescued"*) ;; *) fail "no rescue line: $output";; esac
+  case "$stderr" in *"kastellan run land"*) ;; *) fail "guard text missing: $stderr";; esac
+  assert_eq stranded "$(git -C "$MAIN" log -1 --format=%s kastellan/run/main)"
+  case "$output" in *"loop cwd"*) fail "loop ran";; esac
+}
+
+test_run_elsewhere_clean_copy_refresh_prints_no_rescue() {
+  make_run_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  case "$output" in *"Rescued"*) fail "unexpected rescue: $output";; esac
 }

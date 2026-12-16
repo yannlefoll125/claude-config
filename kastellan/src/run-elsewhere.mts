@@ -3,7 +3,7 @@
 // and brings the commits back: push to `kastellan/run/<source branch>`, then merge into the source
 // branch. Content moves between the two by git only.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 const git = (cwd: string, ...args: string[]): string =>
@@ -67,19 +67,79 @@ function refuse(reason: string): never {
 
 const real = (p: string): string => realpathSync(p);
 
+const LOCK_FILE = ".kastellan-run.lock";
+
+const alive = (pid: number): boolean => {
+  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; }
+};
+
+/** The pid of a live run holding the lock in `runDir`, or undefined (no lock, or a dead holder). */
+function lockHolder(runDir: string): number | undefined {
+  const file = resolve(runDir, LOCK_FILE);
+  if (!existsSync(file)) return undefined;
+  const pid = Number.parseInt(readFileSync(file, "utf8"), 10);
+  return Number.isInteger(pid) && pid > 0 && alive(pid) ? pid : undefined;
+}
+
+/** Takes the lock in the run directory (created if missing). Refuses on a live holder; takes over a dead one. Returns the release function. */
+function takeLock(runDir: string): () => void {
+  mkdirSync(runDir, { recursive: true });
+  const file = resolve(runDir, LOCK_FILE);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const fd = openSync(file, "wx");
+      writeFileSync(fd, `${process.pid}\n`);
+      closeSync(fd);
+      return () => { try { rmSync(file, { force: true }); } catch { /* already gone */ } };
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      const holder = lockHolder(runDir);
+      if (holder !== undefined) refuse(`another run holds the lock in ${runDir} (process ${holder})`);
+      rmSync(file, { force: true });
+    }
+  }
+  return refuse(`could not take the lock in ${runDir}`);
+}
+
+/** True when `runDir` is a git clone of `main`. */
+function isCloneOf(main: string, runDir: string): boolean {
+  const origin = tryGit(runDir, "config", "--get", "remote.origin.url");
+  const toplevel = tryGit(runDir, "rev-parse", "--show-toplevel");
+  const isClone = toplevel !== undefined && real(toplevel) === real(runDir);
+  return isClone && !!origin && existsSync(origin) && real(origin) === real(main);
+}
+
+/**
+ * Pushes commits stranded in the run copy (on its checked-out branch, reachable from neither the source
+ * branch nor the result branch) to the result branch. Returns true when it pushed. No stranded commits: no output.
+ */
+function rescueStranded(main: string, runDir: string, branch: string): boolean {
+  if (!existsSync(resolve(runDir, ".git")) || !isCloneOf(main, runDir)) return false;
+  const result = resultBranch(branch);
+  if (tryGit(runDir, "rev-parse", "--verify", "-q", "HEAD") === undefined) return false;
+  git(runDir, "fetch", "-q", "origin");
+  if (tryGit(runDir, "rev-parse", "--verify", "-q", `origin/${branch}`) === undefined) return false;
+  const not = [`origin/${branch}`];
+  if (tryGit(runDir, "rev-parse", "--verify", "-q", `origin/${result}`) !== undefined) not.push(`origin/${result}`);
+  if (git(runDir, "rev-list", "--count", "HEAD", "--not", ...not) === "0") return false;
+  try { git(runDir, "push", "-q", "origin", `HEAD:refs/heads/${result}`); }
+  catch (e) { throw new Error(`run elsewhere stopped: the commits stranded in ${runDir} could not be pushed to ${result}: ${(e as Error).message.trim()}`); }
+  console.log(`Rescued commits left in ${runDir} by an earlier run: pushed to ${result}.`);
+  return true;
+}
+
 /** Creates the run copy, or refreshes it to the source branch's tip. Untracked files survive. */
 function prepareRunCopy(main: string, runDir: string, branch: string): void {
-  if (!existsSync(runDir) || readdirSync(runDir).length === 0) {
-    execFileSync("git", ["clone", "-q", main, runDir], { stdio: ["ignore", "pipe", "pipe"] });
-  } else {
-    const origin = tryGit(runDir, "config", "--get", "remote.origin.url");
-    const toplevel = tryGit(runDir, "rev-parse", "--show-toplevel");
-    const isClone = toplevel !== undefined && real(toplevel) === real(runDir);
-    if (!isClone || !origin || !existsSync(origin) || real(origin) !== real(main)) {
-      refuse(`${runDir} is not empty and is not a clone of ${main}`);
-    }
-    git(runDir, "fetch", "-q", "origin");
+  const entries = existsSync(runDir) ? readdirSync(runDir).filter((f) => f !== LOCK_FILE) : [];
+  if (entries.length === 0) {
+    // not `git clone`: the directory already holds the lock file
+    git(runDir, "init", "-q");
+    git(runDir, "remote", "add", "origin", main);
+    writeFileSync(resolve(runDir, ".git/info/exclude"), `${LOCK_FILE}\n`, { flag: "a" });
+  } else if (!isCloneOf(main, runDir)) {
+    refuse(`${runDir} is not empty and is not a clone of ${main}`);
   }
+  git(runDir, "fetch", "-q", "origin");
   git(runDir, "checkout", "-q", "-f", "-B", branch, `origin/${branch}`);
 }
 
@@ -156,9 +216,16 @@ function currentRepo(cwd: string, command: string): { main: string; branch: stri
   return { main, branch, result: resultBranch(branch) };
 }
 
+function refuseWhileRunning(main: string, command: string): void {
+  const runDir = resolveRunDir(main);
+  const holder = runDir && lockHolder(runDir);
+  if (holder) throw new Error(`kastellan run ${command} refused: a run holds the lock in ${runDir} (process ${holder}). Wait for it to end.`);
+}
+
 /** `kastellan run land`: prints the stored report, lands the current branch's result branch. Returns the text to print. */
 export function landWaiting(cwd: string = process.cwd()): string {
   const { main, branch, result } = currentRepo(cwd, "land");
+  refuseWhileRunning(main, "land");
   if (!isWaiting(main, branch)) return `No waiting result for ${branch}: nothing to land.`;
   const out: string[] = [];
   const runDir = resolveRunDir(main);
@@ -173,6 +240,7 @@ export function landWaiting(cwd: string = process.cwd()): string {
 /** `kastellan run discard`: deletes the current branch's result branch. Returns the text to print. */
 export function discardWaiting(cwd: string = process.cwd()): string {
   const { main, branch, result } = currentRepo(cwd, "discard");
+  refuseWhileRunning(main, "discard");
   if (!isWaiting(main, branch)) return `No waiting result for ${branch}: nothing to discard.`;
   git(main, "branch", "-D", result);
   return `Discarded ${result}.`;
@@ -197,6 +265,9 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
     refuse(`the run directory ${runDir} is inside the main repo ${main}`);
   }
 
+  const release = takeLock(runDir);
+  try {
+  rescueStranded(main, runDir, branch);
   if (isWaiting(main, branch)) {
     refuse(`the result branch ${resultBranch(branch)} holds commits that are not in ${branch}. Land them with \`${LAND_HINT}\` or throw them away with \`kastellan run discard\`, then start again`);
   }
@@ -245,9 +316,10 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
   writeFileSync(resolve(runDir, REPORT_FILE), report);
   console.log(report);
   if (failures.length > 0) process.exitCode = 1;
-  if (interrupted) { process.exitCode = process.exitCode || 130; process.exit(); }
+  if (interrupted) { process.exitCode = process.exitCode || 130; release(); process.exit(); }
   if ("error" in outcome) throw outcome.error;
   return outcome.value;
+  } finally { release(); }
 }
 
 /** The outcome report, relative to the run copy; untracked (git-ignored) and replaced at every run. */
