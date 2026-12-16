@@ -14,7 +14,7 @@ returns normally. See the spec's "Shape", "Start of a run" steps 1, 2, 8 and
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The kastellan package exports the launcher function. It takes the
@@ -59,3 +59,7 @@ returns normally. See the spec's "Shape", "Start of a run" steps 1, 2, 8 and
       and the output. No test runs the launcher against this repo.
 - [ ] The release notes mention the new launcher under "Unreleased", not as a
       breaking change.
+
+## Comments
+
+Completed by Sandcastle.
