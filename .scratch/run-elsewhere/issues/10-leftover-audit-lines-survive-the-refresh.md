@@ -12,7 +12,7 @@ run copy and then follows the existing path for stranded commits (spec,
 
 **Blocked by:** 09
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] At the start of a run elsewhere, when the run copy's audit log has
@@ -37,3 +37,5 @@ run copy and then follows the existing path for stranded commits (spec,
 ## Comments
 
 - Done: `commitLeftoverAudit` in `kastellan/src/run-elsewhere.mts` commits a leftover audit log alone (identity copied first) before the stranded-commit rescue; a failed commit refuses naming the run copy and audit log. Two tests added in `tests/run-elsewhere.sh`.
+
+Completed by Sandcastle.
