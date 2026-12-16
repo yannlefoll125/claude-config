@@ -94,17 +94,17 @@ function reusableReport() {
 }
 // Where this repo's own scripts live (the standalone command and the kastellan source), not the project.
 const selfDir = join(import.meta.dirname, "..", "..");
-function runDir() {
+function configuredRunDir() {
   const r = spawnSync(join(selfDir, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx"), [join(selfDir, "kastellan", "src", "cli.ts"), "run", "dir"], { cwd: root, encoding: "utf8" });
   return r.status === 0 ? r.stdout.trim() : "";
 }
 let reused = reusableReport();
+const elsewhereDir = reused ? "" : configuredRunDir();
 if (reused) {
   const where = reused.runDir ? ` in ${reused.runDir}` : "";
   console.log(`release: gate: reused, not run again: a full green test run${where} of ${startCommit.slice(0, 7)} finished at ${reused.endedAt}`);
-} else if (runDir()) {
-  const dir = runDir();
-  console.log(`release: gate: no full green report of this commit; running the suite elsewhere, in ${dir} (no \`npm ci\` here)`);
+} else if (elsewhereDir) {
+  console.log(`release: gate: no full green report of this commit; running the suite elsewhere, in ${elsewhereDir} (no \`npm ci\` here)`);
   const el = spawnSync(join(selfDir, "scripts", "test-elsewhere"), [], { cwd: root, stdio: "inherit" });
   if (el.status === 125 || el.status === null) {
     die(`the run copy could not be used (${el.status === null ? `signal ${el.signal}` : "see the reason above"}); the suite did not run and nothing was changed. Take away the run-directory setting (--run-dir, KASTELLAN_RUN_DIR or .sandcastle/.kastellan.env) to run the gate in place.`);
