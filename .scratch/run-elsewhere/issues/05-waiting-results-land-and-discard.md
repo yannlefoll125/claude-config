@@ -9,7 +9,7 @@ run" step 5 and user stories 18 to 24 (`../spec.md`).
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] A landing that hits a merge conflict leaves the merge in progress in
@@ -35,3 +35,7 @@ run" step 5 and user stories 18 to 24 (`../spec.md`).
 - [ ] A result branch that is fully contained in the source branch does not
       trip the guard, and is not deleted after a landing.
 - [ ] The command-line usage text lists the two commands.
+
+## Comments
+
+Completed by Sandcastle.
