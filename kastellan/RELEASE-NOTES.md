@@ -2,7 +2,7 @@
 
 Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
 
-## Unreleased
+## 0.9.0
 ### Added
 
 - **`kastellan run dir` and `kastellan run exec -- <command...>`**: `run dir` prints the resolved run directory (flag, environment, settings file) and exits non-zero, printing nothing, when none is set. `run exec` runs any command in the run copy at the source branch's tip, sharing the launcher's start of a run (lock, rescue of stranded commits, refresh, `.sandcastle/.env` copy when present, dependency install). It pushes nothing, lands nothing, writes no outcome report, and ignores a waiting result. The exit status is the command's own; **125** means the command was not run (no run directory, detached HEAD, run directory inside the main repo, foreign directory, held lock, failed refresh or install), with the reason on standard error. Not a breaking change.
