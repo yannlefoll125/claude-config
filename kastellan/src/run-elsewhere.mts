@@ -3,8 +3,8 @@
 // and brings the commits back: push to `kastellan/run/<source branch>`, then merge into the source
 // branch. Content moves between the two by git only.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -83,6 +83,45 @@ function prepareRunCopy(main: string, runDir: string, branch: string): void {
   git(runDir, "checkout", "-q", "-f", "-B", branch, `origin/${branch}`);
 }
 
+const ENV_FILE = ".sandcastle/.env";
+
+/** Lists uncommitted changes in the main repo; the run will not see them. Prints nothing when clean. */
+function warnUncommitted(main: string): void {
+  const changes = git(main, "status", "--porcelain");
+  if (changes === "") return;
+  console.warn(`Warning: the main repo has uncommitted changes the run will not see; it uses the last commit of the source branch:\n${changes}`);
+}
+
+/** Lockfile name -> clean install command. */
+const INSTALLS: [string, string[]][] = [
+  ["package-lock.json", ["npm", "ci"]],
+  ["pnpm-lock.yaml", ["pnpm", "install", "--frozen-lockfile"]],
+  ["yarn.lock", ["yarn", "install", "--frozen-lockfile"]],
+  ["bun.lock", ["bun", "install", "--frozen-lockfile"]],
+  ["bun.lockb", ["bun", "install", "--frozen-lockfile"]],
+];
+
+/**
+ * Runs a clean install in the run copy when it has no node_modules or its lockfile differs from the one
+ * recorded at the last install. The record lives in the git dir, so it is untracked and never dirties the tree.
+ */
+function installDependencies(runDir: string): void {
+  const found = INSTALLS.find(([lock]) => existsSync(resolve(runDir, lock)));
+  if (!found) return;
+  const [lock, cmd] = found;
+  const lockText = readFileSync(resolve(runDir, lock), "utf8");
+  const record = resolve(runDir, git(runDir, "rev-parse", "--git-path", "kastellan-installed-lockfile"));
+  const recorded = existsSync(record) ? readFileSync(record, "utf8") : undefined;
+  if (existsSync(resolve(runDir, "node_modules")) && recorded === lockText) return;
+  try {
+    execFileSync(cmd[0]!, cmd.slice(1), { cwd: runDir, stdio: "inherit", shell: process.platform === "win32" });
+  } catch {
+    throw new Error(`run elsewhere stopped: the dependency install \`${cmd.join(" ")}\` failed in ${runDir}`);
+  }
+  mkdirSync(dirname(record), { recursive: true });
+  writeFileSync(record, lockText);
+}
+
 /** Merges the result branch into the source branch of the main repo. Returns an error text on failure. */
 function land(main: string, branch: string, result: string): string | undefined {
   if (tryGit(main, "symbolic-ref", "--short", "HEAD") !== branch) {
@@ -111,7 +150,14 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
     refuse(`the run directory ${runDir} is inside the main repo ${main}`);
   }
 
+  warnUncommitted(main);
+  const envFile = resolve(main, ENV_FILE);
+  if (!existsSync(envFile)) throw new Error(`run elsewhere stopped: the main repo has no ${ENV_FILE} (${envFile})`);
+
   prepareRunCopy(main, runDir, branch);
+  mkdirSync(resolve(runDir, ".sandcastle"), { recursive: true });
+  copyFileSync(envFile, resolve(runDir, ENV_FILE));
+  installDependencies(runDir);
   const startSha = git(runDir, "rev-parse", "HEAD");
   const result = `kastellan/run/${branch}`;
 
