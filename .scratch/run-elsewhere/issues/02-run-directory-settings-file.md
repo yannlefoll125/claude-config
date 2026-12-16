@@ -10,7 +10,7 @@ See the spec's "Run-directory setting" and user stories 29 to 33
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] A `KASTELLAN_RUN_DIR` line in `.sandcastle/.kastellan.env` in the main
@@ -28,3 +28,7 @@ See the spec's "Run-directory setting" and user stories 29 to 33
       the loop runs in place.
 - [ ] The run-directory setting is resolved by one function that the launcher
       uses and that other parts of the package can call.
+
+## Comments
+
+Completed by Sandcastle.
