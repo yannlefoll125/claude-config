@@ -325,3 +325,78 @@ test_release_script_is_not_in_the_packed_file_list() {
   assert_status 0
   case "$output" in *release.mjs*) fail "release.mjs is packed";; esac
 }
+
+# Gate elsewhere: the fixture gets a tests/run that stands in for the suite runner; it leaves a
+# report line in the history of the tree it runs in, like the real runner.
+make_elsewhere_gate_fixture() {
+  make_release_fixture
+  RUNDIR="$TEST_TMP/rundir"
+  mkdir -p "$FX/tests"
+  cat > "$FX/tests/run" <<'S'
+#!/usr/bin/env bash
+h="$(git rev-parse HEAD)"
+code=0; failed=0
+[ -n "${GATE_RED:-}" ] && { code=1; failed=1; }
+[ -n "${GATE_MARK:-}" ] && echo x >> "$GATE_MARK"
+mkdir -p .test-reports
+printf '{"schemaVersion":1,"startCommit":"%s","endCommit":"%s","startClean":true,"endClean":true,"filter":"","passed":5,"failed":%s,"failedNames":[],"startedAt":"2026-12-16T10:00:00Z","endedAt":"2026-12-16T10:01:00Z"}\n' "$h" "$h" "$failed" >> .test-reports/history.jsonl
+exit $code
+S
+  chmod +x "$FX/tests/run"
+  git -C "$FX" add -A && git -C "$FX" commit -qm gate-run
+}
+release_elsewhere() { KASTELLAN_RUN_DIR="$RUNDIR" GATE_MARK="$TEST_TMP/gate-ran" run release "$@"; }
+
+test_release_with_a_run_dir_runs_the_suite_elsewhere_and_installs_nothing_here() {
+  make_elsewhere_gate_fixture
+  local real; real="$(command -v npm)"
+  mkdir -p "$TEST_TMP/bin"
+  printf '#!/bin/sh\necho "$1 $PWD" >> "%s/npm-calls"\nexec "%s" "$@"\n' "$TEST_TMP" "$real" > "$TEST_TMP/bin/npm"
+  chmod +x "$TEST_TMP/bin/npm"
+  PATH="$TEST_TMP/bin:$PATH" release_elsewhere
+  assert_status 0
+  ! grep -qx "ci $FX" "$TEST_TMP/npm-calls" || fail "npm ci ran in the main repo"
+  case "$output" in *"suite elsewhere"*"$RUNDIR"*) ;; *) fail "not announced: $output";; esac
+  [ -e "$TEST_TMP/gate-ran" ] || fail "the suite did not run"
+  [ ! -e "$FX/.test-reports/history.jsonl" ] || ! grep -q '"failed":1' "$FX/.test-reports/history.jsonl" || fail "bad history"
+  grep -q "\"runDir\":\"$RUNDIR\"" "$FX/.test-reports/history.jsonl" || fail "report not imported"
+  assert_eq 0.2.0 "$(version_of)"
+}
+
+test_release_reuses_an_imported_report_and_says_where_it_ran() {
+  make_elsewhere_gate_fixture
+  release_elsewhere
+  assert_status 0
+  git -C "$FX" checkout -q HEAD -- . && git -C "$FX" clean -qfd releases && (cd "$FX" && npm install >/dev/null 2>&1)
+  rm -f "$TEST_TMP/gate-ran"
+  release_elsewhere
+  gate_reuse_check reused
+  case "$output" in *"in $RUNDIR"*) ;; *) fail "no run dir in message: $output";; esac
+}
+
+test_release_reuse_message_without_run_dir_field_is_unchanged() {
+  make_release_fixture
+  put_record
+  release_marked
+  case "$output" in *"test run of "*) ;; *) fail "message: $output";; esac
+}
+
+test_release_refuses_when_the_suite_fails_elsewhere() {
+  make_elsewhere_gate_fixture
+  GATE_RED=1 release_elsewhere
+  [ "$status" -eq 1 ] || fail "expected exit 1, got $status"
+  case "$stderr" in *"suite failed"*) ;; *) fail "message: $stderr";; esac
+  assert_eq 0.1.0 "$(version_of)"
+  assert_clean_tree
+}
+
+test_release_refuses_when_the_run_copy_cannot_be_used() {
+  make_elsewhere_gate_fixture
+  mkdir -p "$RUNDIR" && echo x > "$RUNDIR/.kastellan-run.lock" 2>/dev/null || true
+  git -C "$FX" checkout -q --detach
+  release_elsewhere
+  [ "$status" -eq 1 ] || fail "expected exit 1, got $status"
+  case "$stderr" in *"run copy could not be used"*"Take away the run-directory setting"*) ;; *) fail "message: $stderr";; esac
+  [ ! -e "$TEST_TMP/gate-ran" ] || fail "suite ran"
+  assert_clean_tree
+}

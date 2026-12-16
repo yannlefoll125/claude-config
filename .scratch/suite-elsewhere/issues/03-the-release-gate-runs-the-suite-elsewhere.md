@@ -41,3 +41,5 @@ to 24 (`../spec.md`).
       how to run the gate in place.
 - [ ] Tests run in the release script's fixture project; no test runs a
       release against this repo or needs the network.
+
+Done on branch sandcastle/suite-elsewhere-03: release.mjs runs scripts/test-elsewhere when a run dir is set and no report is reusable, then re-applies the reuse rule; 125 = run copy unusable, other non-zero = suite failed; reuse message names runDir; docs updated in .claude/CLAUDE.md; 5 new tests in tests/release.sh.
