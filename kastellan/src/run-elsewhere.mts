@@ -429,6 +429,9 @@ function outcomeReport(runDir: string, kind: string, from: string, to: string, f
     `Tickets set to done (${done.length}):`, list(done),
     `Logs: ${resolve(runDir, ".sandcastle/logs")}`,
     ...failures.map((f) => `Failed step: ${f}`),
+    ...(tryGit(runDir, "status", "--porcelain", "--", AUDIT_LOG_PATH)
+      ? [`Audit log not committed: ${resolve(runDir, AUDIT_LOG_PATH)} (the lines stay there; the next run commits them first)`]
+      : []),
     "",
   ].join("\n");
 }

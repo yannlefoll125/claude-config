@@ -28,3 +28,7 @@ non-zero by this alone; the audit log is a record of the run, not its work.
       `interrupted`).
 - [ ] An in-place run is unchanged: no report, the existing error message
       only.
+
+## Comments
+
+- Done: `outcomeReport` adds `Audit log not committed: <run>/.sandcastle/audit.jsonl (...)` when the run copy's audit log is still dirty; not a failure, so outcome word and exit status are unchanged. Tests: two new in tests/run-elsewhere.sh (FAKE_AUDIT in the driver).

@@ -30,6 +30,10 @@ const result = await runElsewhere(() => {
     execFileSync("git", ["add", "-A"]);
     execFileSync("git", ["commit", "-q", "-m", "audit commit"]);
   }
+  if (process.env.FAKE_AUDIT) { // audit lines the loop could not commit
+    mkdirSync(".sandcastle", { recursive: true });
+    writeFileSync(".sandcastle/audit.jsonl", "line\n");
+  }
   if (mode === "commit-throw") throw new Error("loop broke");
   if (process.env.FAKE_CONFLICT) { // the user commits the same file in the main repo
     const m = process.env.FAKE_CONFLICT;

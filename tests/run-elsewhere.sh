@@ -299,6 +299,29 @@ test_run_elsewhere_report_lists_commits_done_tickets_and_logs_for_a_complete_run
   [ -z "$(git -C "$RUNDIR" status --porcelain)" ] || fail "report dirtied the copy"
 }
 
+test_run_elsewhere_report_names_an_uncommitted_audit_log_whatever_the_outcome() {
+  make_run_fixture
+  printf '.sandcastle/.env\nnode_modules/\n' > "$MAIN/.gitignore"
+  git -C "$MAIN" commit -qam track
+  FAKE_LOOP=commit FAKE_AUDIT=1 run entry --run-dir "$RUNDIR"
+  assert_status 0
+  assert_line "Outcome: complete"
+  case "$output" in *"Audit log not committed: $RUNDIR/.sandcastle/audit.jsonl"*) ;; *) fail "no audit line: $output";; esac
+  grep -q "Audit log not committed: $RUNDIR/.sandcastle/audit.jsonl" "$RUNDIR/.sandcastle/outcome-report.txt" || fail "not in report file"
+  rm -f "$RUNDIR/.sandcastle/audit.jsonl"
+  FAKE_LOOP=commit-throw FAKE_AUDIT=1 run entry --run-dir "$RUNDIR"
+  assert_line "Outcome: failed"
+  grep -q "Audit log not committed" "$RUNDIR/.sandcastle/outcome-report.txt" || fail "not in failed report"
+}
+
+test_run_elsewhere_report_has_no_audit_line_without_audit_lines() {
+  make_run_fixture
+  printf '.sandcastle/.env\nnode_modules/\n' > "$MAIN/.gitignore"
+  git -C "$MAIN" commit -qam track
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
+  case "$output" in *"Audit log"*) fail "unexpected audit line: $output";; esac
+}
+
 test_run_elsewhere_report_is_replaced_at_each_run() {
   make_run_fixture
   FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
