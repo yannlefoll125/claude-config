@@ -67,7 +67,7 @@ Exported from the package entry point:
 
 From nothing to a running loop:
 
-1. Install the package and `tsx` (it runs the entry file): `npm install --save-dev @ylefoll/kastellan @ai-hero/sandcastle tsx`.
+1. Install the package: `npm install --save-dev @ylefoll/kastellan @ai-hero/sandcastle`. The package brings `tsx`, which runs the entry file.
 2. Run `npx kastellan init`. It writes `.sandcastle/` with six files:
    - `main.mts`: the thin entry (see below). It starts the loop.
    - `pipelines.yaml`: the pipeline table, with the models and iteration budgets.

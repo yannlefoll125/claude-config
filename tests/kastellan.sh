@@ -21,6 +21,11 @@ test_kastellan_package_is_public_scoped() {
   assert_status 0
 }
 
+test_kastellan_package_declares_tsx_dependency() {
+  run node -e 'const p=require(process.argv[1]);if(!(p.dependencies&&p.dependencies.tsx))process.exit(1)' "$REPO/kastellan/package.json"
+  assert_status 0
+}
+
 # --- local-md tracker CLI ---
 
 kast() { (cd "$TEST_TMP/fixture" && "$REPO/node_modules/.bin/tsx" "$REPO/kastellan/src/cli.ts" "$@"); }
@@ -445,6 +450,8 @@ test_init_bare_and_explicit_loop_template_write_exactly_six_files() {
     assert_eq ".git .sandcastle package.json" "$(cd "$TEST_TMP/proj" && ls -A | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
     case "$output" in *"npx tsx .sandcastle/main.mts"*) ;; *) fail "steps missing: $output" ;; esac
     case "$output" in *".env.example"*) ;; *) fail "env step missing: $output" ;; esac
+    case "$output" in *"install --save-dev tsx"*) fail "tsx step still printed: $output" ;; esac
+    case "$output" in *"  2. npx tsx"*) ;; *) fail "steps not renumbered: $output" ;; esac
   done
 }
 

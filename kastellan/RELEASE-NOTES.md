@@ -2,6 +2,11 @@
 
 Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
 
+## Unreleased
+### Added
+
+- **`tsx` is a dependency of the package**: installing `@ylefoll/kastellan` now brings `tsx`, which runs the command line and the entry file, so a consumer project no longer installs it separately. The README's set-up and the steps `kastellan init` prints no longer ask for it. Not a breaking change.
+
 ## 0.9.0
 ### Added
 

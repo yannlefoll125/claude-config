@@ -86,9 +86,8 @@ function initLoop(opts: InitOptions, target: string, cwd: string) {
   writeFileSync(join(target, "kastellan.json"), JSON.stringify(nonDefaults(opts), null, 2) + "\n");
   return { dir: target, mainFile: "main.mts", files: readdirSync(target).sort(), steps: [
     "Next steps:",
-    "  1. npm install --save-dev tsx",
-    "  2. cp .sandcastle/.env.example .sandcastle/.env",
-    "  3. npx tsx .sandcastle/main.mts",
+    "  1. cp .sandcastle/.env.example .sandcastle/.env",
+    "  2. npx tsx .sandcastle/main.mts",
   ] };
 }
 
