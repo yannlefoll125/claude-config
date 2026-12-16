@@ -9,7 +9,7 @@ spec's "Start of a run" steps 6, 7, 9 and 10 and user stories 5 and 7 to 11
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] At every run elsewhere, the main repo's `.sandcastle/.env` is copied
@@ -31,3 +31,7 @@ spec's "Start of a run" steps 6, 7, 9 and 10 and user stories 5 and 7 to 11
       With a clean main repo no such warning is printed.
 - [ ] Tests keep dependency installs offline, on a dependency-free fixture
       package, as the release script tests do.
+
+## Comments
+
+Completed by Sandcastle.
