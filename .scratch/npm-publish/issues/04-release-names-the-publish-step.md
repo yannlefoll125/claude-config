@@ -14,7 +14,7 @@ script", "Docs"). Decision record:
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The release script's closing report, on a successful release, names the
@@ -30,3 +30,7 @@ script", "Docs"). Decision record:
       repo's pin stays a `file:` dependency. It points to ADR 0014.
 - [ ] The root README's statement that there is no registry (about Install
       and Push) is left as it is.
+
+## Comments
+
+Completed by Sandcastle.
