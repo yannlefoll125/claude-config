@@ -78,6 +78,14 @@ test_release_makes_no_commit() {
   assert_eq "" "$(git -C "$FX" tag)" tags
 }
 
+test_release_names_the_publish_step_after_the_commit() {
+  make_release_fixture
+  run release
+  assert_status 0
+  case "$output" in *"npm run kastellan:publish"*) ;; *) fail "publish step not named: $output";; esac
+  case "$output" in *"npm publish"*) fail "release names a bare npm publish";; esac
+}
+
 test_release_unknown_level_stops_with_usage_and_exit_2() {
   make_release_fixture
   run release bogus
