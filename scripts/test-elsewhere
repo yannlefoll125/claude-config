@@ -31,10 +31,14 @@ cli run exec -- tests/run "$@" || code=$?
 if [ "$code" -ne 125 ] && [ "$code" -lt 128 ]; then
   after="$(lines "$rundir/$HISTORY")"
   if [ "$after" -gt "$before" ]; then
+    mkdir -p "$(dirname "$HISTORY")"
+    # Escape the path for a JSON string, then for the sed replacement (\ " & |).
     esc="${rundir//\\/\\\\}"
     esc="${esc//\"/\\\"}"
-    mkdir -p "$(dirname "$HISTORY")"
-    tail -n +"$((before + 1))" "$rundir/$HISTORY" | sed "s|}\$|,\"runDir\":\"${esc//|/\\|}\"}|" >> "$HISTORY"
+    esc="${esc//\\/\\\\}"
+    esc="${esc//&/\\&}"
+    esc="${esc//|/\\|}"
+    tail -n +"$((before + 1))" "$rundir/$HISTORY" | sed "s|}\$|,\"runDir\":\"${esc}\"}|" >> "$HISTORY"
   fi
 fi
 exit "$code"
