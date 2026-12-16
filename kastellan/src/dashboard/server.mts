@@ -8,6 +8,7 @@ import { join, relative, resolve, dirname, basename } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { loadConfig, type KastellanConfig } from "../config.mts";
+import { resolveRunDir } from "../run-elsewhere.mts";
 import { blockerNums, isClosed, parseTicket } from "../tickets.mts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,8 +32,10 @@ export function startDashboard(opts: DashboardOptions = {}): Promise<{ server: S
   const root = resolve(cwd, opts.root ?? cfg.tracker.root);
   // Card ids and spec paths are relative to the tracker root's parent.
   const idBase = dirname(root);
-  const statusFile = resolve(cwd, cfg.paths.status);
-  const auditFile = resolve(cwd, cfg.paths.audit);
+  // The loop writes status and audit where it runs: the run copy when a run directory is set (tracker stays here).
+  const runBase = resolveRunDir(cwd, undefined, opts.env ?? process.env) ?? cwd;
+  const statusFile = resolve(runBase, cfg.paths.status);
+  const auditFile = resolve(runBase, cfg.paths.audit);
   const tabs = { sandcastle: cfg.recorder, audit: cfg.audit.enabled };
   // Page file served at "/"; its content hash rides the dashboard poll so open tabs can self-reload.
   const pageFile = resolve(opts.page ?? (opts.env ?? process.env).KASTELLAN_DASHBOARD_PAGE ?? join(here, "index.html"));

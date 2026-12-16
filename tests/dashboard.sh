@@ -298,3 +298,38 @@ test_dashboard_old_board_names_no_longer_work() {
   run curl -sS -o /dev/null -w '%{http_code}' "$DASHBOARD_URL/api/board"
   assert_eq 404 "$output"
 }
+
+# A run directory (env or settings file) points status and audit at the run copy; the tracker stays here.
+test_board_follows_the_run_directory_for_status_and_audit() {
+  make_fixture
+  local run="$TEST_TMP/run-copy"
+  mkdir -p "$run/.sandcastle"
+  printf '{"session":"in-run-copy","agents":[]}' > "$run/.sandcastle/status.json"
+  printf '{"event":"from-run-copy"}\n' > "$run/.sandcastle/audit.jsonl"
+  KASTELLAN_RUN_DIR="$run" start_dashboard "$FIX"
+  run curl -fsS "$DASHBOARD_URL/api/sandcastle"
+  case "$output" in *in-run-copy*) ;; *) fail "status not from run copy: $output" ;; esac
+  run curl -fsS "$DASHBOARD_URL/api/audit"
+  case "$output" in *from-run-copy*) ;; *) fail "audit not from run copy: $output" ;; esac
+  run curl -fsS "$DASHBOARD_URL/api/dashboard"
+  case "$output" in *"hello comment"*) ;; *) fail "tracker not the main repo's" ;; esac
+}
+
+test_board_follows_the_run_directory_from_the_settings_file() {
+  make_fixture
+  local run="$TEST_TMP/run-copy"
+  mkdir -p "$run/.sandcastle" "$TEST_TMP/fixture/.sandcastle"
+  printf '{"session":"via-file","agents":[]}' > "$run/.sandcastle/status.json"
+  printf 'KASTELLAN_RUN_DIR=%s\n' "$run" > "$TEST_TMP/fixture/.sandcastle/.kastellan.env"
+  start_dashboard "$FIX"
+  run curl -fsS "$DASHBOARD_URL/api/sandcastle"
+  case "$output" in *via-file*) ;; *) fail "status not from run copy: $output" ;; esac
+}
+
+test_board_with_a_missing_run_directory_shows_the_empty_state() {
+  make_fixture
+  KASTELLAN_RUN_DIR="$TEST_TMP/not-there-yet" start_dashboard "$FIX"
+  run curl -fsS "$DASHBOARD_URL/api/sandcastle"
+  assert_status 0
+  case "$output" in *'"session":null'*) ;; *) fail "not empty state: $output" ;; esac
+}
