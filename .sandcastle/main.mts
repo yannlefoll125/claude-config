@@ -2,11 +2,14 @@
 // prompts come from the pinned kastellan release (docs/adr/0013). Models and iteration
 // budgets per pipeline are in pipelines.yaml beside this file.
 //
-//   npm run sandcastle [-- --pipelines a,b]
+//   npm run sandcastle [-- [--pipelines a,b] [--run-dir <dir>]]
+//
+// runElsewhere runs the loop in a clone at the run directory when one is set (flag,
+// KASTELLAN_RUN_DIR or .sandcastle/.kastellan.env), and in place otherwise.
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
-import { startLoop, taskHandler, documentationHandler } from "@ylefoll/kastellan";
+import { runElsewhere, startLoop, taskHandler, documentationHandler } from "@ylefoll/kastellan";
 
-await startLoop({
+await runElsewhere(() => startLoop({
   handlers: [taskHandler, documentationHandler],
   sandbox: bwrap(),
   worktree: {
@@ -17,4 +20,4 @@ await startLoop({
   mergerModel: "claude-sonnet-5-5",
   reconcilerModel: "claude-sonnet-5-5",
   maxCycles: 100,
-});
+}));

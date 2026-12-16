@@ -34,7 +34,9 @@ pipeline handlers, the doc-maintenance logic and every prompt are in the release
 checkout supplies only what is this project's own:
 
 - `.sandcastle/main.mts`, a thin entry with no logic: handlers, sandbox, worktree set-up,
-  three model names and the cycle cap;
+  three model names and the cycle cap, with the loop's start wrapped in the release's
+  `runElsewhere` launcher (since 0.8.0), which runs it in a clone elsewhere when a run
+  directory is set;
 - `.sandcastle/pipelines.yaml`, the pipeline table: models and iteration budgets per
   pipeline, read once at start-up;
 - `.sandcastle/CODING_STANDARDS.md`, which the review prompt points at;
