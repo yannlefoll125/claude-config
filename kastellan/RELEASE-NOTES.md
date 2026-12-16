@@ -2,6 +2,10 @@
 
 Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
 
+## 0.7.0
+
+Nothing was recorded for this release.
+
 ## 0.6.0
 
 Nothing was recorded for this release.
