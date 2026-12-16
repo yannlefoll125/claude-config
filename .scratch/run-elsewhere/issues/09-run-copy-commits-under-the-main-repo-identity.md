@@ -11,7 +11,7 @@ the run copy the identity that the main repo commits under.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] Each time the launcher creates or refreshes the run copy, for a loop
@@ -30,3 +30,7 @@ the run copy the identity that the main repo commits under.
 - [ ] An in-place run is unchanged.
 - [ ] The test covering this runs with the global and system git
       configuration hidden, so it fails without the fix on any machine.
+
+## Comments
+
+Completed by Sandcastle.
