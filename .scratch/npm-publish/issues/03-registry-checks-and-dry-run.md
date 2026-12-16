@@ -16,7 +16,7 @@ reaches the registry.
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] When the login query fails, the script refuses with a message that
@@ -37,3 +37,7 @@ reaches the registry.
 - [ ] With `--dry-run`, no non-dry-run `npm publish` call is made.
 - [ ] `--dry-run` is the only accepted argument; anything else still exits 2.
 - [ ] The new tests pass with no network access.
+
+## Comments
+
+Completed by Sandcastle.
