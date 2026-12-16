@@ -8,7 +8,7 @@ stories 37, 38 and 40 (`../spec.md`).
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] With a run directory set by the process environment or by the settings
@@ -21,3 +21,7 @@ stories 37, 38 and 40 (`../spec.md`).
 - [ ] A run directory that is set but does not exist yet shows the same empty
       state as a project whose loop has never run, with no error.
 - [ ] Covered at the existing dashboard test seam.
+
+## Comments
+
+Completed by Sandcastle.
