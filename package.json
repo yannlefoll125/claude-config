@@ -7,6 +7,7 @@
     "test": "tests/run",
     "test:elsewhere": "scripts/test-elsewhere",
     "kastellan:release": "node kastellan/scripts/release.mjs",
+    "kastellan:publish": "node kastellan/scripts/publish.mjs",
     "kastellan:pack:snapshot": "node kastellan/scripts/pack-snapshot.mjs"
   },
   "devDependencies": {
