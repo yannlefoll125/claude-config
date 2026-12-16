@@ -9,6 +9,9 @@ const result = await runElsewhere(() => {
   console.log(`loop cwd=${process.cwd()}`);
   console.log(`loop argv=${process.argv.slice(2).join(" ")}`);
   console.log(`loop env=${process.env.KASTELLAN_RUN_DIR ?? "unset"}`);
+  console.log(`loop foo=${process.env.KASTELLAN_FOO ?? "unset"}`);
+  console.log(`loop bar=${process.env.KASTELLAN_BAR ?? "unset"}`);
+  console.log(`loop other=${process.env.OTHER ?? "unset"}`);
   if (mode === "commit") {
     writeFileSync("loop-made.txt", "from the loop\n");
     execFileSync("git", ["add", "-A"]);

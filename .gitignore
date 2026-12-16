@@ -5,3 +5,4 @@ dist/
 
 .sandcastle/.env
 .test-reports/
+.sandcastle/.kastellan.env

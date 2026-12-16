@@ -113,3 +113,58 @@ test_run_elsewhere_refuses_a_foreign_non_empty_directory() {
   case "$stderr" in *"not a clone"*) ;; *) fail "reason missing: $stderr";; esac
   [ -f "$RUNDIR/stuff" ] && [ ! -d "$RUNDIR/.git" ] || fail "directory touched"
 }
+
+settings() { mkdir -p "$MAIN/.sandcastle"; printf '%s\n' "$@" > "$MAIN/.sandcastle/.kastellan.env"; }
+
+test_run_elsewhere_settings_file_sets_the_run_dir_and_is_not_copied() {
+  make_run_fixture
+  settings "KASTELLAN_RUN_DIR=$RUNDIR"
+  FAKE_LOOP=none run entry
+  assert_status 0
+  assert_line "loop cwd=$(cd "$RUNDIR" && pwd -P)"
+  assert_line "loop env=unset"
+  [ ! -e "$RUNDIR/.sandcastle/.kastellan.env" ] || fail "settings file copied"
+}
+
+test_run_elsewhere_environment_beats_settings_file() {
+  make_run_fixture
+  settings "KASTELLAN_RUN_DIR=$TEST_TMP/from-file"
+  KASTELLAN_RUN_DIR="$RUNDIR" FAKE_LOOP=none run entry
+  assert_line "loop cwd=$(cd "$RUNDIR" && pwd -P)"
+  [ ! -e "$TEST_TMP/from-file" ] || fail "file won over environment"
+}
+
+test_run_elsewhere_flag_beats_settings_file() {
+  make_run_fixture
+  settings "KASTELLAN_RUN_DIR=$TEST_TMP/from-file"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_line "loop cwd=$(cd "$RUNDIR" && pwd -P)"
+  [ ! -e "$TEST_TMP/from-file" ] || fail "file won over flag"
+}
+
+test_run_elsewhere_settings_file_other_lines_load_without_overriding() {
+  make_run_fixture
+  settings "# c" "KASTELLAN_FOO=fromfile" "KASTELLAN_BAR=fromfile" "OTHER=x"
+  FAKE_LOOP=none KASTELLAN_BAR=fromenv run entry
+  assert_status 0
+  assert_line "loop foo=fromfile"
+  assert_line "loop bar=fromenv"
+  assert_line "loop other=unset"
+}
+
+test_run_elsewhere_tracked_settings_file_warns_and_continues() {
+  make_run_fixture
+  settings "KASTELLAN_FOO=1"
+  git -C "$MAIN" add -f .sandcastle/.kastellan.env
+  git -C "$MAIN" commit -qm track
+  FAKE_LOOP=none run entry
+  assert_status 0
+  case "$stderr$output" in *".sandcastle/.kastellan.env"*tracked*) ;; *) fail "no warning: $stderr";; esac
+}
+
+test_run_elsewhere_absent_settings_file_runs_in_place() {
+  make_run_fixture
+  FAKE_LOOP=none run entry
+  assert_status 0
+  assert_line "loop cwd=$(cd "$MAIN" && pwd -P)"
+}

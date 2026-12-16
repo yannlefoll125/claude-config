@@ -3,7 +3,7 @@
 // and brings the commits back: push to `kastellan/run/<source branch>`, then merge into the source
 // branch. Content moves between the two by git only.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 
 const git = (cwd: string, ...args: string[]): string =>
@@ -23,6 +23,42 @@ function takeRunDirFlag(argv: string[]): string | undefined {
     else i++;
   }
   return value;
+}
+
+/** The ignored settings file, relative to the main repo root. */
+export const SETTINGS_FILE = ".sandcastle/.kastellan.env";
+
+/** Reads the `KASTELLAN_*` lines of the settings file (`KEY=value`, `#` comments, optional quotes). Absent file: empty. */
+function readSettings(main: string): Record<string, string> {
+  const file = resolve(main, SETTINGS_FILE);
+  if (!existsSync(file)) return {};
+  const out: Record<string, string> = {};
+  for (const raw of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = /^\s*(?:export\s+)?(KASTELLAN_[A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(raw);
+    if (!m) continue;
+    out[m[1]!] = m[2]!.replace(/^(["'])(.*)\1$/, "$2");
+  }
+  return out;
+}
+
+/**
+ * Resolves the run-directory setting: the flag value, else the process environment, else the settings
+ * file in the main repo. Returns the absolute path, or undefined when none is set. Pure: reads the file only.
+ */
+export function resolveRunDir(main: string, flag?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const setting = flag || env.KASTELLAN_RUN_DIR || readSettings(main).KASTELLAN_RUN_DIR;
+  if (!setting) return undefined;
+  return isAbsolute(setting) ? resolve(setting) : resolve(main, setting);
+}
+
+/** Loads the settings file's other `KASTELLAN_*` lines into the environment, never overriding a set variable. */
+function loadSettings(main: string): void {
+  for (const [k, v] of Object.entries(readSettings(main))) {
+    if (k !== "KASTELLAN_RUN_DIR" && process.env[k] === undefined) process.env[k] = v;
+  }
+  if (tryGit(main, "ls-files", "--error-unmatch", SETTINGS_FILE) !== undefined) {
+    console.warn(`Warning: ${SETTINGS_FILE} is tracked by git; it should be ignored.`);
+  }
 }
 
 function refuse(reason: string): never {
@@ -58,13 +94,13 @@ function land(main: string, branch: string, result: string): string | undefined 
 
 export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
   const flag = takeRunDirFlag(process.argv);
-  const envDir = process.env.KASTELLAN_RUN_DIR;
+  const top = tryGit(process.cwd(), "rev-parse", "--show-toplevel");
+  const main = top === undefined ? undefined : real(top);
+  const runDir = main === undefined ? resolveRunDir(process.cwd(), flag) : resolveRunDir(main, flag);
+  if (main !== undefined) loadSettings(main);
   delete process.env.KASTELLAN_RUN_DIR;
-  const setting = flag ?? envDir;
-  if (!setting) return start();
+  if (!runDir || main === undefined) return start();
 
-  const main = real(git(process.cwd(), "rev-parse", "--show-toplevel"));
-  const runDir = isAbsolute(setting) ? resolve(setting) : resolve(main, setting);
   const branch = tryGit(main, "symbolic-ref", "--short", "HEAD");
 
   console.log(`\n>>> The loop runs elsewhere: run directory ${runDir}, source branch ${branch ?? "(detached HEAD)"}\n`);
