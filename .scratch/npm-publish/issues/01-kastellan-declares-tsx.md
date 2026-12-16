@@ -19,7 +19,7 @@ repo root or anything under `releases/`.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] `tsx` is in the kastellan package's `dependencies`, at the same version
@@ -36,3 +36,7 @@ repo root or anything under `releases/`.
       when `tsx` is not in the kastellan package's `dependencies`.
 - [ ] The typecheck of the package and the tests covering the changed files
       pass.
+
+## Comments
+
+Completed by Sandcastle.
