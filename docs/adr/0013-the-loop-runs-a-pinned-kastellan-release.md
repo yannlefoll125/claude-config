@@ -51,4 +51,6 @@ the table still can; the loop then refuses to start and names what is wrong.
   pinned and live then depends on how each path in the entry happens to be written, and it
   uses git refs as release management.
 - **Publishing to a registry.** Adds publishing and credentials for a package with one
-  consumer.
+  consumer. _Superseded by
+  [ADR-0014](./0014-kastellan-releases-are-also-published-to-the-public-npm-registry.md):
+  releases are also published for other projects; this repo keeps its `file:` pin._
