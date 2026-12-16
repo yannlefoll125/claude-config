@@ -138,8 +138,7 @@ function isWaiting(main: string, branch: string): boolean {
  * another branch is not touched. Returns an error text on failure.
  */
 function land(main: string, branch: string, result: string): string | undefined {
-  const current = tryGit(main, "symbolic-ref", "--short", "HEAD");
-  if (current !== branch) return `the main repo is no longer on ${branch}`;
+  if (tryGit(main, "symbolic-ref", "--short", "HEAD") !== branch) return `the main repo is no longer on ${branch}`;
   try { git(main, "merge", "-q", "--no-edit", result); return undefined; }
   catch (e) { return (e as Error).message.trim(); }
 }
@@ -147,14 +146,19 @@ function land(main: string, branch: string, result: string): string | undefined 
 const waitingText = (result: string, problem: string): string =>
   `The result is waiting on branch ${result}: ${problem}\nWhen ready, land it in the main repo with \`${LAND_HINT}\`.`;
 
-/** `kastellan run land`: prints the stored report, lands the current branch's result branch. Returns the text to print. */
-export function landWaiting(cwd: string = process.cwd()): string {
+/** The main repo, its checked-out branch and that branch's result branch, for the `kastellan run <command>` commands. */
+function currentRepo(cwd: string, command: string): { main: string; branch: string; result: string } {
   const top = tryGit(cwd, "rev-parse", "--show-toplevel");
-  if (top === undefined) throw new Error("kastellan run land: not inside a git repository");
+  if (top === undefined) throw new Error(`kastellan run ${command}: not inside a git repository`);
   const main = real(top);
   const branch = tryGit(main, "symbolic-ref", "--short", "HEAD");
-  if (!branch) throw new Error("kastellan run land: the main repo is on a detached HEAD");
-  const result = resultBranch(branch);
+  if (!branch) throw new Error(`kastellan run ${command}: the main repo is on a detached HEAD`);
+  return { main, branch, result: resultBranch(branch) };
+}
+
+/** `kastellan run land`: prints the stored report, lands the current branch's result branch. Returns the text to print. */
+export function landWaiting(cwd: string = process.cwd()): string {
+  const { main, branch, result } = currentRepo(cwd, "land");
   if (!isWaiting(main, branch)) return `No waiting result for ${branch}: nothing to land.`;
   const out: string[] = [];
   const runDir = resolveRunDir(main);
@@ -168,12 +172,7 @@ export function landWaiting(cwd: string = process.cwd()): string {
 
 /** `kastellan run discard`: deletes the current branch's result branch. Returns the text to print. */
 export function discardWaiting(cwd: string = process.cwd()): string {
-  const top = tryGit(cwd, "rev-parse", "--show-toplevel");
-  if (top === undefined) throw new Error("kastellan run discard: not inside a git repository");
-  const main = real(top);
-  const branch = tryGit(main, "symbolic-ref", "--short", "HEAD");
-  if (!branch) throw new Error("kastellan run discard: the main repo is on a detached HEAD");
-  const result = resultBranch(branch);
+  const { main, branch, result } = currentRepo(cwd, "discard");
   if (!isWaiting(main, branch)) return `No waiting result for ${branch}: nothing to discard.`;
   git(main, "branch", "-D", result);
   return `Discarded ${result}.`;
