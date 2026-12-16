@@ -32,6 +32,8 @@ const result = await runElsewhere(() => {
     execFileSync("git", ["-C", m, "add", "-A"]);
     execFileSync("git", ["-C", m, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "user commit"]);
   }
+  if (process.env.FAKE_UNTRACKED) writeFileSync(`${process.env.FAKE_UNTRACKED}/loop-made.txt`, "mine");
+  if (process.env.FAKE_SWITCH) execFileSync("git", ["-C", process.env.FAKE_SWITCH, "checkout", "-q", "-b", "other"]);
   if (process.env.FAKE_MAIN) { // the user commits in the main repo while the loop runs
     const m = process.env.FAKE_MAIN;
     writeFileSync(`${m}/user.txt`, "user\n");

@@ -301,3 +301,94 @@ test_run_elsewhere_incomplete_landing_names_the_step_and_fails() {
   assert_status 1
   case "$output" in *"Failed step: landing did not complete"*) ;; *) fail "step not named: $output";; esac
 }
+
+cli() { (cd "$MAIN" && "$REPO/node_modules/.bin/tsx" "$REPO/kastellan/src/cli.ts" "$@"); }
+
+test_run_elsewhere_incomplete_landing_names_the_land_command_and_leaves_merge_in_progress() {
+  make_run_fixture
+  FAKE_LOOP=commit FAKE_CONFLICT="$MAIN" run entry --run-dir "$RUNDIR"
+  assert_status 1
+  case "$stderr" in *"waiting on branch kastellan/run/main"*"kastellan run land"*) ;; *) fail "not told: $stderr";; esac
+  [ -f "$MAIN/.git/MERGE_HEAD" ] || fail "merge not left in progress"
+}
+
+test_run_elsewhere_landing_refused_for_overlapping_uncommitted_changes_leaves_the_tree() {
+  make_run_fixture
+  # the loop adds loop-made.txt; the user has an untracked file of that name when it lands
+  FAKE_LOOP=commit FAKE_UNTRACKED="$MAIN" run entry --run-dir "$RUNDIR"
+  assert_status 1
+  case "$stderr" in *"kastellan run land"*) ;; *) fail "land command not named: $stderr";; esac
+  assert_eq "mine" "$(cat "$MAIN/loop-made.txt")"
+  [ ! -f "$MAIN/.git/MERGE_HEAD" ] || fail "merge started"
+}
+
+test_run_elsewhere_main_repo_on_another_branch_is_not_touched() {
+  make_run_fixture
+  FAKE_LOOP=commit FAKE_SWITCH="$MAIN" run entry --run-dir "$RUNDIR"
+  assert_status 1
+  case "$stderr" in *"kastellan run land"*) ;; *) fail "land command not named: $stderr";; esac
+  assert_eq other "$(git -C "$MAIN" symbolic-ref --short HEAD)"
+  [ ! -f "$MAIN/loop-made.txt" ] || fail "main repo touched"
+  git -C "$MAIN" rev-parse -q --verify kastellan/run/main >/dev/null || fail "result branch missing"
+}
+
+test_run_elsewhere_land_command_lands_a_waiting_result_and_keeps_the_branch() {
+  make_run_fixture
+  FAKE_LOOP=commit FAKE_SWITCH="$MAIN" run entry --run-dir "$RUNDIR"
+  git -C "$MAIN" checkout -q main
+  run cli run land
+  assert_status 0
+  [ -f "$MAIN/loop-made.txt" ] || fail "not landed"
+  git -C "$MAIN" rev-parse -q --verify kastellan/run/main >/dev/null || fail "branch deleted"
+  run cli run land
+  assert_status 0
+  case "$output" in *"No waiting result"*) ;; *) fail "should say nothing waits: $output";; esac
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+}
+
+test_run_elsewhere_land_command_prints_the_stored_report() {
+  make_run_fixture
+  FAKE_LOOP=commit FAKE_SWITCH="$MAIN" run entry --run-dir "$RUNDIR"
+  git -C "$MAIN" checkout -q main
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run land
+  assert_line "Outcome: complete"
+}
+
+test_run_elsewhere_discard_deletes_the_waiting_result_and_is_a_no_op_otherwise() {
+  make_run_fixture
+  run cli run discard
+  assert_status 0
+  case "$output" in *"No waiting result"*) ;; *) fail "no-op text: $output";; esac
+  FAKE_LOOP=commit FAKE_SWITCH="$MAIN" run entry --run-dir "$RUNDIR"
+  git -C "$MAIN" checkout -q main
+  run cli run discard
+  assert_status 0
+  ! git -C "$MAIN" rev-parse -q --verify kastellan/run/main >/dev/null || fail "branch kept"
+  [ ! -f "$MAIN/loop-made.txt" ] || fail "landed"
+}
+
+test_run_elsewhere_start_is_refused_while_a_result_waits_and_leaves_the_copy_alone() {
+  make_run_fixture
+  FAKE_LOOP=commit FAKE_SWITCH="$MAIN" run entry --run-dir "$RUNDIR"
+  git -C "$MAIN" checkout -q main
+  touch "$RUNDIR/marker"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should refuse"
+  case "$stderr" in *"kastellan run land"*"kastellan run discard"*) ;; *) fail "commands not named: $stderr";; esac
+  case "$output" in *"loop cwd"*) fail "loop ran";; esac
+}
+
+test_run_elsewhere_contained_result_branch_does_not_trip_the_guard() {
+  make_run_fixture
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
+  assert_status 0
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+}
+
+test_run_elsewhere_usage_lists_land_and_discard() {
+  make_run_fixture
+  run cli
+  case "$stderr" in *"run land"*"run discard"*) ;; *) fail "usage: $stderr";; esac
+}

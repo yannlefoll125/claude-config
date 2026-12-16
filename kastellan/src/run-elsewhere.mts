@@ -122,13 +122,61 @@ function installDependencies(runDir: string): void {
   writeFileSync(record, lockText);
 }
 
-/** Merges the result branch into the source branch of the main repo. Returns an error text on failure. */
+const resultBranch = (branch: string): string => `kastellan/run/${branch}`;
+const LAND_HINT = "kastellan run land";
+
+/** True when the result branch exists in the main repo and holds commits the source branch lacks. */
+function isWaiting(main: string, branch: string): boolean {
+  const result = resultBranch(branch);
+  if (tryGit(main, "rev-parse", "--verify", "-q", `refs/heads/${result}`) === undefined) return false;
+  return git(main, "rev-list", "--count", `${branch}..${result}`) !== "0";
+}
+
+/**
+ * Merges the result branch into the source branch of the main repo: fast-forward, else merge commit.
+ * A conflict leaves the merge in progress; a merge git refuses leaves the tree as it was; a main repo on
+ * another branch is not touched. Returns an error text on failure.
+ */
 function land(main: string, branch: string, result: string): string | undefined {
-  if (tryGit(main, "symbolic-ref", "--short", "HEAD") !== branch) {
-    return `the main repo is no longer on ${branch}`;
-  }
+  const current = tryGit(main, "symbolic-ref", "--short", "HEAD");
+  if (current !== branch) return `the main repo is no longer on ${branch}`;
   try { git(main, "merge", "-q", "--no-edit", result); return undefined; }
-  catch (e) { return (e as Error).message; }
+  catch (e) { return (e as Error).message.trim(); }
+}
+
+const waitingText = (result: string, problem: string): string =>
+  `The result is waiting on branch ${result}: ${problem}\nWhen ready, land it in the main repo with \`${LAND_HINT}\`.`;
+
+/** `kastellan run land`: prints the stored report, lands the current branch's result branch. Returns the text to print. */
+export function landWaiting(cwd: string = process.cwd()): string {
+  const top = tryGit(cwd, "rev-parse", "--show-toplevel");
+  if (top === undefined) throw new Error("kastellan run land: not inside a git repository");
+  const main = real(top);
+  const branch = tryGit(main, "symbolic-ref", "--short", "HEAD");
+  if (!branch) throw new Error("kastellan run land: the main repo is on a detached HEAD");
+  const result = resultBranch(branch);
+  if (!isWaiting(main, branch)) return `No waiting result for ${branch}: nothing to land.`;
+  const out: string[] = [];
+  const runDir = resolveRunDir(main);
+  const report = runDir && resolve(runDir, REPORT_FILE);
+  if (report && existsSync(report)) out.push(readFileSync(report, "utf8"));
+  const problem = land(main, branch, result);
+  if (problem) throw new Error(`${out.join("\n")}${waitingText(result, problem)}`);
+  out.push(`Landed ${result} into ${branch}.`);
+  return out.join("\n");
+}
+
+/** `kastellan run discard`: deletes the current branch's result branch. Returns the text to print. */
+export function discardWaiting(cwd: string = process.cwd()): string {
+  const top = tryGit(cwd, "rev-parse", "--show-toplevel");
+  if (top === undefined) throw new Error("kastellan run discard: not inside a git repository");
+  const main = real(top);
+  const branch = tryGit(main, "symbolic-ref", "--short", "HEAD");
+  if (!branch) throw new Error("kastellan run discard: the main repo is on a detached HEAD");
+  const result = resultBranch(branch);
+  if (!isWaiting(main, branch)) return `No waiting result for ${branch}: nothing to discard.`;
+  git(main, "branch", "-D", result);
+  return `Discarded ${result}.`;
 }
 
 export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
@@ -150,6 +198,9 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
     refuse(`the run directory ${runDir} is inside the main repo ${main}`);
   }
 
+  if (isWaiting(main, branch)) {
+    refuse(`the result branch ${resultBranch(branch)} holds commits that are not in ${branch}. Land them with \`${LAND_HINT}\` or throw them away with \`kastellan run discard\`, then start again`);
+  }
   warnUncommitted(main);
   const envFile = resolve(main, ENV_FILE);
   if (!existsSync(envFile)) throw new Error(`run elsewhere stopped: the main repo has no ${ENV_FILE} (${envFile})`);
@@ -159,7 +210,7 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
   copyFileSync(envFile, resolve(runDir, ENV_FILE));
   installDependencies(runDir);
   const startSha = git(runDir, "rev-parse", "HEAD");
-  const result = `kastellan/run/${branch}`;
+  const result = resultBranch(branch);
 
   const home = process.cwd();
   process.chdir(runDir);
@@ -186,7 +237,7 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
       const problem = land(main, branch, result);
       if (problem) {
         failures.push(`landing did not complete: ${problem}`);
-        console.error(`The result is waiting on branch ${result}: ${problem}`);
+        console.error(waitingText(result, problem));
       }
     }
   }

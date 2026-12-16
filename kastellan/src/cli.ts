@@ -2,6 +2,7 @@
 // kastellan CLI. `dashboard [trackerRoot] [--port <n>]` serves the dashboard for the cwd project. Tracker commands: `tracker list [--types a,b] | view <id> | close <id>`.
 import { parseArgs } from "node:util";
 import { startDashboard } from "./dashboard/server.mts";
+import { discardWaiting, landWaiting } from "./run-elsewhere.mts";
 import { init } from "./init.mts";
 import { pipelineNames } from "./pipelines.mts";
 import { formatReport, release, releasable, unrelease } from "./release.mts";
@@ -41,6 +42,10 @@ try {
       const entries = (cmd === "release" ? release : unrelease)(positionals);
       console.log(values.json ? JSON.stringify(entries, null, 2) : formatReport(entries));
     }
+  } else if (group === "run" && cmd === "land") {
+    console.log(landWaiting());
+  } else if (group === "run" && cmd === "discard") {
+    console.log(discardWaiting());
   } else if (group === "pipelines") {
     console.log(pipelineNames(cmd).join("\n"));
   } else if (group === "init") {
@@ -61,7 +66,7 @@ try {
     console.log(`Scaffolded ${r.dir} (${r.files.join(", ")})`);
     if (r.steps) console.log(r.steps.join("\n"));
   } else {
-    console.error("usage: kastellan init [--template <t>] [flags] | dashboard [trackerRoot] [--port <n>] | pipelines [file] | tracker list [--types a,b] | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]");
+    console.error("usage: kastellan init [--template <t>] [flags] | dashboard [trackerRoot] [--port <n>] | run land | run discard | pipelines [file] | tracker list [--types a,b] | view <id> | close <id> | release [targets...] [--json] | unrelease <targets...> [--json]");
     process.exit(2);
   }
 } catch (e) {
