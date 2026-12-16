@@ -497,6 +497,46 @@ test_run_elsewhere_stranded_commits_are_rescued_and_the_run_stops_at_the_guard()
   case "$output" in *"loop cwd"*) fail "loop ran";; esac
 }
 
+test_run_elsewhere_leftover_audit_log_is_committed_rescued_and_lands_with_other_dirt_discarded() {
+  make_run_fixture
+  hide_git_identity
+  printf '.sandcastle/.env\nnode_modules/\n' > "$MAIN/.gitignore"
+  git -C "$MAIN" commit -qam track
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  echo line1 > "$RUNDIR/.sandcastle/audit.jsonl"
+  git -C "$RUNDIR" add .sandcastle/audit.jsonl
+  echo line2 >> "$RUNDIR/.sandcastle/audit.jsonl"
+  echo junk >> "$RUNDIR/base.txt"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should refuse"
+  case "$output" in *"Rescued"*) ;; *) fail "no rescue line: $output";; esac
+  assert_eq "sandcastle-audit: commit leftover log from earlier session" "$(git -C "$MAIN" log -1 --format=%s kastellan/run/main)"
+  assert_eq ".sandcastle/audit.jsonl" "$(git -C "$MAIN" show --format= --name-only kastellan/run/main)"
+  assert_eq base "$(git -C "$RUNDIR" show HEAD~1:base.txt)"
+  KASTELLAN_RUN_DIR="$RUNDIR" run cli run land
+  assert_status 0
+  assert_eq 2 "$(git -C "$MAIN" show main:.sandcastle/audit.jsonl | wc -l)"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  assert_eq base "$(cat "$RUNDIR/base.txt")"
+}
+
+test_run_elsewhere_leftover_audit_log_that_cannot_be_committed_refuses_before_the_refresh() {
+  make_run_fixture
+  printf '.sandcastle/.env\n' > "$MAIN/.gitignore"
+  git -C "$MAIN" commit -qam track
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  echo line1 > "$RUNDIR/.sandcastle/audit.jsonl"
+  mkdir -p "$RUNDIR/.git/hooks"
+  printf '#!/bin/sh\nexit 1\n' > "$RUNDIR/.git/hooks/pre-commit"
+  chmod +x "$RUNDIR/.git/hooks/pre-commit"
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should refuse"
+  case "$stderr" in *"$RUNDIR"*audit.jsonl*) ;; *) fail "message lacks run copy or audit log: $stderr";; esac
+  assert_eq line1 "$(cat "$RUNDIR/.sandcastle/audit.jsonl")"
+}
+
 test_run_elsewhere_clean_copy_refresh_prints_no_rescue() {
   make_run_fixture
   FAKE_LOOP=none run entry --run-dir "$RUNDIR"

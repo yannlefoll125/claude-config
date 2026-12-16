@@ -33,3 +33,7 @@ run copy and then follows the existing path for stranded commits (spec,
       discarded by the refresh as today; a leftover audit log beside them is
       still committed first, alone.
 - [ ] A run copy with a clean audit log is refreshed with no extra output.
+
+## Comments
+
+- Done: `commitLeftoverAudit` in `kastellan/src/run-elsewhere.mts` commits a leftover audit log alone (identity copied first) before the stranded-commit rescue; a failed commit refuses naming the run copy and audit log. Two tests added in `tests/run-elsewhere.sh`.

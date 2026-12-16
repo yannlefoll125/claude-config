@@ -6,6 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { constants as osConstants } from "node:os";
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { AUDIT_LOG_PATH, commitAuditLog } from "./audit-git.mts";
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -129,6 +130,27 @@ function rescueStranded(main: string, runDir: string, branch: string): boolean {
   return true;
 }
 
+/** Writes the main repo's effective git identity into the run copy's local config; nothing when it has none. */
+function copyIdentity(main: string, runDir: string): void {
+  for (const key of ["user.name", "user.email"]) {
+    const value = tryGit(main, "config", "--get", key);
+    if (value) git(runDir, "config", "--local", key, value);
+  }
+}
+
+/**
+ * Commits an audit log an earlier run left uncommitted in the run copy, alone, so the refresh cannot
+ * destroy it; the commit is then stranded and rescued like any other. Refuses when the commit cannot be made.
+ */
+function commitLeftoverAudit(main: string, runDir: string): void {
+  if (!existsSync(resolve(runDir, ".git")) || !isCloneOf(main, runDir)) return;
+  if (tryGit(runDir, "rev-parse", "--verify", "-q", "HEAD") === undefined) return;
+  if (!tryGit(runDir, "status", "--porcelain", "--", AUDIT_LOG_PATH)) return;
+  copyIdentity(main, runDir);
+  try { commitAuditLog(runDir, "sandcastle-audit: commit leftover log from earlier session"); }
+  catch (e) { refuse(`could not commit the leftover audit log ${AUDIT_LOG_PATH} in the run copy ${runDir}; the lines are still there: ${(e as Error).message.trim()}`); }
+}
+
 /** Creates the run copy, or refreshes it to the source branch's tip. Untracked files survive. */
 function prepareRunCopy(main: string, runDir: string, branch: string): void {
   const entries = existsSync(runDir) ? readdirSync(runDir).filter((f) => f !== LOCK_FILE) : [];
@@ -140,10 +162,7 @@ function prepareRunCopy(main: string, runDir: string, branch: string): void {
   } else if (!isCloneOf(main, runDir)) {
     refuse(`${runDir} is not empty and is not a clone of ${main}`);
   }
-  for (const key of ["user.name", "user.email"]) {
-    const value = tryGit(main, "config", "--get", key);
-    if (value) git(runDir, "config", "--local", key, value);
-  }
+  copyIdentity(main, runDir);
   git(runDir, "fetch", "-q", "origin");
   git(runDir, "checkout", "-q", "-f", "-B", branch, `origin/${branch}`);
 }
@@ -270,6 +289,7 @@ function beginRun(main: string, runDir: string, branch: string | undefined, kind
 
   const release = takeLock(runDir);
   try {
+    commitLeftoverAudit(main, runDir);
     rescueStranded(main, runDir, branch);
     if (kind === "loop" && isWaiting(main, branch)) {
       refuse(`the result branch ${resultBranch(branch)} holds commits that are not in ${branch}. Land them with \`${LAND_HINT}\` or throw them away with \`kastellan run discard\`, then start again`);
