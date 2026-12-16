@@ -138,6 +138,8 @@ function copyIdentity(main: string, runDir: string): void {
   }
 }
 
+const auditLogIsDirty = (runDir: string): boolean => !!tryGit(runDir, "status", "--porcelain", "--", AUDIT_LOG_PATH);
+
 /**
  * Commits an audit log an earlier run left uncommitted in the run copy, alone, so the refresh cannot
  * destroy it; the commit is then stranded and rescued like any other. Refuses when the commit cannot be made.
@@ -145,7 +147,7 @@ function copyIdentity(main: string, runDir: string): void {
 function commitLeftoverAudit(main: string, runDir: string): void {
   if (!existsSync(resolve(runDir, ".git")) || !isCloneOf(main, runDir)) return;
   if (tryGit(runDir, "rev-parse", "--verify", "-q", "HEAD") === undefined) return;
-  if (!tryGit(runDir, "status", "--porcelain", "--", AUDIT_LOG_PATH)) return;
+  if (!auditLogIsDirty(runDir)) return;
   copyIdentity(main, runDir);
   try { commitAuditLog(runDir, "sandcastle-audit: commit leftover log from earlier session"); }
   catch (e) { refuse(`could not commit the leftover audit log ${AUDIT_LOG_PATH} in the run copy ${runDir}; the lines are still there: ${(e as Error).message.trim()}`); }
@@ -429,7 +431,7 @@ function outcomeReport(runDir: string, kind: string, from: string, to: string, f
     `Tickets set to done (${done.length}):`, list(done),
     `Logs: ${resolve(runDir, ".sandcastle/logs")}`,
     ...failures.map((f) => `Failed step: ${f}`),
-    ...(tryGit(runDir, "status", "--porcelain", "--", AUDIT_LOG_PATH)
+    ...(auditLogIsDirty(runDir)
       ? [`Audit log not committed: ${resolve(runDir, AUDIT_LOG_PATH)} (the lines stay there; the next run commits them first)`]
       : []),
     "",
