@@ -209,7 +209,7 @@ test_release_with_a_reused_gate_runs_no_npm_ci_and_ignores_a_stale_install() {
 
 test_release_refuses_when_npm_ci_fails() {
   make_release_fixture
-  node -e 'const f="package.json",p=require("./"+f);p.dependencies.nope="1.0.0";require("fs").writeFileSync(f,JSON.stringify(p,null,2))' 2>/dev/null || (cd "$FX" && node -e 'const f="package.json",p=require("./"+f);p.dependencies.nope="1.0.0";require("fs").writeFileSync(f,JSON.stringify(p,null,2))')
+  (cd "$FX" && node -e 'const p=require("./package.json");p.dependencies.nope="1.0.0";require("fs").writeFileSync("package.json",JSON.stringify(p,null,2))')
   git -C "$FX" commit -qam outofsync
   GATE_MARK="$TEST_TMP/gate-ran" run release
   refusal_check "npm ci"

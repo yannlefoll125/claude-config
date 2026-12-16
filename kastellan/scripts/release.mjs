@@ -2,8 +2,9 @@
 // Cuts and pins a kastellan release from the project in the current directory, or stops and
 // leaves the tree as it found it. Never commits, tags or pushes.
 //   node kastellan/scripts/release.mjs [patch|minor|major]      (default minor)
-// Sequence: parse level, refuse a dirty tree, run the gate (`npm ci` then `npm test`, or reuse a green report), bump the version,
-// name the release in the notes, pack into releases/, install the tarball at the root, verify.
+// Sequence: parse level, refuse a dirty tree, run the gate (`npm ci` then `npm test`, or reuse a
+// green report), bump the version, name the release in the notes, pack into releases/, install the
+// tarball at the root, verify.
 // A failure or interrupt after the first change restores tracked files and removes the tarball.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
