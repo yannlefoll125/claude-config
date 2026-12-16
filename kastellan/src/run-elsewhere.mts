@@ -3,7 +3,7 @@
 // and brings the commits back: push to `kastellan/run/<source branch>`, then merge into the source
 // branch. Content moves between the two by git only.
 import { execFileSync } from "node:child_process";
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 const git = (cwd: string, ...args: string[]): string =>
@@ -267,58 +267,58 @@ export async function runElsewhere<T>(start: () => T | Promise<T>): Promise<T> {
 
   const release = takeLock(runDir);
   try {
-  rescueStranded(main, runDir, branch);
-  if (isWaiting(main, branch)) {
-    refuse(`the result branch ${resultBranch(branch)} holds commits that are not in ${branch}. Land them with \`${LAND_HINT}\` or throw them away with \`kastellan run discard\`, then start again`);
-  }
-  warnUncommitted(main);
-  const envFile = resolve(main, ENV_FILE);
-  if (!existsSync(envFile)) throw new Error(`run elsewhere stopped: the main repo has no ${ENV_FILE} (${envFile})`);
+    rescueStranded(main, runDir, branch);
+    if (isWaiting(main, branch)) {
+      refuse(`the result branch ${resultBranch(branch)} holds commits that are not in ${branch}. Land them with \`${LAND_HINT}\` or throw them away with \`kastellan run discard\`, then start again`);
+    }
+    warnUncommitted(main);
+    const envFile = resolve(main, ENV_FILE);
+    if (!existsSync(envFile)) throw new Error(`run elsewhere stopped: the main repo has no ${ENV_FILE} (${envFile})`);
 
-  prepareRunCopy(main, runDir, branch);
-  mkdirSync(resolve(runDir, ".sandcastle"), { recursive: true });
-  copyFileSync(envFile, resolve(runDir, ENV_FILE));
-  installDependencies(runDir);
-  const startSha = git(runDir, "rev-parse", "HEAD");
-  const result = resultBranch(branch);
+    prepareRunCopy(main, runDir, branch);
+    mkdirSync(resolve(runDir, ".sandcastle"), { recursive: true });
+    copyFileSync(envFile, resolve(runDir, ENV_FILE));
+    installDependencies(runDir);
+    const startSha = git(runDir, "rev-parse", "HEAD");
+    const result = resultBranch(branch);
 
-  const home = process.cwd();
-  process.chdir(runDir);
-  let interrupted = false;
-  let onSignal: () => void = () => {};
-  const signalled = new Promise<never>((_, reject) => {
-    onSignal = () => { interrupted = true; reject(new Error("interrupted")); };
-  });
-  signalled.catch(() => {});
-  const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM"];
-  for (const sig of signals) process.on(sig, onSignal);
-  let outcome: { value: T } | { error: unknown };
-  try { outcome = { value: await Promise.race([Promise.resolve().then(start), signalled]) }; }
-  catch (error) { outcome = { error }; }
-  for (const sig of signals) process.off(sig, onSignal);
-  process.chdir(home);
+    const home = process.cwd();
+    process.chdir(runDir);
+    let interrupted = false;
+    let onSignal: () => void = () => {};
+    const signalled = new Promise<never>((_, reject) => {
+      onSignal = () => { interrupted = true; reject(new Error("interrupted")); };
+    });
+    signalled.catch(() => {});
+    const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM"];
+    for (const sig of signals) process.on(sig, onSignal);
+    let outcome: { value: T } | { error: unknown };
+    try { outcome = { value: await Promise.race([Promise.resolve().then(start), signalled]) }; }
+    catch (error) { outcome = { error }; }
+    for (const sig of signals) process.off(sig, onSignal);
+    process.chdir(home);
 
-  const failures: string[] = [];
-  const endSha = git(runDir, "rev-parse", "HEAD");
-  if (endSha !== startSha) {
-    try { git(runDir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${result}`); }
-    catch (e) { failures.push(`push failed: ${(e as Error).message.trim()}`); }
-    if (failures.length === 0) {
-      const problem = land(main, branch, result);
-      if (problem) {
-        failures.push(`landing did not complete: ${problem}`);
-        console.error(waitingText(result, problem));
+    const failures: string[] = [];
+    const endSha = git(runDir, "rev-parse", "HEAD");
+    if (endSha !== startSha) {
+      try { git(runDir, "push", "-q", "--force", "origin", `HEAD:refs/heads/${result}`); }
+      catch (e) { failures.push(`push failed: ${(e as Error).message.trim()}`); }
+      if (failures.length === 0) {
+        const problem = land(main, branch, result);
+        if (problem) {
+          failures.push(`landing did not complete: ${problem}`);
+          console.error(waitingText(result, problem));
+        }
       }
     }
-  }
-  const kind = interrupted ? "interrupted" : "error" in outcome ? "failed" : "complete";
-  const report = outcomeReport(runDir, kind, startSha, endSha, failures);
-  writeFileSync(resolve(runDir, REPORT_FILE), report);
-  console.log(report);
-  if (failures.length > 0) process.exitCode = 1;
-  if (interrupted) { process.exitCode = process.exitCode || 130; release(); process.exit(); }
-  if ("error" in outcome) throw outcome.error;
-  return outcome.value;
+    const kind = interrupted ? "interrupted" : "error" in outcome ? "failed" : "complete";
+    const report = outcomeReport(runDir, kind, startSha, endSha, failures);
+    writeFileSync(resolve(runDir, REPORT_FILE), report);
+    console.log(report);
+    if (failures.length > 0) process.exitCode = 1;
+    if (interrupted) { process.exitCode = process.exitCode || 130; release(); process.exit(); }
+    if ("error" in outcome) throw outcome.error;
+    return outcome.value;
   } finally { release(); }
 }
 
