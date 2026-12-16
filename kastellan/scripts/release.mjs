@@ -2,7 +2,7 @@
 // Cuts and pins a kastellan release from the project in the current directory, or stops and
 // leaves the tree as it found it. Never commits, tags or pushes.
 //   node kastellan/scripts/release.mjs [patch|minor|major]      (default minor)
-// Sequence: parse level, refuse a dirty tree, run the gate (`npm test`), bump the version,
+// Sequence: parse level, refuse a dirty tree, run the gate (`npm ci` then `npm test`, or reuse a green report), bump the version,
 // name the release in the notes, pack into releases/, install the tarball at the root, verify.
 // A failure or interrupt after the first change restores tracked files and removes the tarball.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -62,10 +62,6 @@ if (pinned !== pkg.version) {
 if (existsSync(tarPath)) {
   die(`${tarRel} already exists and is never overwritten. Delete it yourself if it is a stray, or pick another level.`);
 }
-const ls = spawnSync(npm, ["ls", "--all"], { cwd: root, encoding: "utf8" });
-if (ls.status !== 0) {
-  die(`the installed packages do not match the lockfile. Run \`npm install\` (or \`npm ci\`) and try again.\n${ls.stdout}${ls.stderr}`);
-}
 
 // The gate: the project's standard test command, output passed through, no way to skip it.
 // A full, unfiltered, green record of exactly this commit (clean tree at start and end) in the
@@ -99,7 +95,9 @@ const reused = reusableReport();
 if (reused) {
   console.log(`release: gate: reused, not run again: a full green test run of ${startCommit.slice(0, 7)} finished at ${reused.endedAt}`);
 } else {
-  console.log("release: gate: no full green report of this commit; running `npm test`");
+  console.log("release: gate: no full green report of this commit; running `npm ci` first, then `npm test`");
+  const ci = spawnSync(npm, ["ci"], { cwd: root, stdio: "inherit" });
+  if (ci.status !== 0) die(`\`npm ci\` failed (exited ${ci.status ?? ci.signal}); nothing was changed and the suite did not run`);
   const gate = spawnSync(npm, ["test"], { cwd: root, stdio: "inherit" });
   if (gate.status !== 0) die(`the gate failed (npm test exited ${gate.status ?? gate.signal}); nothing was changed`);
 }
@@ -120,7 +118,7 @@ function rollback() {
     const tracked = touched.filter((f) => git("ls-files", f).trim());
     execFileSync("git", ["checkout", "HEAD", "--", ...tracked], { cwd: root, stdio: "inherit" });
     rmSync(tarPath, { force: true });
-    if (installStarted) run(npm, ["install"]);
+    if (installStarted) run(npm, ["ci"]);
   } catch (e) {
     console.error(`${me}: restore failed too: ${e.message}. Run \`git status\` and \`git checkout HEAD -- .\` by hand.`);
   }
@@ -197,5 +195,5 @@ ${files.map((l) => `  ${l}`).join("\n")}
 Suggested commit message:
   kastellan: release ${version}
 
-Way back: revert that commit, then run \`npm install\`. Earlier tarballs stay in ${RELEASES}/.
-Before the commit: discard instead with \`git checkout HEAD -- .\`, \`git clean -f ${RELEASES}\`, \`npm install\`.`);
+Way back: revert that commit, then run \`npm ci\`. Earlier tarballs stay in ${RELEASES}/.
+Before the commit: discard instead with \`git checkout HEAD -- .\`, \`git clean -f ${RELEASES}\`, \`npm ci\`.`);

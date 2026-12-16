@@ -181,12 +181,49 @@ test_release_refuses_when_the_target_tarball_exists() {
   assert_clean_tree
 }
 
-test_release_refuses_when_installed_packages_do_not_match_the_lockfile() {
+test_release_repairs_a_stale_install_before_the_suite_runs() {
   make_release_fixture
   rm -rf "$FX/node_modules/@fx"
+  echo x > "$FX/node_modules/stray"
+  release_marked
+  assert_status 0
+  [ -e "$TEST_TMP/gate-ran" ] || fail "the suite did not run"
+  [ ! -e "$FX/node_modules/stray" ] || fail "npm ci did not run"
+  case "$output" in *"npm ci"*) ;; *) fail "npm ci not announced: $output";; esac
+  assert_eq 0.2.0 "$(version_of)"
+}
+
+test_release_with_a_reused_gate_runs_no_npm_ci_and_ignores_a_stale_install() {
+  make_release_fixture
+  put_record
+  rm -rf "$FX/node_modules/@fx"
+  local real; real="$(command -v npm)"
+  mkdir -p "$TEST_TMP/bin"
+  printf '#!/bin/sh\necho "$1" >> "%s/npm-calls"\nexec "%s" "$@"\n' "$TEST_TMP" "$real" > "$TEST_TMP/bin/npm"
+  chmod +x "$TEST_TMP/bin/npm"
+  PATH="$TEST_TMP/bin:$PATH" release_marked
+  gate_reuse_check reused
+  ! grep -qx ci "$TEST_TMP/npm-calls" || fail "npm ci ran"
+  assert_eq 0.2.0 "$(version_of)"
+}
+
+test_release_refuses_when_npm_ci_fails() {
+  make_release_fixture
+  node -e 'const f="package.json",p=require("./"+f);p.dependencies.nope="1.0.0";require("fs").writeFileSync(f,JSON.stringify(p,null,2))' 2>/dev/null || (cd "$FX" && node -e 'const f="package.json",p=require("./"+f);p.dependencies.nope="1.0.0";require("fs").writeFileSync(f,JSON.stringify(p,null,2))')
+  git -C "$FX" commit -qam outofsync
   GATE_MARK="$TEST_TMP/gate-ran" run release
-  refusal_check "npm install"
-  [ ! -e "$FX/node_modules/@fx/pkg" ] || fail "a reinstall happened"
+  refusal_check "npm ci"
+}
+
+test_release_rollback_reinstalls_with_npm_ci() {
+  make_release_fixture
+  put_record
+  echo x > "$FX/node_modules/stray"
+  FX_SMOKE_FAIL=1 run release
+  [ "$status" -ne 0 ] || fail "expected non-zero"
+  [ ! -e "$FX/node_modules/stray" ] || fail "rollback did not run npm ci"
+  grep -q '0.1.0' "$FX/node_modules/@fx/pkg/package.json" || fail "installed package not restored"
+  assert_clean_tree
 }
 
 test_release_refuses_when_the_source_moves_during_the_gate() {
