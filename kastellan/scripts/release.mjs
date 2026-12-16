@@ -213,5 +213,7 @@ ${files.map((l) => `  ${l}`).join("\n")}
 Suggested commit message:
   kastellan: release ${version}
 
+After the commit: publish it with \`npm run kastellan:publish\`.
+
 Way back: revert that commit, then run \`npm ci\`. Earlier tarballs stay in ${RELEASES}/.
 Before the commit: discard instead with \`git checkout HEAD -- .\`, \`git clean -f ${RELEASES}\`, \`npm ci\`.`);
