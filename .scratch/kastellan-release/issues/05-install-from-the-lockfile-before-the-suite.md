@@ -11,7 +11,7 @@ step 2 and the "Stale-install check" note (`../spec.md`).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] When no test report is reused, the release runs `npm ci` at the
@@ -51,3 +51,5 @@ step 2 and the "Stale-install check" note (`../spec.md`).
       version.
 
 ## Comments
+
+Completed by Sandcastle.
