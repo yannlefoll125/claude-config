@@ -1,0 +1,115 @@
+# The run-elsewhere launcher, driven through a fixture entry in a throwaway git repo.
+# No test runs the launcher against this repo.
+
+make_run_fixture() {
+  MAIN="$TEST_TMP/main"
+  RUNDIR="$TEST_TMP/run"
+  mkdir -p "$MAIN"
+  git -C "$MAIN" init -q -b main
+  git -C "$MAIN" config user.email t@t
+  git -C "$MAIN" config user.name t
+  echo base > "$MAIN/base.txt"
+  git -C "$MAIN" add -A
+  git -C "$MAIN" commit -qm init
+}
+
+entry() { (cd "$MAIN" && "$REPO/node_modules/.bin/tsx" "$REPO/tests/run-elsewhere.mts" "$@"); }
+
+test_run_elsewhere_without_a_setting_runs_in_place_and_prints_nothing_new() {
+  make_run_fixture
+  FAKE_LOOP=commit run entry --pipelines a
+  assert_status 0
+  assert_line "loop cwd=$(cd "$MAIN" && pwd -P)"
+  assert_line "loop argv=--pipelines a"
+  assert_line "result=loop-result"
+  case "$output" in *elsewhere*) fail "printed the elsewhere line: $output";; esac
+  [ -z "$(git -C "$MAIN" branch --list 'kastellan/*')" ] || fail "a result branch was created"
+  [ -f "$MAIN/loop-made.txt" ] || fail "loop did not run in place"
+}
+
+test_run_elsewhere_runs_in_a_copy_and_lands_by_fast_forward() {
+  make_run_fixture
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR" --pipelines a
+  assert_status 0
+  first="$(head -n3 <<<"$output" | grep -F 'runs elsewhere')"
+  [ -n "$first" ] || fail "no visible elsewhere line near the top: $output"
+  case "$first" in *"$RUNDIR"*main*) ;; *) fail "line lacks path or branch: $first";; esac
+  assert_line "loop cwd=$(cd "$RUNDIR" && pwd -P)"
+  assert_line "loop argv=--pipelines a"
+  assert_line "loop env=unset"
+  assert_line "result=loop-result"
+  [ -f "$MAIN/loop-made.txt" ] || fail "result not landed in the source branch"
+  assert_eq "loop commit" "$(git -C "$MAIN" log -1 --format=%s)"
+  assert_eq "$(git -C "$MAIN" rev-parse main)" "$(git -C "$MAIN" rev-parse kastellan/run/main)"
+  assert_eq 2 "$(git -C "$MAIN" rev-list --count main)"
+}
+
+test_run_elsewhere_flag_beats_environment_and_relative_dir_resolves_against_main_repo() {
+  make_run_fixture
+  KASTELLAN_RUN_DIR="$TEST_TMP/from-env" FAKE_LOOP=none run entry --run-dir ../rel
+  assert_status 0
+  assert_line "loop cwd=$(cd "$TEST_TMP/rel" && pwd -P)"
+  [ ! -e "$TEST_TMP/from-env" ] || fail "environment variable won over the flag"
+}
+
+test_run_elsewhere_environment_variable_alone_sets_the_run_dir_and_is_hidden_from_the_loop() {
+  make_run_fixture
+  KASTELLAN_RUN_DIR="$RUNDIR" FAKE_LOOP=none run entry
+  assert_status 0
+  assert_line "loop cwd=$(cd "$RUNDIR" && pwd -P)"
+  assert_line "loop env=unset"
+}
+
+test_run_elsewhere_refresh_resets_to_the_source_tip_and_keeps_untracked_files() {
+  make_run_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  echo keep > "$RUNDIR/untracked.log"
+  echo more >> "$MAIN/base.txt"
+  git -C "$MAIN" commit -qam second
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  assert_eq "$(git -C "$MAIN" rev-parse main)" "$(git -C "$RUNDIR" rev-parse HEAD)"
+  [ -f "$RUNDIR/untracked.log" ] || fail "untracked file lost"
+}
+
+test_run_elsewhere_no_commit_means_no_result_branch() {
+  make_run_fixture
+  FAKE_LOOP=none run entry --run-dir "$RUNDIR"
+  assert_status 0
+  [ -z "$(git -C "$MAIN" branch --list 'kastellan/*')" ] || fail "result branch pushed without commits"
+}
+
+test_run_elsewhere_lands_with_a_merge_commit_when_the_source_branch_moved() {
+  make_run_fixture
+  FAKE_LOOP=commit FAKE_MAIN="$MAIN" run entry --run-dir "$RUNDIR"
+  assert_status 0
+  [ -f "$MAIN/loop-made.txt" ] && [ -f "$MAIN/user.txt" ] || fail "both lines of work must survive"
+  assert_eq 2 "$(git -C "$MAIN" rev-list --parents -1 main | wc -w | awk '{print $1-1}')" "merge commit parents"
+}
+
+test_run_elsewhere_refuses_a_detached_head() {
+  make_run_fixture
+  git -C "$MAIN" checkout -q --detach
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should refuse"
+  case "$stderr" in *"detached HEAD"*) ;; *) fail "reason missing: $stderr";; esac
+  [ ! -e "$RUNDIR" ] || fail "run directory touched"
+}
+
+test_run_elsewhere_refuses_a_run_directory_inside_the_main_repo() {
+  make_run_fixture
+  FAKE_LOOP=commit run entry --run-dir inside
+  [ "$status" -ne 0 ] || fail "should refuse"
+  case "$stderr" in *"inside the main repo"*) ;; *) fail "reason missing: $stderr";; esac
+  [ ! -e "$MAIN/inside" ] || fail "run directory created"
+}
+
+test_run_elsewhere_refuses_a_foreign_non_empty_directory() {
+  make_run_fixture
+  mkdir -p "$RUNDIR"; echo x > "$RUNDIR/stuff"
+  FAKE_LOOP=commit run entry --run-dir "$RUNDIR"
+  [ "$status" -ne 0 ] || fail "should refuse"
+  case "$stderr" in *"not a clone"*) ;; *) fail "reason missing: $stderr";; esac
+  [ -f "$RUNDIR/stuff" ] && [ ! -d "$RUNDIR/.git" ] || fail "directory touched"
+}

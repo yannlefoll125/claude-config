@@ -1,8 +1,8 @@
 // Typecheck target only (never run): the thin entry this repo will run. No logic of its own.
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
-import { startLoop, taskHandler, documentationHandler } from "@ylefoll/kastellan";
+import { runElsewhere, startLoop, taskHandler, documentationHandler } from "@ylefoll/kastellan";
 
-await startLoop({
+await runElsewhere(() => startLoop({
   handlers: [taskHandler, documentationHandler],
   sandbox: bwrap(),
   worktree: {
@@ -13,4 +13,4 @@ await startLoop({
   mergerModel: "claude-sonnet-5-5",
   reconcilerModel: "claude-sonnet-5-5",
   maxCycles: 100,
-});
+}));

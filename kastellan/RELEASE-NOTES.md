@@ -2,6 +2,12 @@
 
 Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
 
+## Unreleased
+
+### Added
+
+- **The `runElsewhere` launcher**: wrap the loop's start in the thin entry, `await runElsewhere(() => startLoop({...}))`. With `--run-dir <dir>` or `KASTELLAN_RUN_DIR` set, the loop runs in a clone of the main repo at that directory, and its commits land in the source branch through `kastellan/run/<source branch>`. With neither set, the loop runs in place as before. Not a breaking change.
+
 ## 0.7.0
 
 Nothing was recorded for this release.
