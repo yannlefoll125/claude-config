@@ -14,6 +14,7 @@ non-zero by this alone; the audit log is a record of the run, not its work.
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 - [ ] At the end of a run elsewhere, when the run copy's audit log still has
       uncommitted changes, the outcome report carries one more line saying

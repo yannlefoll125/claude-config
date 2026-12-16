@@ -13,6 +13,7 @@ run copy and then follows the existing path for stranded commits (spec,
 **Blocked by:** 09
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 - [ ] At the start of a run elsewhere, when the run copy's audit log has
       uncommitted changes (staged or not) and nothing else tracked is

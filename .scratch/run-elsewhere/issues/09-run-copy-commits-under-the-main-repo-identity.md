@@ -12,6 +12,7 @@ the run copy the identity that the main repo commits under.
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-agent
+**Labels:** Sandcastle
 
 - [ ] Each time the launcher creates or refreshes the run copy, for a loop
       run or for a command run in the run copy, it writes the identity that
