@@ -76,10 +76,15 @@ test_run_elsewhere_refresh_resets_to_the_source_tip_and_keeps_untracked_files() 
   [ -f "$RUNDIR/untracked.log" ] || fail "untracked file lost"
 }
 
-test_run_elsewhere_run_copy_commits_under_the_main_repo_identity_and_follows_changes() {
-  make_run_fixture
+# No global identity, and git refuses to guess one: only repo-local config can supply it.
+hide_git_identity() {
   : > "$TEST_TMP/empty-gitconfig"
   export GIT_CONFIG_GLOBAL="$TEST_TMP/empty-gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true
+}
+
+test_run_elsewhere_run_copy_commits_under_the_main_repo_identity_and_follows_changes() {
+  make_run_fixture
+  hide_git_identity
   git -C "$MAIN" config user.name "Main Person"
   git -C "$MAIN" config user.email main@example.com
   FAKE_LOOP=ident run entry --run-dir "$RUNDIR"
@@ -96,8 +101,7 @@ test_run_elsewhere_run_copy_commits_under_the_main_repo_identity_and_follows_cha
 
 test_run_elsewhere_writes_no_identity_when_the_main_repo_has_none() {
   make_run_fixture
-  : > "$TEST_TMP/empty-gitconfig"
-  export GIT_CONFIG_GLOBAL="$TEST_TMP/empty-gitconfig" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true
+  hide_git_identity
   git -C "$MAIN" config --unset user.name
   git -C "$MAIN" config --unset user.email
   FAKE_LOOP=none run entry --run-dir "$RUNDIR"
