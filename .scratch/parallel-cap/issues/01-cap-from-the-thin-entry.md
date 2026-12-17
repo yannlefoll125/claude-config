@@ -20,7 +20,7 @@ defines "ticket sandbox", "cap" and "slot".
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The loop's options accept an optional `maxParallelSandboxes`; a thin
@@ -59,3 +59,7 @@ defines "ticket sandbox", "cap" and "slot".
 - [ ] The release notes list the option under "Unreleased", not as a breaking
       change. The package version is not changed.
 - [ ] The dashboard, the recorder and `status.json` are unchanged.
+
+## Comments
+
+Completed by Sandcastle.
