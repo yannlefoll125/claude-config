@@ -257,15 +257,28 @@ const CAP_OPTION = "the thin entry's maxParallelSandboxes option";
 /** The cap and where it came from: the flag, then the variable, then the thin entry's option. Only the winner is validated. */
 function resolveCap(argv: string[], env: NodeJS.ProcessEnv, option: unknown): { cap: number; source: string } | undefined {
   const { values } = parseArgs({ args: argv, options: { "max-parallel": { type: "string" } }, strict: false, allowPositionals: true });
-  let value: unknown, source: string;
-  if (values["max-parallel"] !== undefined) { value = values["max-parallel"] === true ? "" : values["max-parallel"]; source = CAP_FLAG; }
-  else if (env.KASTELLAN_MAX_PARALLEL !== undefined) { value = env.KASTELLAN_MAX_PARALLEL; source = CAP_ENV; }
-  else if (option !== undefined) { value = option; source = CAP_OPTION; }
-  else return undefined;
-  const n = typeof value === "string" ? (/^\d+$/.test(value) ? Number(value) : NaN) : value;
-  if (typeof n !== "number" || !Number.isInteger(n) || n < 1)
+  const flag = values["max-parallel"];
+
+  let value: unknown;
+  let source: string;
+  if (flag !== undefined) {
+    value = flag === true ? "" : flag; // a flag with no value parses as `true`
+    source = CAP_FLAG;
+  } else if (env.KASTELLAN_MAX_PARALLEL !== undefined) {
+    value = env.KASTELLAN_MAX_PARALLEL;
+    source = CAP_ENV;
+  } else if (option !== undefined) {
+    value = option;
+    source = CAP_OPTION;
+  } else {
+    return undefined;
+  }
+
+  // Strings must be plain digits ("2.5", "abc", "" and "-1" are not); numbers from the option are checked as given.
+  const cap = typeof value === "string" ? (/^\d+$/.test(value) ? Number(value) : NaN) : value;
+  if (typeof cap !== "number" || !Number.isInteger(cap) || cap < 1)
     throw new Refusal(`kastellan loop: the parallel cap must be a positive integer; got ${value === "" ? '""' : String(value)} from ${source}`);
-  return { cap: n, source };
+  return { cap, source };
 }
 
 /** Wraps the handler-facing `createSandbox` and `run` so they hold a slot: a sandbox until it closes, a run for its duration. */
@@ -305,8 +318,9 @@ async function cycles(opts: LoopOptions): Promise<void> {
 
   const tableFile = opts.pipelinesFile ?? resolve(cwd, PIPELINES_FILE);
   const { settings, overrides } = await validateTable(tableFile, handlers);
-  const types = selectPipelines(opts.argv ?? process.argv.slice(2), handlers.map((h) => h.name));
-  const capped = resolveCap(opts.argv ?? process.argv.slice(2), process.env, opts.maxParallelSandboxes);
+  const argv = opts.argv ?? process.argv.slice(2);
+  const types = selectPipelines(argv, handlers.map((h) => h.name));
+  const capped = resolveCap(argv, process.env, opts.maxParallelSandboxes);
   const prompts = resolvePrompts(cwd, tableFile, handlers.filter((h) => types.includes(h.name)), overrides);
 
   // Only a leftover dirty audit log is auto-committed; any other dirt refuses, before any agent runs.
