@@ -12,4 +12,5 @@ await startLoop({
   mergerModel: "claude-sonnet-5-5",
   reconcilerModel: "claude-sonnet-5-5",
   maxCycles: 100,
+  // maxParallelSandboxes: 3, // most ticket sandboxes open at once; absent means no cap
 });

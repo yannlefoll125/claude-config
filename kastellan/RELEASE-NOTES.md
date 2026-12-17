@@ -2,6 +2,11 @@
 
 Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
 
+## Unreleased
+### Added
+
+- **`maxParallelSandboxes` loop option**: caps how many ticket sandboxes are open at once, across all handlers; a handler's one-shot run through `ctx.run` also holds a slot. Waiting tickets stay in the same cycle and get slots in the order they asked. The loop prints the cap, and a line when a request waits and when it gets its slot. A value that is not a positive integer refuses the start. Without it nothing changes. Not a breaking change.
+
 ## 0.10.0
 ### Added
 

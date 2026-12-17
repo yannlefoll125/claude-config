@@ -237,3 +237,61 @@ test_task_runs_two_tickets_on_two_branches() {
 - sandcastle/e-02" "$(lp_js 't.merger.promptArgs.BRANCHES')"
   assert_eq "2" "$(lp_js 't.closes.length')"
 }
+
+# --- the parallel cap (maxParallelSandboxes) ---
+
+cap_lp() { local cap="$1"; shift; mkdir "$TEST_TMP/repo"; TEST_CAP="$cap" lp "$@" "$TEST_TMP/repo"; }
+
+test_loop_cap_absent_opens_all_tickets_at_once_and_prints_no_cap_line() {
+  mkdir "$TEST_TMP/repo"; lp task-two-held "$TEST_TMP/repo"; assert_status 0
+  assert_eq 2 "$(lp_js 't.peak')"
+  case "$output" in *"apped at"*|*"sandbox slot"*) fail "cap line without a cap: $output" ;; esac
+}
+
+test_loop_cap_of_one_runs_tickets_one_after_another_and_merges_once() {
+  cap_lp 1 task-two-held; assert_status 0
+  assert_eq 1 "$(lp_js 't.peak')"
+  assert_eq "2" "$(lp_js 't.calls.filter(c=>c.name==="implementer").length')"
+  assert_eq 1 "$(lp_js 't.names.filter(n=>n==="merger").length')"
+  assert_eq "sandcastle/e-01|sandcastle/e-02" "$(lp_js 't.events.filter(e=>e.startsWith("open:")).map(e=>e.slice(5)).join("|")')"
+  assert_eq "open:sandcastle/e-01|close:sandcastle/e-01|open:sandcastle/e-02|close:sandcastle/e-02" "$(lp_js 't.events.filter(e=>/^(open|close):/.test(e)).join("|")')"
+}
+
+test_loop_cap_prints_start_wait_and_got_slot_lines() {
+  cap_lp 1 task-two-held; assert_status 0
+  case "$output" in *"capped at 1 (from the thin entry's maxParallelSandboxes option)"*) ;; *) fail "start line: $output" ;; esac
+  case "$output" in *"sandcastle/e-02 waits for a sandbox slot (1 open, cap 1)"*) ;; *) fail "wait line: $output" ;; esac
+  case "$output" in *"sandcastle/e-02 got its sandbox slot"*) ;; *) fail "got line: $output" ;; esac
+  case "$output" in *"sandcastle/e-01 waits"*|*"sandcastle/e-01 got"*) fail "first ticket printed: $output" ;; esac
+}
+
+test_loop_cap_is_shared_by_two_handlers() {
+  cap_lp 1 cap-two; assert_status 0
+  assert_eq 1 "$(lp_js 't.peak')"
+  assert_eq 2 "$(lp_js 't.calls.filter(c=>c.name.startsWith("impl-")).length')"
+}
+
+test_loop_cap_slot_is_freed_when_creating_a_sandbox_fails() {
+  cap_lp 1 cap-create-fails; assert_status 0
+  case "$output" in *"handler alpha failed: Error: create failed"*) ;; *) fail "create failure: $output" ;; esac
+  assert_eq "impl-beta" "$(lp_js 't.calls.filter(c=>c.name.startsWith("impl-")).map(c=>c.name).join("|")')"
+}
+
+test_loop_cap_one_shot_run_holds_a_slot_for_its_duration() {
+  cap_lp 1 cap-oneshot; assert_status 0
+  assert_eq "start:oneshot|end:oneshot|open:sandcastle/e-02" "$(lp_js 't.events.filter(e=>/oneshot|^open:/.test(e)).join("|")')"
+}
+
+test_loop_cap_planner_and_merger_run_under_a_cap_of_1() {
+  cap_lp 1 dispatch; assert_status 0
+  assert_eq "planner|impl-alpha|impl-beta|merger|reconciler|planner" "$(lp_js 't.names.join("|")')"
+}
+
+test_loop_cap_refuses_bad_values_before_the_planner_naming_the_source() {
+  local v
+  for v in 0 -1 2.5 abc; do
+    rm -rf "$TEST_TMP/repo"; cap_lp "$v" dispatch; assert_status 1
+    case "$output" in *"got $v from the thin entry's maxParallelSandboxes option"*) ;; *) fail "refusal for $v: $output" ;; esac
+    assert_eq "[]" "$(lp_js 'JSON.stringify(t.names)')"
+  done
+}

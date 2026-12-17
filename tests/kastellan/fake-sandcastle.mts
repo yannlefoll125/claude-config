@@ -18,6 +18,8 @@ export type ScriptedRun = {
   iterations?: number;
   /** Commit this file on the run's branch (the sandbox's, else the current one) in the fake's repo. */
   commit?: { file: string; content?: string };
+  /** Hold the run (after it started) until this promise settles; the test releases it. */
+  hold?: Promise<void>;
 };
 
 /** One started run: its name, the options it was started with, and the sandbox branch (if any). */
@@ -53,8 +55,11 @@ const resultLine = (session: string, i: number) =>
     session_id: session,
   });
 
-export function createFake(scripts: ScriptedRun[], fakeOpts: { repo?: string } = {}): SandcastleModule & { log: string[]; calls: RecordedRun[] } {
+export function createFake(scripts: ScriptedRun[], fakeOpts: { repo?: string; failCreate?: string[] } = {}): SandcastleModule & { log: string[]; calls: RecordedRun[]; events: string[]; peak: () => number } {
   const log: string[] = [];
+  /** "open:<branch>" / "close:<branch>" for sandboxes, "start:<name>" / "end:<name>" for runs. */
+  const events: string[] = [];
+  let open = 0, peak = 0;
   const calls: RecordedRun[] = [];
   let sessionSeq = 0;
 
@@ -68,6 +73,8 @@ export function createFake(scripts: ScriptedRun[], fakeOpts: { repo?: string } =
     const script = take(options.name);
     log.push(`run:${script.name}`);
     calls.push({ name: options.name, options: options as Record<string, unknown>, ...(branch ? { branch } : {}) });
+    events.push(`start:${script.name}`);
+    if (script.hold) await script.hold;
     const iterations = script.iterations ?? 1;
     const emit = options.logging?.type === "file" ? options.logging.onAgentStreamEvent : undefined;
     const iterationResults = [];
@@ -77,10 +84,11 @@ export function createFake(scripts: ScriptedRun[], fakeOpts: { repo?: string } =
       emit?.({ type: "raw", line: resultLine(session, i) } as never);
       iterationResults.push({ sessionId: session, sessionFilePath: `/fake/transcripts/${session}.jsonl` });
     }
-    if (script.failWith) throw new Error(script.failWith);
+    if (script.failWith) { events.push(`end:${script.name}`); throw new Error(script.failWith); }
     const made = script.commit && fakeOpts.repo
       ? [commitOnBranch(fakeOpts.repo, branch, script.commit.file, script.commit.content ?? `${script.commit.file}\n`)]
       : [];
+    events.push(`end:${script.name}`);
     return {
       iterations: iterationResults as never,
       completionSignal: script.completionSignal,
@@ -101,6 +109,8 @@ export function createFake(scripts: ScriptedRun[], fakeOpts: { repo?: string } =
       interactive: async () => ({ commits: [], exitCode: 0 }),
       close: async () => {
         log.push(`close:${branch}`);
+        events.push(`close:${branch}`);
+        open--;
         return {};
       },
       [Symbol.asyncDispose]: async () => {},
@@ -109,10 +119,15 @@ export function createFake(scripts: ScriptedRun[], fakeOpts: { repo?: string } =
   return {
     run: (o) => play(o as never),
     createSandbox: async (options) => {
+      if (fakeOpts.failCreate?.includes(options.branch!)) throw new Error(`create failed: ${options.branch}`);
       log.push(`createSandbox:${options.branch}`);
+      events.push(`open:${options.branch}`);
+      peak = Math.max(peak, ++open);
       return fakeSandbox(options.branch);
     },
     log,
     calls,
+    events,
+    peak: () => peak,
   };
 }

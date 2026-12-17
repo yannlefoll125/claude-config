@@ -13,4 +13,5 @@ await runElsewhere(() => startLoop({
   mergerModel: "claude-sonnet-5-5",
   reconcilerModel: "claude-sonnet-5-5",
   maxCycles: 100,
+  maxParallelSandboxes: 3,
 }));

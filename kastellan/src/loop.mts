@@ -15,6 +15,7 @@ import { commitAuditLog, guardDirtyTree } from "./audit-git.mts";
 import { reconcileGate, reconcilerPromptArgs, runReconcilerLeg, type DocFailureFlag } from "./doc-maintenance.mts";
 import { createDropin } from "./dropin.mts";
 import type { InstrumentedRun, InstrumentedSandbox, Meta, SandcastleModule } from "./instrument.mts";
+import { createLimiter, type Limiter } from "./limiter.mts";
 import { loadPipelineTable, PIPELINES_FILE } from "./pipelines.mts";
 import { listOpen, listReady, type Ticket } from "./tracker.ts";
 
@@ -77,6 +78,8 @@ export interface LoopOptions {
   mergerModel: string;
   reconcilerModel: string;
   maxCycles?: number;
+  /** The most ticket sandboxes (and handler one-shot runs) open at once. Absent: no cap. A positive integer. */
+  maxParallelSandboxes?: number;
   /** The Sandcastle module to drive; default is the real one. Runs are instrumented either way. */
   sandcastle?: SandcastleModule;
   /** Working directory of the project; default ".". */
@@ -247,6 +250,35 @@ function selectPipelines(argv: string[], all: string[]): string[] {
   return [...new Set(names)];
 }
 
+const CAP_SOURCE = "the thin entry's maxParallelSandboxes option";
+
+/** The cap from the thin entry's option: undefined when absent; a refusal when not a positive integer. */
+function resolveCap(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1)
+    throw new Refusal(`kastellan loop: the parallel cap must be a positive integer; got ${String(value)} from ${CAP_SOURCE}`);
+  return value;
+}
+
+/** Wraps the handler-facing `createSandbox` and `run` so they hold a slot: a sandbox until it closes, a run for its duration. */
+function capContext(ctx: HandlerContext, limiter: Limiter): HandlerContext {
+  const createSandbox: HandlerContext["createSandbox"] = async (options) => {
+    const release = await limiter.acquire(options.branch ?? "(unnamed sandbox)");
+    let sb: InstrumentedSandbox;
+    try { sb = await ctx.createSandbox(options); } catch (e) { release(); throw e; }
+    return {
+      ...sb,
+      close: async () => { try { return await sb.close(); } finally { release(); } },
+      [Symbol.asyncDispose]: async () => { try { await sb[Symbol.asyncDispose](); } finally { release(); } },
+    };
+  };
+  const run = (async (options: { name?: string }) => {
+    const release = await limiter.acquire(options.name ?? "(one-shot run)");
+    try { return await (ctx.run as (o: unknown) => Promise<unknown>)(options); } finally { release(); }
+  }) as InstrumentedRun;
+  return { ...ctx, createSandbox, run };
+}
+
 /** Runs the loop. A refusal prints its message and exits non-zero (after the audit log is committed). */
 export async function startLoop(opts: LoopOptions): Promise<void> {
   try {
@@ -266,6 +298,7 @@ async function cycles(opts: LoopOptions): Promise<void> {
   const tableFile = opts.pipelinesFile ?? resolve(cwd, PIPELINES_FILE);
   const { settings, overrides } = await validateTable(tableFile, handlers);
   const types = selectPipelines(opts.argv ?? process.argv.slice(2), handlers.map((h) => h.name));
+  const cap = resolveCap(opts.maxParallelSandboxes);
   const prompts = resolvePrompts(cwd, tableFile, handlers.filter((h) => types.includes(h.name)), overrides);
 
   // Only a leftover dirty audit log is auto-committed; any other dirt refuses, before any agent runs.
@@ -277,7 +310,14 @@ async function cycles(opts: LoopOptions): Promise<void> {
   const { run, createSandbox, setCycle, markFailed } = dropin;
   const agent = (model: string): AgentProvider => realSandcastle.claudeCode(model);
   const isAheadOfHead = makeIsAheadOfHead(cwd);
-  const ctx: HandlerContext = { run, createSandbox, sandbox: opts.sandbox, worktree, agent, isAheadOfHead, markFailed };
+  let ctx: HandlerContext = { run, createSandbox, sandbox: opts.sandbox, worktree, agent, isAheadOfHead, markFailed };
+  if (cap !== undefined) {
+    console.log(`Parallel ticket sandboxes capped at ${cap} (from ${CAP_SOURCE}).`);
+    ctx = capContext(ctx, createLimiter(cap, {
+      onWait: (label, open) => console.log(`  ${label} waits for a sandbox slot (${open} open, cap ${cap}).`),
+      onGrant: (label) => console.log(`  ${label} got its sandbox slot.`),
+    }));
+  }
 
   try {
     for (let cycle = 1; cycle <= maxCycles; cycle++) {

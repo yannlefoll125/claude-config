@@ -464,6 +464,8 @@ test_init_loop_template_content_and_flags() {
   grep -q 'CLAUDE_CODE_OAUTH_TOKEN=$' "$S/.env.example" || fail "env example"
   assert_eq ".env logs worktrees status.json" "$(tr '\n' ' ' < "$S/.gitignore" | sed 's/ $//')"
   assert_eq 2 "$(grep -c 'claude-' "$S/pipelines.yaml")"
+  grep -q '^  // maxParallelSandboxes: 3,' "$S/main.mts" || fail "cap option line missing"
+  assert_eq 1 "$(grep -c 'maxParallelSandboxes' "$S/main.mts")"
   run grep -Eq 'process\.argv|\bif\b|\bfor\b|\bwhile\b|parseArgs' "$S/main.mts"
   assert_status 1
 }

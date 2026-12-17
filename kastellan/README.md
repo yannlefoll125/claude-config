@@ -136,6 +136,7 @@ await startLoop({
 | `worktree` | `hooks` run in each worktree sandbox; `copyToWorktree` lists files copied into it. Default none. |
 | `plannerModel`, `mergerModel`, `reconcilerModel` | model names for those three runs. Required. |
 | `maxCycles` | cycle cap. Default 100. |
+| `maxParallelSandboxes` | the most ticket sandboxes open at once, whichever handler opened them; a handler's one-shot run through `ctx.run` also holds a slot while it runs. Tickets beyond the cap wait in the same cycle, served in the order they asked; the loop prints the cap at start, a line when a request waits and a line when it gets its slot. A positive integer, otherwise the loop refuses to start. Default none: no cap, no cap lines. |
 | `pipelinesFile` | the pipeline table. Default `.sandcastle/pipelines.yaml` under `cwd`. |
 | `cwd` | project directory. Default `.`. |
 | `argv` | arguments to read `--pipelines` from. Default the process's own. |
@@ -231,6 +232,7 @@ export const myHandler: Handler = {
 - `settings` is optional: a Standard Schema validator (zod works). It sees the table entry with the loop-owned `prompt` items removed.
 - `legs` is optional: leg name to the default prompt file (a path from the project root, or an absolute one such as `shippedPrompt(name)` for a file shipped in the package).
 - `run(tickets, ctx, settings, prompts)` gets the planned tickets of its type for the cycle (the work-list entry plus `plannedTitle` and `branch`), the validated settings, and one resolved absolute prompt path per leg. `ctx` has instrumented `run` and `createSandbox`, the `sandbox` provider, the `worktree` set-up, `agent(model)`, `isAheadOfHead(branch)` and `markFailed`.
+- With `maxParallelSandboxes` set, `ctx.createSandbox` waits for a free slot and the sandbox holds it until it closes; `ctx.run` holds one while it runs. A handler that holds one ticket sandbox while it opens a second, or makes a one-shot run, can stall at a cap of 1. Neither shipped handler does.
 - It returns `{ completed, docFlags? }`: the branches it finished, each with the tickets to close. It never merges or closes.
 
 ## Compatibility

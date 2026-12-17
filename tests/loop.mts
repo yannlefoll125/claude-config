@@ -83,6 +83,10 @@ const planB = { id: B, title: "Plan B", branch: "sandcastle/e-02" };
 let scripts: ScriptedRun[] = [];
 let handlers: unknown[] = [stub("alpha"), stub("beta")];
 let maxCycles: number | undefined;
+const capEnv = process.env.TEST_CAP;
+const maxParallelSandboxes = capEnv === undefined ? undefined : capEnv === "abc" ? ("abc" as never) : Number(capEnv);
+// A hold that the test releases: the runs below wait for it, and it opens after 150 ms.
+const released = new Promise<void>((r) => setTimeout(r, 150));
 let extraLeft = false;
 if (mode.startsWith("table-")) {
   if (tableMode === "bad-settings") handlers = [{ ...stub("alpha"), settings: z.object({ implement: z.object({ model: z.string() }) }) }, stub("beta")];
@@ -103,6 +107,7 @@ if (mode.startsWith("table-")) {
     ahead: [plan(planA), { name: "implementer" }, ...tail, { name: "merger" }, plan()],
     "nothing": [plan(planA), { name: "implementer" }, { name: "implementer-escalated" }, plan()],
     "doc-fails": [plan(planA), { name: "implementer", ...c("a.txt") }, { name: "reviewer" }, { name: "documenter", failWith: "doc boom" }, { name: "documenter", failWith: "doc boom" }, { name: "merger" }, { name: "reconciler" }, plan()],
+    "two-held": [plan(planA, planB), { name: "implementer", hold: released, ...c("a.txt") }, { name: "implementer", hold: released, ...c("b.txt") }, { name: "reviewer" }, { name: "reviewer" }, { name: "documenter" }, { name: "documenter" }, { name: "merger" }, plan()],
     two: [plan(planA, planB), { name: "implementer", ...c("a.txt") }, { name: "implementer", ...c("b.txt") }, { name: "reviewer" }, { name: "reviewer" }, { name: "documenter" }, { name: "documenter" }, { name: "merger" }, plan()],
   };
   scripts = cases[taskMode]!;
@@ -119,13 +124,25 @@ else if (mode === "dispatch") {
   scripts = [plan(planA, planB), { name: "impl-alpha", commit: { file: "docs/shared.md" } }, { name: "merger" }, { name: "reconciler" }, plan()];
 } else if (mode === "no-merge") {
   scripts = [plan(planA), { name: "impl-alpha" }, plan()];
+} else if (mode === "cap-two") {
+  // Two stub handlers, one ticket each, both held until released: they race for the slots.
+  scripts = [plan(planA, planB), { name: "impl-alpha", hold: released, commit: { file: "a.txt" } }, { name: "impl-beta", hold: released, commit: { file: "b.txt" } }, { name: "merger" }, { name: "reconciler" }, plan()];
+} else if (mode === "cap-create-fails") {
+  scripts = [plan(planA, planB), { name: "impl-beta", commit: { file: "b.txt" } }, { name: "merger" }, { name: "reconciler" }, plan()];
+} else if (mode === "cap-oneshot") {
+  const oneshot: Handler = { name: "alpha", run: async (tickets, ctx) => {
+    await ctx.run({ name: "oneshot", maxIterations: 1, agent: ctx.agent("m"), sandbox: ctx.sandbox, promptFile: "x.md" } as never);
+    return { completed: [] };
+  } };
+  handlers = [oneshot, stub("beta")];
+  scripts = [plan(planA, planB), { name: "oneshot", hold: released }, { name: "impl-beta" }, plan()];
 } else if (mode === "cap") {
   maxCycles = 2;
   scripts = [plan(planA), { name: "impl-alpha" }, plan(planA), { name: "impl-alpha" }, plan(planA)];
   extraLeft = true;
 }
 
-const fake = createFake(scripts, { repo });
+const fake = createFake(scripts, { repo, failCreate: mode === "cap-create-fails" ? ["sandcastle/e-01"] : [] });
 process.on("exit", () => {
   const names = fake.calls.map((c) => c.name);
   const call = (n: string) => fake.calls.find((c) => c.name === n)?.options as Record<string, unknown> | undefined;
@@ -134,11 +151,12 @@ process.on("exit", () => {
     planner: call("planner"), merger: call("merger"), reconciler: call("reconciler"),
     calls: fake.calls.map((c) => ({ name: c.name, branch: c.branch, model: ((c.options.agent as { model?: string } | undefined)?.model), maxIterations: c.options.maxIterations, promptFile: c.options.promptFile })),
     audit: (() => { try { return readFileSync(join(repo, ".sandcastle/audit.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } })(),
+    events: fake.events, peak: fake.peak(),
     closes: fake.log.filter((l) => l.startsWith("close:")),
     branches: fake.calls.filter((c) => c.branch).map((c) => c.branch),
   }));
 });
 await startLoop({
   handlers: handlers as Handler[], sandbox: undefined as never, plannerModel: "m-plan", mergerModel: "m-merge",
-  reconcilerModel: "m-rec", sandcastle: fake, maxCycles, argv: extraArgs, worktree: { hooks: { sandbox: { onSandboxReady: [{ command: "true" }] } }, copyToWorktree: ["node_modules"] },
+  reconcilerModel: "m-rec", sandcastle: fake, maxCycles, maxParallelSandboxes, argv: extraArgs, worktree: { hooks: { sandbox: { onSandboxReady: [{ command: "true" }] } }, copyToWorktree: ["node_modules"] },
 });
