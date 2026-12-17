@@ -295,3 +295,46 @@ test_loop_cap_refuses_bad_values_before_the_planner_naming_the_source() {
     assert_eq "[]" "$(lp_js 'JSON.stringify(t.names)')"
   done
 }
+
+test_loop_cap_flag_beats_variable_beats_option() {
+  mkdir "$TEST_TMP/repo"; TEST_CAP=3 KASTELLAN_MAX_PARALLEL=2 lp dispatch "$TEST_TMP/repo" --max-parallel 1; assert_status 0
+  case "$output" in *"capped at 1 (from the --max-parallel flag)"*) ;; *) fail "flag: $output" ;; esac
+  rm -rf "$TEST_TMP/repo"; mkdir "$TEST_TMP/repo"; TEST_CAP=3 KASTELLAN_MAX_PARALLEL=2 lp dispatch "$TEST_TMP/repo"; assert_status 0
+  case "$output" in *"capped at 2 (from the KASTELLAN_MAX_PARALLEL environment variable)"*) ;; *) fail "env: $output" ;; esac
+  rm -rf "$TEST_TMP/repo"; mkdir "$TEST_TMP/repo"; TEST_CAP=3 lp dispatch "$TEST_TMP/repo"; assert_status 0
+  case "$output" in *"capped at 3 (from the thin entry's maxParallelSandboxes option)"*) ;; *) fail "option: $output" ;; esac
+}
+
+test_loop_cap_flag_works_in_both_forms_with_pipelines_flag() {
+  local form
+  for form in "--max-parallel 1" "--max-parallel=1"; do
+    rm -rf "$TEST_TMP/repo"; mkdir "$TEST_TMP/repo"
+    lp task-two-held "$TEST_TMP/repo" --pipelines task $form; assert_status 0
+    assert_eq 1 "$(lp_js 't.peak')"
+    case "$output" in *"capped at 1 (from the --max-parallel flag)"*) ;; *) fail "$form: $output" ;; esac
+  done
+}
+
+test_loop_cap_from_variable_alone_is_in_force() {
+  mkdir "$TEST_TMP/repo"; KASTELLAN_MAX_PARALLEL=1 lp task-two-held "$TEST_TMP/repo"; assert_status 0
+  assert_eq 1 "$(lp_js 't.peak')"
+}
+
+test_loop_cap_refuses_bad_flag_and_variable_values_naming_the_source() {
+  local v
+  for v in 0 -1 2.5 abc ""; do
+    rm -rf "$TEST_TMP/repo"; mkdir "$TEST_TMP/repo"; lp dispatch "$TEST_TMP/repo" "--max-parallel=$v"; assert_status 1
+    case "$output" in *"from the --max-parallel flag"*) ;; *) fail "flag $v: $output" ;; esac
+    assert_eq "[]" "$(lp_js 'JSON.stringify(t.names)')"
+    rm -rf "$TEST_TMP/repo"; mkdir "$TEST_TMP/repo"; KASTELLAN_MAX_PARALLEL="$v" lp dispatch "$TEST_TMP/repo"; assert_status 1
+    case "$output" in *"from the KASTELLAN_MAX_PARALLEL environment variable"*) ;; *) fail "env $v: $output" ;; esac
+    assert_eq "[]" "$(lp_js 'JSON.stringify(t.names)')"
+  done
+  rm -rf "$TEST_TMP/repo"; mkdir "$TEST_TMP/repo"; lp dispatch "$TEST_TMP/repo" --max-parallel; assert_status 1
+  case "$output" in *"from the --max-parallel flag"*) ;; *) fail "bare flag: $output" ;; esac
+}
+
+test_loop_cap_bad_option_does_not_refuse_when_flag_is_valid() {
+  mkdir "$TEST_TMP/repo"; TEST_CAP=abc lp dispatch "$TEST_TMP/repo" --max-parallel 2; assert_status 0
+  case "$output" in *"capped at 2 (from the --max-parallel flag)"*) ;; *) fail "$output" ;; esac
+}

@@ -6,6 +6,7 @@ Below 1.0 a release may break the entry's imports, the pipeline table format or 
 ### Added
 
 - **`maxParallelSandboxes` loop option**: caps how many ticket sandboxes are open at once, across all handlers; a handler's one-shot run through `ctx.run` also holds a slot. Waiting tickets stay in the same cycle and get slots in the order they asked. The loop prints the cap, and a line when a request waits and when it gets its slot. A value that is not a positive integer refuses the start. Without it nothing changes. Not a breaking change.
+- **`--max-parallel` flag and `KASTELLAN_MAX_PARALLEL` variable**: set the cap per run or per machine. Order: flag, variable, option; the start line names the winner and only it is validated. A `KASTELLAN_MAX_PARALLEL=` line in `.sandcastle/.kastellan.env` works through the run-elsewhere launcher. Not a breaking change.
 
 ## 0.10.0
 ### Added
