@@ -16,7 +16,7 @@ Spec: `.scratch/parallel-cap/spec.md` (Implementation Decisions: "Resolution",
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] The flag wins over the variable, and the variable wins over the thin
@@ -43,3 +43,7 @@ Spec: `.scratch/parallel-cap/spec.md` (Implementation Decisions: "Resolution",
       not wrap the loop in the launcher gets no settings-file support.
 - [ ] The release notes list the flag and the variable under "Unreleased".
       The package version is not changed.
+
+## Comments
+
+Completed by Sandcastle.
