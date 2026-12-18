@@ -39,3 +39,8 @@ What to expect once there is a second module:
 - Parallel tickets that add dependencies in different packages all edit the root `package-lock.json`, so expect merge conflicts there.
 - The loop never runs the full suite, so a change in one package that breaks another is caught only by a manual or CI run.
 - Only root `node_modules` is copied to worktrees. Packages with their own nested `node_modules` reinstall on every ticket.
+
+## Observed in Kastor's loop
+
+- 2026-12-17: the loop worked a ticket at `Status: ready-for-human` that carried the `Sandcastle` label. This is the documented rule, not a fault: the label alone releases a ticket, and `kastellan tracker release <effort>` labels every open ticket of a pipeline's type whatever its status (`docs/agents/issue-tracker.md`). The way to keep a ticket out is a `Type:` line no pipeline handles, such as `Type: manual`. Open idea, not decided: have `tracker release` report `ready-for-human` tickets as skipped, and keep them off the work list.
+- 2026-12-17: Kastor upgraded to kastellan 0.11.0 from the npm registry.
