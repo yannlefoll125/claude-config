@@ -15,7 +15,7 @@ Testing Decisions; Further Notes on the XPath option). Decisions:
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] `list <sandbox>` prints one line per virtiofs share in the persistent
@@ -53,3 +53,5 @@ Testing Decisions; Further Notes on the XPath option). Decisions:
 Done. `list` added; `add` now refuses (missing dir, bad name, name used for another dir), is idempotent, and falls back to persistent-only when the live attach is refused.
 Shares are read with `virsh dumpxml <domain> --inactive --xpath "//devices/filesystem[driver/@type='virtiofs']"` (parsed with awk). Ticket 04 should confirm on the Host that this libvirt supports `--xpath`.
 Tests run: `tests/run test_share_` (24 passed; not the full suite).
+
+Completed by Sandcastle.
