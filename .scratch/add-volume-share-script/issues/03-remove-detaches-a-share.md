@@ -15,7 +15,7 @@ live detach and on the workspace share). Decisions:
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] `remove` resolves the Sandbox and picks the connection exactly as `add`
@@ -42,3 +42,7 @@ live detach and on the workspace share). Decisions:
       must be added again after agentctl recreates a Sandbox.
 - [ ] These behaviours are tested through the CLI with the fake `virsh`,
       extended to refuse a live detach.
+
+## Comments
+
+Completed by Sandcastle.
