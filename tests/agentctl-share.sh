@@ -15,6 +15,11 @@ case "${args[0]}" in
     [ -z "${SHARES:-}" ] || while IFS=$(printf "\\t") read -r n d; do
       printf "<filesystem type=\\047mount\\047>\\n  <driver type=\\047virtiofs\\047/>\\n  <source dir=\\047%s\\047/>\\n  <target dir=\\047%s\\047/>\\n</filesystem>\\n" "$d" "$n"
     done <<<"$SHARES" ;;
+  detach-device)
+    case " ${args[*]} " in *" --live "*) [ -z "${LIVE_FAIL:-}" ] || { echo "error: live refused" >&2; exit 1; };; esac
+    cat "${args[2]}" > "$STUB_LOG.device"
+    [ -z "${ATTACH_FAIL:-}" ] || { echo "error: libvirt says no" >&2; exit 1; }
+    ;;
   attach-device)
     case " ${args[*]} " in *" --live "*) [ -z "${LIVE_FAIL:-}" ] || { echo "error: live refused" >&2; exit 1; };; esac
     cat "${args[2]}" > "$STUB_LOG.device"
@@ -235,4 +240,85 @@ test_share_add_fails_when_the_persistent_fallback_fails_too() {
   [ "$status" -ne 0 ] || fail "expected failure"
   case "$stderr" in *"libvirt says no"*) ;; *) fail "no libvirt message: $stderr";; esac
   assert_eq "" "$output" stdout
+}
+
+detach_call() { stub_calls virsh | grep 'detach-device' || true; }
+
+test_share_remove_detaches_live_and_persistent_on_a_running_domain() {
+  fake_virsh
+  SHARES="proj"$'\t'"/home/me/proj" STATE=running run "$SHARE" remove claude-config proj
+  assert_status 0
+  case "$(detach_call)" in *"detach-device agentctl-claude-config "*" --live --config") ;; *) fail "call: $(detach_call)";; esac
+}
+
+test_share_remove_detaches_persistent_only_on_a_shut_off_domain() {
+  fake_virsh
+  SHARES="proj"$'\t'"/home/me/proj" STATE="shut off" run "$SHARE" remove claude-config proj
+  assert_status 0
+  case "$(detach_call)" in *" --config") ;; *) fail "flags: $(detach_call)";; esac
+  case "$(detach_call)" in *--live*) fail "live flag";; esac
+}
+
+test_share_remove_rebuilds_the_device_from_what_the_domain_holds() {
+  fake_virsh
+  SHARES="proj"$'\t'"/home/me/pro j&x" run "$SHARE" remove claude-config proj
+  assert_status 0
+  grep -q "<source dir='/home/me/pro j&amp;x'/>" "$STUB_LOG.device" || fail "directory: $(cat "$STUB_LOG.device")"
+  grep -q "<target dir='proj'/>" "$STUB_LOG.device" || fail "name"
+}
+
+test_share_remove_prints_only_the_guest_cleanup_on_standard_output() {
+  fake_virsh
+  SHARES="a.b"$'\t'"/d" run "$SHARE" remove claude-config a.b
+  assert_status 0
+  assert_line_count 3
+  assert_line "sudo umount /workspaces/a.b"
+  assert_line "sudo rmdir /workspaces/a.b"
+  grep -Fq 'a\.b /workspaces/a\.b virtiofs defaults,nofail 0 0$' <<<"$output" || fail "fstab line: $output"
+  [ -n "$stderr" ] || fail "progress should go to stderr"
+}
+
+test_share_remove_fstab_delete_removes_only_the_matching_line() {
+  fake_virsh
+  SHARES="a.b"$'\t'"/d" run "$SHARE" remove claude-config a.b
+  local cmd fstab="$TEST_TMP/fstab"
+  cmd="$(grep ' /etc/fstab' <<<"$output" | sed "s#sudo sed#sed#; s#/etc/fstab#$fstab#")"
+  printf '%s\n' "a.b /workspaces/a.b virtiofs defaults,nofail 0 0" "aXb /workspaces/aXb virtiofs defaults,nofail 0 0" "a.b /workspaces/a.b2 virtiofs defaults,nofail 0 0" > "$fstab"
+  eval "$cmd"
+  assert_eq $'aXb /workspaces/aXb virtiofs defaults,nofail 0 0\na.b /workspaces/a.b2 virtiofs defaults,nofail 0 0' "$(cat "$fstab")" fstab
+}
+
+test_share_remove_of_an_absent_name_makes_no_detach_call_and_exits_0() {
+  fake_virsh
+  SHARES="other"$'\t'"/d" run "$SHARE" remove claude-config proj
+  assert_status 0
+  assert_eq "" "$(detach_call)" detach
+  assert_eq "" "$output" stdout
+  [ -n "$stderr" ] || fail "no note"
+}
+
+test_share_remove_falls_back_to_persistent_only_when_the_live_detach_is_refused() {
+  fake_virsh
+  SHARES="proj"$'\t'"/d" LIVE_FAIL=1 STATE=running run "$SHARE" remove claude-config proj
+  assert_status 0
+  case "$(detach_call)" in *" --config") ;; *) fail "last call: $(detach_call)";; esac
+  case "$stderr" in *"next restart"*) ;; *) fail "no restart message: $stderr";; esac
+  assert_line_count 3
+}
+
+test_share_remove_fails_when_the_persistent_detach_fails_too() {
+  fake_virsh
+  SHARES="proj"$'\t'"/d" LIVE_FAIL=1 ATTACH_FAIL=1 STATE=running run "$SHARE" remove claude-config proj
+  [ "$status" -ne 0 ] || fail "expected failure"
+  case "$stderr" in *"libvirt says no"*) ;; *) fail "no libvirt message: $stderr";; esac
+  assert_eq "" "$output" stdout
+}
+
+test_share_remove_resolves_and_connects_like_add_and_checks_usage() {
+  fake_virsh
+  unset LIBVIRT_DEFAULT_URI
+  SHARES="proj"$'\t'"/d" run "$SHARE" remove claude-config proj
+  ! stub_calls virsh | grep -v '^virsh -c qemu:///system ' | grep -q . || fail "call without connection"
+  run "$SHARE" remove nope proj; [ "$status" -ne 0 ] || fail "unknown sandbox"
+  run "$SHARE" remove claude-config; [ "$status" -ne 0 ] || fail "too few"
 }

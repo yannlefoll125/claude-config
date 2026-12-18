@@ -94,6 +94,21 @@ On a Host with libvirt, `agentctl-share add <sandbox> <host-directory> [<name>]`
 agentctl-share add claude-config ~/git/other-repo
 ```
 
+It prints, and you paste inside the Sandbox:
+
+```bash
+sudo mkdir -p /workspaces/other-repo
+grep -qxF 'other-repo /workspaces/other-repo virtiofs defaults,nofail 0 0' /etc/fstab || echo 'other-repo /workspaces/other-repo virtiofs defaults,nofail 0 0' | sudo tee -a /etc/fstab >/dev/null
+sudo systemctl daemon-reload
+sudo mount /workspaces/other-repo
+```
+
+- `agentctl-share list <sandbox>` prints one `name<TAB>directory` line per share, including agentctl's own workspace share.
+- `agentctl-share remove <sandbox> <name>` detaches the share and prints the clean-up to paste inside the Sandbox (unmount, delete the fstab line, remove the mount point). A name that is not attached is a no-op with a note.
+- A running Sandbox that refuses the live change gets the change at its next restart; the command says so.
+- It runs on the Host of the Linux machine only (it needs `virsh`), not on Windows and not inside a Sandbox.
+- agentctl does not know these shares: after it recreates a Sandbox, `add` them again.
+
 ## Forking and making it yours
 
 1. Fork, clone, `make install`.

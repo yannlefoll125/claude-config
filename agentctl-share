@@ -5,11 +5,13 @@
 #
 #   agentctl-share add <sandbox> <host-directory> [<name>]
 #   agentctl-share list <sandbox>
+#   agentctl-share remove <sandbox> <name>
 set -euo pipefail
 
 usage() {
   echo "usage: agentctl-share add <sandbox> <host-directory> [<name>]" >&2
   echo "       agentctl-share list <sandbox>" >&2
+  echo "       agentctl-share remove <sandbox> <name>" >&2
   exit 2
 }
 
@@ -63,9 +65,9 @@ cmd_list() {
   read_shares "$domain"
 }
 
-# Attach <dir> as <name> to <domain>: live and persistent if it is running, else persistent only.
-attach_share() {
-  local domain="$1" dir="$2" name="$3" state
+# Write the device definition of share <name> on <dir> to a temp file; its path is in $XML.
+write_device_xml() {
+  local dir="$1" name="$2"
   XML="$(mktemp)"
   trap 'rm -f "$XML"' EXIT
   cat > "$XML" <<XML
@@ -75,6 +77,46 @@ attach_share() {
   <target dir='$(xml_escape "$name")'/>
 </filesystem>
 XML
+}
+
+# Detach share <name> on <dir> from <domain>: live and persistent if it is running, else persistent only.
+detach_share() {
+  local domain="$1" dir="$2" name="$3" state
+  write_device_xml "$dir" "$name"
+  state="$(vsh domstate "$domain" 2>/dev/null || true)"
+  echo "agentctl-share: detaching '$name' ($dir) from $domain" >&2
+  if [ "$state" = running ] && vsh detach-device "$domain" "$XML" --live --config >&2; then
+    return
+  fi
+  vsh detach-device "$domain" "$XML" --config >&2 \
+    || die "libvirt refused the detach"
+  if [ "$state" = running ]; then
+    echo "agentctl-share: the running Sandbox refused the hot-unplug; the share goes away at the next restart of the Sandbox" >&2
+  fi
+}
+
+cmd_remove() {
+  [ $# -eq 2 ] || usage
+  local name="$2" domain held
+  domain="$(resolve_domain "$1")"
+  held="$(read_shares "$domain" | awk -F'\t' -v n="$name" '$1 == n { print $2; exit }')"
+  if [ -z "$held" ]; then
+    echo "agentctl-share: '$name' is not attached to $domain; nothing to remove" >&2
+    return 0
+  fi
+  detach_share "$domain" "$held" "$name"
+  local fstab_re="^${name//./\\.} /workspaces/${name//./\\.} virtiofs defaults,nofail 0 0\$"
+  cat <<GUEST
+sudo umount /workspaces/$name
+sudo sed -i '\\#$fstab_re#d' /etc/fstab
+sudo rmdir /workspaces/$name
+GUEST
+}
+
+# Attach <dir> as <name> to <domain>: live and persistent if it is running, else persistent only.
+attach_share() {
+  local domain="$1" dir="$2" name="$3" state
+  write_device_xml "$dir" "$name"
   state="$(vsh domstate "$domain" 2>/dev/null || true)"
   echo "agentctl-share: attaching $dir as '$name' to $domain" >&2
   if [ "$state" = running ] && vsh attach-device "$domain" "$XML" --live --config >&2; then
@@ -120,5 +162,6 @@ sub="$1"; shift
 case "$sub" in
   add) cmd_add "$@" ;;
   list) cmd_list "$@" ;;
+  remove) cmd_remove "$@" ;;
   *) usage ;;
 esac
