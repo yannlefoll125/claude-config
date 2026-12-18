@@ -63,9 +63,10 @@ XML
   echo "agentctl-share: attaching $dir as '$name' to $domain" >&2
   vsh attach-device "$domain" "$XML" "${flags[@]}" >&2 \
     || die "libvirt refused the attach"
+  local fstab_line="$name /workspaces/$name virtiofs defaults,nofail 0 0"
   cat <<GUEST
 sudo mkdir -p /workspaces/$name
-grep -qxF '$name /workspaces/$name virtiofs defaults,nofail 0 0' /etc/fstab || echo '$name /workspaces/$name virtiofs defaults,nofail 0 0' | sudo tee -a /etc/fstab >/dev/null
+grep -qxF '$fstab_line' /etc/fstab || echo '$fstab_line' | sudo tee -a /etc/fstab >/dev/null
 sudo systemctl daemon-reload
 sudo mount /workspaces/$name
 GUEST
