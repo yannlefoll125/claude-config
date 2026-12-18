@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# agentctl-share — share a Host directory into an agentctl Sandbox (a libvirt domain)
+# over virtiofs, and print the commands to paste into the Sandbox to mount it.
+# Host tooling, not Payload. Needs `virsh`.
+#
+#   agentctl-share add <sandbox> <host-directory> [<name>]
+set -euo pipefail
+
+usage() {
+  echo "usage: agentctl-share add <sandbox> <host-directory> [<name>]" >&2
+  exit 2
+}
+
+die() { echo "agentctl-share: $*" >&2; exit 1; }
+
+xml_escape() {
+  local s="$1"
+  s="${s//&/&amp;}"; s="${s//</&lt;}"; s="${s//>/&gt;}"; s="${s//\'/&apos;}"; s="${s//\"/&quot;}"
+  printf '%s' "$s"
+}
+
+# Every virsh call carries the system connection unless LIBVIRT_DEFAULT_URI is set.
+vsh() {
+  if [ -n "${LIBVIRT_DEFAULT_URI:-}" ]; then
+    virsh "$@"
+  else
+    virsh -c qemu:///system "$@"
+  fi
+}
+
+resolve_domain() {
+  local arg="$1" domains cand
+  domains="$(vsh list --all --name)" || die "could not list the domains"
+  for cand in "agentctl-$arg" "$arg"; do
+    if grep -Fxq -- "$cand" <<<"$domains"; then
+      printf '%s' "$cand"
+      return 0
+    fi
+  done
+  echo "agentctl-share: no domain 'agentctl-$arg' or '$arg'. Existing domains:" >&2
+  grep -v '^$' <<<"$domains" >&2 || true
+  exit 1
+}
+
+cmd_add() {
+  [ $# -eq 2 ] || [ $# -eq 3 ] || usage
+  local dir name domain state
+  dir="$(cd "$2" 2>/dev/null && pwd)" || dir="$(realpath -m -- "$2")"
+  name="${3:-$(basename "$dir")}"
+  domain="$(resolve_domain "$1")"
+  XML="$(mktemp)"
+  trap 'rm -f "$XML"' EXIT
+  cat > "$XML" <<XML
+<filesystem type='mount' accessmode='passthrough'>
+  <driver type='virtiofs'/>
+  <source dir='$(xml_escape "$dir")'/>
+  <target dir='$(xml_escape "$name")'/>
+</filesystem>
+XML
+  state="$(vsh domstate "$domain" 2>/dev/null || true)"
+  local flags=(--config)
+  [ "$state" = running ] && flags=(--live --config)
+  echo "agentctl-share: attaching $dir as '$name' to $domain" >&2
+  vsh attach-device "$domain" "$XML" "${flags[@]}" >&2 \
+    || die "libvirt refused the attach"
+  cat <<GUEST
+sudo mkdir -p /workspaces/$name
+grep -qxF '$name /workspaces/$name virtiofs defaults,nofail 0 0' /etc/fstab || echo '$name /workspaces/$name virtiofs defaults,nofail 0 0' | sudo tee -a /etc/fstab >/dev/null
+sudo systemctl daemon-reload
+sudo mount /workspaces/$name
+GUEST
+}
+
+command -v virsh >/dev/null 2>&1 || die "needs a Host with libvirt (virsh not found)"
+
+[ $# -ge 1 ] || usage
+sub="$1"; shift
+case "$sub" in
+  add) cmd_add "$@" ;;
+  *) usage ;;
+esac

@@ -1,0 +1,5 @@
+<filesystem type='mount' accessmode='passthrough'>
+  <driver type='virtiofs'/>
+  <source dir='/data/scoop/git/lotusfx'/>
+  <target dir='lotusfx'/>
+</filesystem>

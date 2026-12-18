@@ -30,7 +30,7 @@ The **payload** — the three directories an install copies into a project's `.c
 - `output-styles/` — e.g. `eli5`.
 - `scripts/` — Apply (the script that converges a project to its Intent), the shipped Managed Block contents, a statusline script, and opt-in git hooks.
 
-Everything else is tooling (`claude-config-install`, `claude-config-push`, `Makefile`) or documentation (`CONTEXT.md`, `docs/adr/`) and never reaches a target project.
+Everything else is tooling (`claude-config-install`, `claude-config-push`, `agentctl-share`, `Makefile`) or documentation (`CONTEXT.md`, `docs/adr/`) and never reaches a target project.
 
 ## Distribution model
 
@@ -71,7 +71,7 @@ The repo is a target of its own payload: skills are authored under `skills/` at 
 ```bash
 git clone https://github.com/yannlefoll125/claude-config.git   # or your fork
 cd claude-config
-make install    # symlinks claude-config-install / claude-config-push into ~/.local/bin
+make install    # symlinks claude-config-install / claude-config-push / agentctl-share into ~/.local/bin
 ```
 
 The symlinks resolve back to the clone, so the scripts always run from your checked-out version — don't replace them with plain copies.
@@ -85,6 +85,14 @@ claude                         # start a session there
 ```
 
 Later, after updating the clone: `claude-config-push` refreshes the payload in every project you've installed into; where that leaves a project behind its Intent, the next session's staleness check says so and names the cure (`/apply-claude-config`, or its `refresh` for Managed Blocks).
+
+### Sharing a Host directory into a Sandbox
+
+On a Host with libvirt, `agentctl-share add <sandbox> <host-directory> [<name>]` attaches the directory to the Sandbox's libvirt domain as a virtiofs share and prints the commands to paste into the Sandbox to mount it at `/workspaces/<name>`:
+
+```bash
+agentctl-share add claude-config ~/git/other-repo
+```
 
 ## Forking and making it yours
 
