@@ -63,9 +63,33 @@ cmd_list() {
   read_shares "$domain"
 }
 
+# Attach <dir> as <name> to <domain>: live and persistent if it is running, else persistent only.
+attach_share() {
+  local domain="$1" dir="$2" name="$3" state
+  XML="$(mktemp)"
+  trap 'rm -f "$XML"' EXIT
+  cat > "$XML" <<XML
+<filesystem type='mount' accessmode='passthrough'>
+  <driver type='virtiofs'/>
+  <source dir='$(xml_escape "$dir")'/>
+  <target dir='$(xml_escape "$name")'/>
+</filesystem>
+XML
+  state="$(vsh domstate "$domain" 2>/dev/null || true)"
+  echo "agentctl-share: attaching $dir as '$name' to $domain" >&2
+  if [ "$state" = running ] && vsh attach-device "$domain" "$XML" --live --config >&2; then
+    return
+  fi
+  vsh attach-device "$domain" "$XML" --config >&2 \
+    || die "libvirt refused the attach"
+  if [ "$state" = running ]; then
+    echo "agentctl-share: the running Sandbox refused the hot-plug; the share appears after a restart of the Sandbox" >&2
+  fi
+}
+
 cmd_add() {
   [ $# -eq 2 ] || [ $# -eq 3 ] || usage
-  local dir name domain state held
+  local dir name domain held
   dir="$(cd "$2" 2>/dev/null && pwd)" || dir="$(realpath -m -- "$2")"
   name="${3:-$(basename "$dir")}"
   [ -d "$dir" ] || die "host directory '$dir' does not exist or is not a directory"
@@ -74,33 +98,12 @@ cmd_add() {
   domain="$(resolve_domain "$1")"
   held="$(read_shares "$domain" | awk -F'\t' -v n="$name" '$1 == n { print $2; exit }')"
   local fstab_line="$name /workspaces/$name virtiofs defaults,nofail 0 0"
-  if [ -n "$held" ] && [ "$held" != "$dir" ]; then
-    die "name '$name' is already used for $held"
-  fi
-  if [ -n "$held" ]; then
+  if [ -z "$held" ]; then
+    attach_share "$domain" "$dir" "$name"
+  elif [ "$held" = "$dir" ]; then
     echo "agentctl-share: '$name' is already attached to $domain" >&2
   else
-    XML="$(mktemp)"
-    trap 'rm -f "$XML"' EXIT
-    cat > "$XML" <<XML
-<filesystem type='mount' accessmode='passthrough'>
-  <driver type='virtiofs'/>
-  <source dir='$(xml_escape "$dir")'/>
-  <target dir='$(xml_escape "$name")'/>
-</filesystem>
-XML
-    state="$(vsh domstate "$domain" 2>/dev/null || true)"
-    echo "agentctl-share: attaching $dir as '$name' to $domain" >&2
-    if [ "$state" = running ]; then
-      if ! vsh attach-device "$domain" "$XML" --live --config >&2; then
-        vsh attach-device "$domain" "$XML" --config >&2 \
-          || die "libvirt refused the attach"
-        echo "agentctl-share: the running Sandbox refused the hot-plug; the share appears after a restart of the Sandbox" >&2
-      fi
-    else
-      vsh attach-device "$domain" "$XML" --config >&2 \
-        || die "libvirt refused the attach"
-    fi
+    die "name '$name' is already used for $held"
   fi
   cat <<GUEST
 sudo mkdir -p /workspaces/$name
