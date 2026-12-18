@@ -25,7 +25,7 @@ Spec: `.scratch/add-volume-share-script/spec.md` (Implementation Decisions:
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] `agentctl-share add claude-config <dir>` acts on the domain
@@ -61,3 +61,7 @@ Spec: `.scratch/add-volume-share-script/spec.md` (Implementation Decisions:
 - [ ] The behaviours above are tested through the command's CLI with a fake
       `virsh` first on `PATH`, built on the suite's existing stub helper, in a
       new test file that the suite runner picks up. No test needs libvirt.
+
+## Comments
+
+Completed by Sandcastle.
