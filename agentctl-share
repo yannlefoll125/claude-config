@@ -4,10 +4,12 @@
 # Host tooling, not Payload. Needs `virsh`.
 #
 #   agentctl-share add <sandbox> <host-directory> [<name>]
+#   agentctl-share list <sandbox>
 set -euo pipefail
 
 usage() {
   echo "usage: agentctl-share add <sandbox> <host-directory> [<name>]" >&2
+  echo "       agentctl-share list <sandbox>" >&2
   exit 2
 }
 
@@ -42,28 +44,64 @@ resolve_domain() {
   exit 1
 }
 
+# The virtiofs shares of the persistent definition, one "name<TAB>directory" per line.
+# Uses virsh's own XPath option (dumpxml --xpath) on the inactive (persistent) XML.
+read_shares() {
+  vsh dumpxml "$1" --inactive --xpath "//devices/filesystem[driver/@type='virtiofs']" 2>/dev/null \
+    | awk '
+      function attr(line,   v) { v = line; sub(/^[^=]*=\047/, "", v); sub(/\047.*$/, "", v); return v }
+      function unesc(v) { gsub(/&quot;/, "\"", v); gsub(/&apos;/, "\047", v); gsub(/&lt;/, "<", v); gsub(/&gt;/, ">", v); gsub(/&amp;/, "\\&", v); return v }
+      /<source / { src = unesc(attr($0)) }
+      /<target / { printf "%s\t%s\n", unesc(attr($0)), src }
+    ' || true
+}
+
+cmd_list() {
+  [ $# -eq 1 ] || usage
+  local domain
+  domain="$(resolve_domain "$1")"
+  read_shares "$domain"
+}
+
 cmd_add() {
   [ $# -eq 2 ] || [ $# -eq 3 ] || usage
-  local dir name domain state
+  local dir name domain state held
   dir="$(cd "$2" 2>/dev/null && pwd)" || dir="$(realpath -m -- "$2")"
   name="${3:-$(basename "$dir")}"
+  [ -d "$dir" ] || die "host directory '$dir' does not exist or is not a directory"
+  [[ "$name" =~ ^[A-Za-z0-9._-]+$ && "$name" != . && "$name" != .. ]] \
+    || die "invalid share name '$name': use only letters, digits, dot, underscore and hyphen"
   domain="$(resolve_domain "$1")"
-  XML="$(mktemp)"
-  trap 'rm -f "$XML"' EXIT
-  cat > "$XML" <<XML
+  held="$(read_shares "$domain" | awk -F'\t' -v n="$name" '$1 == n { print $2; exit }')"
+  local fstab_line="$name /workspaces/$name virtiofs defaults,nofail 0 0"
+  if [ -n "$held" ] && [ "$held" != "$dir" ]; then
+    die "name '$name' is already used for $held"
+  fi
+  if [ -n "$held" ]; then
+    echo "agentctl-share: '$name' is already attached to $domain" >&2
+  else
+    XML="$(mktemp)"
+    trap 'rm -f "$XML"' EXIT
+    cat > "$XML" <<XML
 <filesystem type='mount' accessmode='passthrough'>
   <driver type='virtiofs'/>
   <source dir='$(xml_escape "$dir")'/>
   <target dir='$(xml_escape "$name")'/>
 </filesystem>
 XML
-  state="$(vsh domstate "$domain" 2>/dev/null || true)"
-  local flags=(--config)
-  [ "$state" = running ] && flags=(--live --config)
-  echo "agentctl-share: attaching $dir as '$name' to $domain" >&2
-  vsh attach-device "$domain" "$XML" "${flags[@]}" >&2 \
-    || die "libvirt refused the attach"
-  local fstab_line="$name /workspaces/$name virtiofs defaults,nofail 0 0"
+    state="$(vsh domstate "$domain" 2>/dev/null || true)"
+    echo "agentctl-share: attaching $dir as '$name' to $domain" >&2
+    if [ "$state" = running ]; then
+      if ! vsh attach-device "$domain" "$XML" --live --config >&2; then
+        vsh attach-device "$domain" "$XML" --config >&2 \
+          || die "libvirt refused the attach"
+        echo "agentctl-share: the running Sandbox refused the hot-plug; the share appears after a restart of the Sandbox" >&2
+      fi
+    else
+      vsh attach-device "$domain" "$XML" --config >&2 \
+        || die "libvirt refused the attach"
+    fi
+  fi
   cat <<GUEST
 sudo mkdir -p /workspaces/$name
 grep -qxF '$fstab_line' /etc/fstab || echo '$fstab_line' | sudo tee -a /etc/fstab >/dev/null
@@ -78,5 +116,6 @@ command -v virsh >/dev/null 2>&1 || die "needs a Host with libvirt (virsh not fo
 sub="$1"; shift
 case "$sub" in
   add) cmd_add "$@" ;;
+  list) cmd_list "$@" ;;
   *) usage ;;
 esac

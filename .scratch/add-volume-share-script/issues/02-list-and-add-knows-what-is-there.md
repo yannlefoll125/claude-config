@@ -47,3 +47,9 @@ Testing Decisions; Further Notes on the XPath option). Decisions:
 - [ ] These behaviours are tested through the CLI with the fake `virsh` of
       ticket 01, extended to describe the shares a domain holds and to refuse
       a live attach.
+
+## Comments
+
+Done. `list` added; `add` now refuses (missing dir, bad name, name used for another dir), is idempotent, and falls back to persistent-only when the live attach is refused.
+Shares are read with `virsh dumpxml <domain> --inactive --xpath "//devices/filesystem[driver/@type='virtiofs']"` (parsed with awk). Ticket 04 should confirm on the Host that this libvirt supports `--xpath`.
+Tests run: `tests/run test_share_` (24 passed; not the full suite).

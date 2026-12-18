@@ -1,6 +1,7 @@
 # agentctl-share, driven through its CLI with a fake `virsh` first on PATH.
 # World, set by env vars the fake reads: DOMAINS (newline list), STATE (domstate answer),
-# LIVE_FAIL=1 (live attach refused), ATTACH_FAIL=1 (any attach fails).
+# LIVE_FAIL=1 (live attach refused), ATTACH_FAIL=1 (any attach fails),
+# SHARES (lines "name<TAB>dir": the virtiofs shares the persistent definition holds).
 
 SHARE="$REPO/agentctl-share"
 
@@ -10,7 +11,12 @@ fake_virsh() {
 case "${args[0]}" in
   list) printf "%s\n" "${DOMAINS:-}" ;;
   domstate) echo "${STATE:-running}" ;;
+  dumpxml)
+    [ -z "${SHARES:-}" ] || while IFS=$(printf "\\t") read -r n d; do
+      printf "<filesystem type=\\047mount\\047>\\n  <driver type=\\047virtiofs\\047/>\\n  <source dir=\\047%s\\047/>\\n  <target dir=\\047%s\\047/>\\n</filesystem>\\n" "$d" "$n"
+    done <<<"$SHARES" ;;
   attach-device)
+    case " ${args[*]} " in *" --live "*) [ -z "${LIVE_FAIL:-}" ] || { echo "error: live refused" >&2; exit 1; };; esac
     cat "${args[2]}" > "$STUB_LOG.device"
     [ -z "${ATTACH_FAIL:-}" ] || { echo "error: libvirt says no" >&2; exit 1; }
     ;;
@@ -144,4 +150,89 @@ test_share_without_virsh_the_command_says_it_needs_libvirt() {
   [ "$status" -ne 0 ] || fail "expected failure"
   assert_eq 1 "$(wc -l <<<"$stderr")" "stderr lines"
   case "$stderr" in *libvirt*) ;; *) fail "message: $stderr";; esac
+}
+
+test_share_list_prints_name_and_directory_tab_separated() {
+  fake_virsh
+  SHARES=$'claude-config\t/data/git/claude-config\nproj\t/home/me/proj' run "$SHARE" list claude-config
+  assert_status 0
+  assert_eq $'claude-config\t/data/git/claude-config\nproj\t/home/me/proj' "$output" list
+}
+
+test_share_list_with_no_share_prints_nothing() {
+  fake_virsh
+  run "$SHARE" list claude-config
+  assert_status 0
+  assert_eq "" "$output" stdout
+}
+
+test_share_list_resolves_the_domain_and_uses_the_connection_like_add() {
+  fake_virsh
+  unset LIBVIRT_DEFAULT_URI
+  run "$SHARE" list claude-config
+  ! stub_calls virsh | grep -v '^virsh -c qemu:///system ' | grep -q . || fail "call without connection"
+  stub_calls virsh | grep -q 'agentctl-claude-config' || fail "domain not resolved"
+  run "$SHARE" list nope
+  [ "$status" -ne 0 ] || fail "expected failure"
+}
+
+test_share_add_twice_changes_nothing_and_prints_the_commands_again() {
+  fake_virsh; mkdir "$TEST_TMP/proj"
+  SHARES="proj"$'\t'"$TEST_TMP/proj" run "$SHARE" add claude-config "$TEST_TMP/proj"
+  assert_status 0
+  assert_eq "" "$(attach_call)" attach
+  assert_line_count 4
+  assert_line "sudo mount /workspaces/proj"
+}
+
+test_share_add_refuses_a_name_used_for_another_directory() {
+  fake_virsh; mkdir "$TEST_TMP/proj" "$TEST_TMP/other"
+  SHARES="proj"$'\t'"$TEST_TMP/other" run "$SHARE" add claude-config "$TEST_TMP/proj"
+  [ "$status" -ne 0 ] || fail "expected failure"
+  case "$stderr" in *"$TEST_TMP/other"*) ;; *) fail "directory not named: $stderr";; esac
+  assert_eq "" "$(attach_call)" attach
+}
+
+test_share_add_refuses_a_missing_or_non_directory() {
+  fake_virsh; : > "$TEST_TMP/file"
+  run "$SHARE" add claude-config "$TEST_TMP/nope"
+  [ "$status" -ne 0 ] || fail "missing dir"
+  run "$SHARE" add claude-config "$TEST_TMP/file"
+  [ "$status" -ne 0 ] || fail "plain file"
+  assert_eq "" "$(attach_call)" attach
+}
+
+test_share_add_refuses_an_invalid_name() {
+  fake_virsh; mkdir "$TEST_TMP/proj" "$TEST_TMP/a b"
+  run "$SHARE" add claude-config "$TEST_TMP/proj" "bad name"
+  [ "$status" -ne 0 ] || fail "space"
+  run "$SHARE" add claude-config "$TEST_TMP/proj" "x'y"
+  [ "$status" -ne 0 ] || fail "quote"
+  run "$SHARE" add claude-config "$TEST_TMP/a b"
+  [ "$status" -ne 0 ] || fail "default name from directory"
+  assert_eq "" "$(attach_call)" attach
+}
+
+test_share_add_accepts_the_same_directory_under_a_second_name() {
+  fake_virsh; mkdir "$TEST_TMP/proj"
+  SHARES="proj"$'\t'"$TEST_TMP/proj" run "$SHARE" add claude-config "$TEST_TMP/proj" second
+  assert_status 0
+  [ -n "$(attach_call)" ] || fail "no attach"
+}
+
+test_share_add_falls_back_to_persistent_only_when_the_live_attach_is_refused() {
+  fake_virsh; mkdir "$TEST_TMP/proj"
+  LIVE_FAIL=1 STATE=running run "$SHARE" add claude-config "$TEST_TMP/proj"
+  assert_status 0
+  case "$(attach_call)" in *" --config") ;; *) fail "last call: $(attach_call)";; esac
+  case "$stderr" in *restart*) ;; *) fail "no restart message: $stderr";; esac
+  assert_line_count 4
+}
+
+test_share_add_fails_when_the_persistent_fallback_fails_too() {
+  fake_virsh; mkdir "$TEST_TMP/proj"
+  LIVE_FAIL=1 ATTACH_FAIL=1 STATE=running run "$SHARE" add claude-config "$TEST_TMP/proj"
+  [ "$status" -ne 0 ] || fail "expected failure"
+  case "$stderr" in *"libvirt says no"*) ;; *) fail "no libvirt message: $stderr";; esac
+  assert_eq "" "$output" stdout
 }
