@@ -1,4 +1,4 @@
-# claude-config 7e2524a8d9ac
+# claude-config 43379f54b83e
 output-styles/eli5.md
 scripts/apply
 scripts/blocks/claude-config.md
@@ -6,6 +6,7 @@ scripts/blocks/main-flow-handback.md
 scripts/git-hooks/commit-msg
 scripts/statusline.sh
 scripts/suite-model
+scripts/test-elsewhere
 skills/apply-claude-config/SKILL.md
 skills/commit-plan/SKILL.md
 skills/commit/SKILL.md
