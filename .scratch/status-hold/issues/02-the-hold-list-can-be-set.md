@@ -13,7 +13,7 @@ Spec: `.scratch/status-hold/spec.md` (Implementation Decisions: "Config key",
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] A `tracker.hold` array in the config file replaces the default list:
@@ -39,3 +39,7 @@ Spec: `.scratch/status-hold/spec.md` (Implementation Decisions: "Config key",
 - [ ] The "Unreleased" release note of ticket 01 gains what to change: set
       `tracker.hold` to an empty array to keep the old behaviour. The package
       version is not changed.
+
+## Comments
+
+Completed by Sandcastle.
