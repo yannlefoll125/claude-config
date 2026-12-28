@@ -14,6 +14,10 @@ const field = (body: string, name: string): string | null => {
 export const isClosed = (status: string | null): boolean =>
   !!status && CLOSED_STATUSES.has(status.toLowerCase());
 
+/** Held = open and Status is on the hold list (case-insensitive). No Status line is never held. */
+export const isHeld = (status: string | null, hold: string[]): boolean =>
+  !!status && !isClosed(status) && hold.some((h) => h.toLowerCase() === status.toLowerCase());
+
 // "Blocked by: 02, 03 (note)" -> ["02","03"]; parenthetical notes are ignored.
 export function blockerNums(body: string): string[] {
   const line = body.match(/^\**Blocked by:\**\s*(.+?)\s*$/im)?.[1] ?? "";

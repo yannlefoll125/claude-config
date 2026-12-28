@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join, relative, resolve } from "node:path";
 import { loadConfig } from "./config.mts";
 import { pipelineNames } from "./pipelines.mts";
-import { hasLabel, isClosed, parseTicket, stripBold } from "./tickets.mts";
+import { hasLabel, isClosed, isHeld, parseTicket, stripBold } from "./tickets.mts";
 
 export interface ReleaseEntry { outcome: string; id: string; status: string | null; note: string }
 export interface EffortCount { effort: string; releasable: number }
@@ -96,6 +96,8 @@ export function release(targets: string[], opts: { env?: NodeJS.ProcessEnv } = {
     if (isClosed(t.status)) return entry("closed");
     if (!t.type) return entry("skipped", "no type");
     if (!types.includes(t.type)) return entry("skipped", `type ${t.type} not handled by any pipeline`);
+    if (isHeld(t.status, cfg.hold))
+      return entry("skipped", `held: ${t.status}${hasLabel(body, cfg.label) ? ", already released" : ""}`);
     if (hasLabel(body, cfg.label)) return entry("already-released");
     writeFileSync(file, addLabel(body, cfg.label));
     return entry("released");
@@ -126,7 +128,7 @@ export function releasable(opts: { env?: NodeJS.ProcessEnv } = {}): EffortCount[
     releasable: issueFiles(dir).filter((f) => {
       const body = readFileSync(f, "utf8");
       const t = parseTicket(body, f, cfg.untyped);
-      return !isClosed(t.status) && !!t.type && types.includes(t.type) && !hasLabel(body, cfg.label);
+      return !isClosed(t.status) && !isHeld(t.status, cfg.hold) && !!t.type && types.includes(t.type) && !hasLabel(body, cfg.label);
     }).length,
   }));
 }

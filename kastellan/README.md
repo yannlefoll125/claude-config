@@ -21,19 +21,20 @@ Tickets are markdown files under an `issues/` directory of an effort, below the 
 - **Closed** means `Status:` is `done`, `resolved` or `wontfix`. Anything else, including no `Status:`, is open.
 - **Effective type**: the `Type:` value; with no `Type:` line, `tracker.untyped` (default `task`). No alias map.
 - **Unblocked**: every ticket on `Blocked by:` (same `issues/` directory) is closed. A blocker that matches no file keeps the ticket blocked.
+- **Held**: an open ticket whose `Status:` is on the hold list (`tracker.hold`, default `ready-for-human`, `needs-triage`, `needs-info`; compared without regard to letter case or bold markers). A ticket with no `Status:` is not held. An empty list switches the hold off.
 - **Released**: the ticket carries the gate label (`tracker.label`, default `Sandcastle`, matched case-insensitively) on its `Labels:` line.
 
 ### `kastellan tracker release [targets...] [--json]`
 
 Labels tickets so the loop may plan them. A target is an effort slug (relative to the tracker root), an effort directory path, or a ticket file path; give several if you like. An effort covers only its own `issues/` directory, not its sub-efforts.
 
-A ticket gets the label when it is open and its effective type is a pipeline name (see `kastellan pipelines`). Blocked tickets are labelled too. Any `Status:` value counts as open unless closed. Other labels are kept. If there is no `Labels:` line, one is inserted right after `Status:` (same bold or plain style), else after the title.
+A ticket gets the label when it is open and its effective type is a pipeline name (see `kastellan pipelines`). Blocked tickets are labelled too. A held ticket is never labelled, whether reached through its effort or named by its path: it is `skipped` with the note `held: <status>` (`held: <status>, already released` when it already carries the label). To release it, change its `Status:` first. A held blocker keeps blocking and shows under the unreleased blockers. Other labels are kept. If there is no `Labels:` line, one is inserted right after `Status:` (same bold or plain style), else after the title.
 
-Outcomes, one per ticket: `released`, `already-released`, `closed`, `skipped` (note: `no type`, or `type <t> not handled by any pipeline`). A path to a ticket of an unhandled type is refused the same way (`skipped`).
+Outcomes, one per ticket: `released`, `already-released`, `closed`, `skipped` (note: `no type`, `type <t> not handled by any pipeline`, or `held: <status>`). A path to a ticket of an unhandled type is refused the same way (`skipped`).
 
 Text report: one line per ticket, `outcome  path  status  note`. The note says `blocked` and, if some blockers are not released, `blocked; unreleased blockers: 01, 02`. A count line ends the report (`3 ticket(s): 2 released, 1 closed`). `--json` prints the same entries as an array of `{ outcome, id, status, note }`.
 
-With no target it changes nothing and prints each effort with its count of releasable tickets (open, pipeline type, not yet labelled), as `effort  N releasable` lines (or JSON with `--json`).
+With no target it changes nothing and prints each effort with its count of releasable tickets (open, not held, pipeline type, not yet labelled), as `effort  N releasable` lines (or JSON with `--json`).
 
 Exit code 0, except non-zero when a target does not exist.
 
@@ -47,7 +48,7 @@ Both commands refuse (non-zero exit, message says the tracker is ungated) when `
 
 Prints the work list as a JSON array. Entries: `id` (path relative to the cwd), `title`, `status`, `type` (effective, never null), `blockedBy`, `labels`.
 
-With no flag the type set is the pipeline names. `--types` narrows it to a comma-separated list; a name outside the pipeline names exits non-zero, naming it and listing the valid ones. Ungated (`tracker.label` empty): every open, unblocked ticket of a wanted type.
+With no flag the type set is the pipeline names. `--types` narrows it to a comma-separated list; a name outside the pipeline names exits non-zero, naming it and listing the valid ones. Held tickets are left off, labelled or not, and so are tickets blocked by a held ticket; changing the status makes a labelled ticket plannable again. Ungated (`tracker.label` empty): every open, unheld, unblocked ticket of a wanted type.
 
 `tracker view <id>` and `tracker close <id>` are unchanged.
 
@@ -255,6 +256,7 @@ The tracker board keeps plain `Status:` columns. Its JSON is served at `/api/das
 | --- | --- | --- | --- |
 | `tracker.root` | `.scratch` | `KASTELLAN_TRACKER_ROOT` | tracker root; the tracker CLI and the dashboard both use it |
 | `tracker.label` | `Sandcastle` | `KASTELLAN_TRACKER_LABEL` | gate label; `""` means ungated |
+| `tracker.hold` | `["ready-for-human", "needs-triage", "needs-info"]` | `KASTELLAN_TRACKER_HOLD` | statuses that keep an open ticket out of release and the work list; env is comma-separated; `[]` switches the hold off |
 | `tracker.untyped` | `task` | `KASTELLAN_TRACKER_UNTYPED` | type of a ticket with no `Type:` line; `""` means no type, never listed or released |
 | `dashboard.port` | `4173` | `KASTELLAN_DASHBOARD_PORT` | dashboard port (the `--port` flag wins) |
 

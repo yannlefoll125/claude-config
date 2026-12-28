@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type KastellanConfig = {
-  tracker: { kind: string; root: string; untyped: string; label: string };
+  tracker: { kind: string; root: string; untyped: string; label: string; hold: string[] };
   recorder: boolean;
   audit: { enabled: boolean; commit: boolean };
   dashboard: { port: number };
@@ -13,7 +13,7 @@ export type KastellanConfig = {
 };
 
 export const defaultConfig = (): KastellanConfig => ({
-  tracker: { kind: "local-md", root: ".scratch", untyped: "task", label: "Sandcastle" },
+  tracker: { kind: "local-md", root: ".scratch", untyped: "task", label: "Sandcastle", hold: ["ready-for-human", "needs-triage", "needs-info"] },
   recorder: true,
   audit: { enabled: true, commit: true },
   dashboard: { port: 4173 },
@@ -34,6 +34,11 @@ function merge<T extends Json>(base: T, over: unknown, where: string): T {
     const cur = base[k];
     if (cur === undefined) continue;
     if (isObj(cur)) out[k] = merge(cur, v, `${where}${k}.`);
+    else if (Array.isArray(cur)) {
+      if (!Array.isArray(v) || v.some((x) => typeof x !== "string"))
+        throw new Error(`kastellan config: ${where}${k} must be an array of strings`);
+      out[k] = [...v];
+    }
     else if (typeof v !== typeof cur) throw new Error(`kastellan config: ${where}${k} must be a ${typeof cur}`);
     else out[k] = v;
   }
@@ -43,6 +48,7 @@ function merge<T extends Json>(base: T, over: unknown, where: string): T {
 const envName = (path: string[]) => "KASTELLAN_" + path.join("_").toUpperCase();
 
 function parseEnv(raw: string, like: unknown, name: string): unknown {
+  if (Array.isArray(like)) return raw.split(",").map((s) => s.trim()).filter(Boolean);
   if (typeof like === "boolean") {
     if (/^(1|true|on|yes)$/i.test(raw)) return true;
     if (/^(0|false|off|no)$/i.test(raw)) return false;

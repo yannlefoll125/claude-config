@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { loadConfig } from "./config.mts";
 import { pipelineNames } from "./pipelines.mts";
-import { hasLabel, isClosed, parseTicket, stripBold } from "./tickets.mts";
+import { hasLabel, isClosed, isHeld, parseTicket, stripBold } from "./tickets.mts";
 
 export interface Ticket {
   id: string;
@@ -48,7 +48,7 @@ export function listOpen(root = trackerRoot()): Ticket[] {
 
 /** The work list: open, released (any open ticket when ungated), unblocked, effective type in `types`. */
 export function listReady(types: string[], root = trackerRoot()): Ticket[] {
-  const { untyped, label } = loadConfig().tracker;
+  const { untyped, label, hold } = loadConfig().tracker;
   const all = ticketFiles(root).map((f) => ({ f, t: parse(f, untyped) }));
   const closedBlocker = (dir: string, n: string) => {
     const hit = all.find(({ f }) => {
@@ -60,7 +60,7 @@ export function listReady(types: string[], root = trackerRoot()): Ticket[] {
   };
   return all
     .filter(({ f, t }) =>
-      !isClosed(t.status) && !!t.type && types.includes(t.type) &&
+      !isClosed(t.status) && !isHeld(t.status, hold) && !!t.type && types.includes(t.type) &&
       (!label || hasLabel(t.body, label)) &&
       t.blockedBy.every((n) => closedBlocker(dirname(f), n)))
     .map(({ t: { body: _b, ...t } }) => t);

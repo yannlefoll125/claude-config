@@ -42,14 +42,14 @@ A ticket with no `Type:` line counts as `task`.
 - **Pipeline**: the route a ticket takes through the loop, chosen by its type: which legs run, with which prompts and models, and how tickets run beside each other. This repo has two, `task` and `documentation`, set up in `.sandcastle/pipelines.yaml`. `npx kastellan pipelines` lists them.
 - **Documentation ticket**: a ticket with `Type: documentation`. The `documentation` pipeline works all of a cycle's documentation tickets one after another on one shared branch.
 - **Path**: a fork inside a pipeline, taken at run time. Example: in `task`, the escalation attempt runs only when the first attempt committed nothing.
-- **Work list**: the tickets the loop may plan: open, released, unblocked, and of a pipeline's type. `npx kastellan tracker list` prints it.
+- **Work list**: the tickets the loop may plan: open, not held, released, unblocked, and of a pipeline's type. `npx kastellan tracker list` prints it.
 
-A ticket is **released** when its `Labels:` line carries `Sandcastle`. Its `Status:` plays no part, as long as the ticket is open. Only `/to-sandcastle` adds the label.
+A ticket is **released** when its `Labels:` line carries `Sandcastle`. A ticket at a held status (`kastellan` `tracker.hold`: `ready-for-human`, `needs-triage`, `needs-info`) is not released by `tracker release` and is not on the work list even if labelled; change its status to make it plannable. Only `/to-sandcastle` adds the label.
 
 The flow:
 
 1. `/to-tickets` publishes at `ready-for-agent`, without the label.
-2. The user reviews, then `/to-sandcastle <effort>` releases: it runs `kastellan tracker release`, which labels every open ticket of a pipeline's type in the effort, then commits the labelled tickets.
+2. The user reviews, then `/to-sandcastle <effort>` releases: it runs `kastellan tracker release`, which labels every open, unheld ticket of a pipeline's type in the effort (held tickets are reported as skipped), then commits the labelled tickets.
 3. The loop plans the work list and hands each ticket to the pipeline of its type.
 4. The merge phase closes each merged ticket: `Status: done` plus a closing comment. The label stays.
 
