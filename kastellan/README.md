@@ -256,7 +256,7 @@ The tracker board keeps plain `Status:` columns. Its JSON is served at `/api/das
 | --- | --- | --- | --- |
 | `tracker.root` | `.scratch` | `KASTELLAN_TRACKER_ROOT` | tracker root; the tracker CLI and the dashboard both use it |
 | `tracker.label` | `Sandcastle` | `KASTELLAN_TRACKER_LABEL` | gate label; `""` means ungated |
-| `tracker.hold` | `["ready-for-human", "needs-triage", "needs-info"]` | `KASTELLAN_TRACKER_HOLD` | statuses that keep an open ticket out of release and the work list; env is comma-separated; `[]` switches the hold off, set in the config file: an empty variable means "not set", so it cannot switch the hold off |
+| `tracker.hold` | `["ready-for-human", "needs-triage", "needs-info"]` | `KASTELLAN_TRACKER_HOLD` | statuses that keep an open ticket out of release and the work list; env is comma-separated; `[]` in the config file switches the hold off (an empty variable means "not set", so it cannot) |
 | `tracker.untyped` | `task` | `KASTELLAN_TRACKER_UNTYPED` | type of a ticket with no `Type:` line; `""` means no type, never listed or released |
 | `dashboard.port` | `4173` | `KASTELLAN_DASHBOARD_PORT` | dashboard port (the `--port` flag wins) |
 
