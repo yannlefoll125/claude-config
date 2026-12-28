@@ -2,7 +2,7 @@
 
 Below 1.0 a release may break the entry's imports, the pipeline table format or the handler interface. Each release says here what to change.
 
-## Unreleased
+## 0.12.0
 ### Changed
 
 - **Breaking: a hold list keeps tickets at a held status out of the loop**: before, any open status was releasable and plannable. Now `tracker release` skips a ticket whose `Status:` is on `tracker.hold` (default `ready-for-human`, `needs-triage`, `needs-info`) with the note `held: <status>`, and `tracker list` leaves it off the work list even when it carries the gate label, so a released ticket moved to a held status stops being planned. Change the status back to make it plannable again. To keep the old behaviour set `tracker.hold` to `[]` in `.sandcastle/kastellan.json`. New setting `tracker.hold` (env `KASTELLAN_TRACKER_HOLD`, comma-separated).
