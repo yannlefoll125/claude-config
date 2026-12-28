@@ -19,7 +19,7 @@ Decisions).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 **Labels:** Sandcastle
 
 - [ ] Releasing an effort leaves a ticket at each of `ready-for-human`,
@@ -61,3 +61,7 @@ Decisions).
 - [ ] The release notes record the change under "Unreleased" as a breaking
       change: tickets at a held status are skipped by release and left off the
       work list. The package version is not changed.
+
+## Comments
+
+Completed by Sandcastle.
