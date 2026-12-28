@@ -816,3 +816,20 @@ test_config_hold_file_array_replaces_empty_switches_off_and_bad_values_are_refus
     case "$stderr" in *"tracker.hold must be an array of strings"*) ;; *) fail "$stderr" ;; esac
   done
 }
+
+test_config_hold_empty_array_releases_and_lists_and_env_overrides_file() {
+  make_hold_fixture
+  echo '{"tracker":{"hold":[]}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  run kast tracker release hold
+  case "$output" in *"released  .scratch/hold/issues/01-human.md"*"released  .scratch/hold/issues/03-info.md"*) ;; *) fail "$output" ;; esac
+  case "$output" in *"held:"*) fail "still held: $output" ;; esac
+  run kast tracker list
+  case "$output" in *01-human*) ;; *) fail "list: $output" ;; esac
+  echo '{"tracker":{"hold":["needs-info"]}}' > "$TEST_TMP/fixture/.sandcastle/kastellan.json"
+  cfg "$TEST_TMP/fixture" 'JSON.stringify(c.tracker.hold)'
+  assert_eq '["needs-info"]' "$output"
+  KASTELLAN_TRACKER_HOLD="a, ,b" cfg "$TEST_TMP/fixture" 'JSON.stringify(c.tracker.hold)'
+  assert_eq '["a","b"]' "$output"
+  KASTELLAN_TRACKER_HOLD="" cfg "$TEST_TMP/fixture" 'JSON.stringify(c.tracker.hold)'
+  assert_eq '["needs-info"]' "$output"
+}
